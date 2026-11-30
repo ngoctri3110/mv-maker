@@ -31,7 +31,7 @@ shots below; edit single shots afterwards.
 | `sources` | | map id -> `{url, section, path, search, note, rights}` |
 | `shots` | | list, contiguous in time |
 | `captions` | [] | fine-timed lines `{start, end, text, style, anim}` (song time) |
-| `caption_anim` | fade | default caption animation: `fade` · `rise` · `pop` · `none` |
+| `caption_anim` | fade | default caption animation: `fade` · `rise` · `pop` · `flicker` (neon switching on) · `none` |
 | `lyrics_file` | | `lyrics.yaml` from `mv align` (lines with per-word timing) |
 | `lyric_style` | subtitle (scroll for poster) | `subtitle` · `karaoke` · `word` · `typewriter` · `stack` · `neon` · `scroll` · `grunge` · `paper` · `marker` · `stagger` (see lyrics.md) |
 | `lyric_lead` | 0.15 | seconds a lyric line appears before it is sung (0.25-0.4 for sing-along lyric videos) |
@@ -70,13 +70,13 @@ Images are allowed as sources (stills; combine with `zoom` for Ken Burns).
 | `camera` | shot-level virtual camera on the whole composition (same moves as the layer `camera`) - e.g. a slow push on a full poster with `layout: fit_blur` |
 | `behind` | `true` = text / lyrics pass BEHIND the person in this shot (MediaPipe matte; `mv doctor --install segment`) |
 | `layout` | `full` · `split_v` (top/bottom) · `split_h` (left/right) · `split_3v` (3 rows) · `pip` · `fit_blur` (whole source frame centred on its own blurred copy) · `poster` (cover card + blurred cover bg + player UI + lyric panel) |
-| `lyric_style` | per-shot override of the lyric style for lines starting inside this shot |
+| `lyric_style` | per-shot override of the lyric style for lines starting inside this shot; `none` = those lines stay off the picture (`mv srt` / `deliver` captions still include them) |
 | `ratio` | split position for split_v/split_h (0.5) |
 | `feather` | split_v/split_h only: soft seam width as a fraction of frame height/width. **Default 0.2**; `0` = hard cut, 0.3 = very dreamy |
 | `beat_fx` | beat-synced punch on the composed frame: `[zoom]`, `[flash]`, `[shake]` (any mix). Needs `analysis.json` |
 | `beat_every` | 1 = every beat, 2 = every other, 4 ≈ downbeats only (1) |
 | `beat_zoom`, `beat_flash` | pulse strength (0.07 / 0.3) |
-| `caption_anim` | per-shot override: `fade` · `rise` · `pop` · `none` |
+| `caption_anim` | per-shot override: `fade` · `rise` · `pop` · `flicker` (neon switching on) · `none` |
 | `technique`, `alt` | review only: technique IDs from techniques.md / alternative options shown to the user |
 | `inset` | pip only: `{w: 0.5, aspect: "16:9", pos: tr|tl|br|bl|c}` |
 | `layers` | list (see below). First N un-blended layers fill the layout slots in order. `layers: auto` = the scene `mv match` chose (`matches.yaml`, `use:`) |
@@ -108,7 +108,7 @@ Images are allowed as sources (stills; combine with `zoom` for Ken Burns).
 ## fx names
 `bw` · `vintage` · `oldfilm` · `vhs` · `grain[:n]` · `vignette` · `warm[:x]` · `cool[:x]` · `blur[:sigma]` ·
 `bright[:x]` · `contrast[:x]` · `sat[:x]` · `rgbsplit[:px]` · `mirror` · `glow[:opacity]` ·
-`grade:<teal-orange|kodak|golden|moody|bleach|noir|pastel|matte|cyberpunk|cold-blue>` · `letterbox[:0.1]` ·
+`grade:<teal-orange|kodak|golden|moody|bleach|noir|pastel|matte|cyberpunk|cold-blue>` · `letterbox[:0.1]` · `open[:1.6]` (black bars part from the centre over N s - an opening reveal) ·
 `leak[:0.4]` · `bloom[:0.3]` · `handheld[:1]` · `motionblur` · `sharpen[:0.8]` · `chroma[:4]`
 Footage repair (layer fx): `stabilize[:strength]` (vidstab two-pass, cached; deshake fallback) · `denoise[:k]` ·
 `denoise_hq` · `clarity[:x]` · `lut:<file.cube>[@strength]` (any .cube LUT, path relative to the project).

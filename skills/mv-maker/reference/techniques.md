@@ -39,6 +39,7 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 | R-CUT-LEAD | Cut 1-2 frames early | Cuts feel exactly on the beat (the eye lags ~1-2 frames) - every beat-driven MV | `cut_lead: 1f` | ✅ |
 | R-VELOCITY | Velocity edit | Slow motion lands on every beat, fast in between - TikTok dance / car / sport edits | shot `velocity: true` | ✅ |
 | R-LIPSYNC | Lip-synced performance | Artist mimes the song; stays in sync on every cut, multi-cam between takes | `mv sync`, layer `lipsync: true` | ✅ |
+| R-LIPMATCH | Live clip "sings the line" | Fan edits / tributes: live footage of OTHER songs cut so he starts each line with the song, rhythm matched, played at the matching speed | `mv phrases`, `mv lipmatch` (`live-footage.md`), layer `speed` | ✅ |
 
 ## 3. Transitions
 | ID | Name | Meaning | storyboard | |
@@ -62,7 +63,7 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 Colour grades (`fx: ["grade:<name>"]`, put first): `teal-orange` (blockbuster), `kodak` (warm film), `golden`
 (golden hour), `moody` (dark, desaturated), `bleach` (bleach bypass, gritty), `noir` (contrasty B&W), `pastel`
 (soft idol pop), `matte` (lifted blacks, lo-fi), `cyberpunk` (magenta/cyan night), `cold-blue` (sad, winter).
-Finishing: `letterbox[:0.1]` cinema bars · `leak[:0.4]` drifting warm light leak · `bloom[:0.3]` halation ·
+Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the centre (opening reveal) · `leak[:0.4]` drifting warm light leak · `bloom[:0.3]` halation ·
 `sharpen` · `chroma[:4]` lens fringing · `grain` · `vignette`.
 
 | ID | Look | Emotion | fx |

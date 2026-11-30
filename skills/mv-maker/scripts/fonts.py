@@ -192,6 +192,20 @@ def resolve(spec: str | None, fallback: str) -> str:
     return s
 
 
+def text_width(font_name_or_path, text: str, size: float) -> float | None:
+    """Rendered width in px of `text` at `size` px with the real font file (None if the font file is unknown)."""
+    try:
+        from PIL import ImageFont
+        p = Path(font_name_or_path)
+        if not p.exists():
+            p = next((GF_DIR / e["file"] for e in _index().values() if e["name"] == font_name_or_path), None)
+        if not p:
+            return None
+        return float(ImageFont.truetype(str(p), max(1, int(round(size)))).getlength(text))
+    except Exception:
+        return None
+
+
 def missing_glyphs(font_name_or_path, text: str) -> list[str]:
     from fontTools.ttLib import TTFont
     p = Path(font_name_or_path)
