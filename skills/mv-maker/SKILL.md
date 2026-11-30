@@ -28,6 +28,7 @@ Never download footage or render a final before the storyboard is approved.
 `techniques.md` (technique IDs, mood picks) · `lyrics.md` (lyric styles, lyric-video templates, poster player) ·
 `fonts.md` (any Google Font, matching a poster's lettering) · `matching.md` (`look_for`, `mv scout`, `mv match`) ·
 `platforms.md` (platform specs + pre-production plan) · `setup.md` (machine check, final-render machine) ·
+`live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) ·
 `plan-template.yaml` · `storyboard-template.yaml`.
 
 **Language.** Talk to the user in *their* language and write everything they read in it: chat, `storyboard.yaml` text
@@ -51,7 +52,9 @@ For B without footage: `mv auto <p> --template lv-<look>` (`lyrics.md`).
 
 **2. Analyze + time lyrics.** `mv analyze <p> --lyrics` (beats, sections, Whisper words; `--language` = song language).
 Released song: `mv lyrics fetch <p> --artist .. --title ..` (LRCLIB). Else `lyrics.txt` (one sung line per line, repeats
-written out) → `mv align <p>`; it reports the match % and the weak lines to spot-check. Poor timing → demucs vocal stem.
+written out) → `mv align <p>`; it reports the match % and the weak lines to spot-check. Own / unreleased song (no
+LRCLIB): `mv stems <p>` (vocal stem; analyze then transcribes it) → `mv align <p> --ctc` (forced alignment of the known
+text, frame-accurate; Whisper runs 0.1-1 s off on sung vocals) - check the weak lines it lists.
 
 **3. Read the song & propose → part of GATE 1.** The user should get ideas they would not have had:
 1. `song_reading`: theme, who sings to whom, emotional arc per section, key images, the 1-2 lines that matter most.
@@ -78,7 +81,10 @@ animatic, summarise the reading, ⭐ per section, wow moments, how to choose alt
    YouTube videos so only that section is downloaded) or `mv find ... --rank --deep 5`; **look at** `refs/cand_*.jpg`,
    `mv pick <p> <source> <slot>:<n>`. TikTok/Facebook/Instagram: rank links the user pasted (`--links`).
 Show the chosen list with licences and **wait for OK**, then `mv fetch <p>`. Performance clips: `mv sync <p> <id>` →
-layers `{src: <id>, lipsync: true}`. Exact in-points by hand: `mv sheet <p> <id>`; `focus: [x, y]` for crops.
+layers `{src: <id>, lipsync: true}`. Exact in-points by hand: `mv sheet <p> <id> --start .. --end .. --every 0.5`;
+`focus: [x, y]` for crops. **Live footage of other songs** (stage, rap verses): `reference/live-footage.md` -
+`mv phrases` (where he starts a line), `mv lipmatch` (moment + speed per lyric line, picture-checked), `mv offset`
+(swap in a sharper upload of the same show). Look at every candidate sheet: the picture decides, not the audio.
 
 **6. Proxy loop.** `mv render <p> --mode proxy` (cached per shot) → `mv proof <p>` → fix → `mv proof <p> --only ...`.
 Make it look like one film: footage presets match colour across sources (`color_match`); fix weak clips per layer -

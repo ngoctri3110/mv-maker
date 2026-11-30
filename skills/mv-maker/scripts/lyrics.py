@@ -248,6 +248,13 @@ class AssWriter:
             y = H // 2 if style == "title" else H - self.mv
             an = "\\an5" if style == "title" else "\\an2"
             tag = f"{{{an}\\move({x},{y + H // 40},{x},{y},0,320)\\fad(200,200)}}"
+        elif anim == "flicker":  # neon sign switching on: a few on/off blinks, one stutter mid-hold, fade out
+            dur = int((float(end) - float(start)) * 1000)
+            steps = [(70, "FF"), (150, "00"), (210, "FF"), (330, "00"), (400, "90"), (460, "00")]
+            mid = dur // 2
+            steps += [(mid, "B0"), (mid + 50, "00"), (mid + 110, "70"), (mid + 160, "00")]
+            at = f"\\an2\\pos({W // 2},{int(H * 0.9)})" if style == "title" else ""   # lower third, off the subject
+            tag = "{" + at + "\\alpha&H00&\\blur1.5\\fad(0,300)" + "".join(f"\\t({t},{t + 1},\\alpha&H{a}&)" for t, a in steps) + "}"
         elif anim != "none":
             tag = "{\\fad(180,180)}"
         m = int(W * 0.08)
@@ -282,6 +289,8 @@ class AssWriter:
         scroll_idx = []
         for i, ln in enumerate(lines):
             st = style_for(float(ln["start"]))
+            if st == "none":       # hidden line: it only bounds the previous line's display window
+                continue
             ar = area or self.default_area(st)
             if st == "scroll":
                 scroll_idx.append(i)
@@ -322,9 +331,25 @@ class AssWriter:
             cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
             pos, a = f"\\an5\\move({cx},{cy + self.H // 40},{cx},{cy},0,320)", "\\fad(200,200)"
         text = _esc(ln["text"])
+        # one line, never wrapped: a long line is scaled down to fit the lyric area instead of breaking "VƯƠN / XA"
+        fit = "\\q2"
+        try:
+            import fonts as FT
+            x0, _, x1, _ = ar
+            fs = self.lb * 0.066
+            wpx = FT.text_width(self.font, str(ln["text"]), fs)
+            if wpx:
+                sp = float(self.typo.get("spacing", 0)) * self.base / 1080
+                wpx += sp * len(str(ln["text"])) + 2 * fs * 0.08   # letter spacing + outline / italic overhang
+                avail = (x1 - x0) * 0.98
+                if wpx > avail:
+                    k = int(100 * avail / wpx)
+                    fit += f"\\fscx{k}\\fscy{k}"
+        except Exception:
+            pass
         if ln.get("sub"):
             text += f"\\N{{\\fs{int(self.base * 0.042)}\\b0\\alpha&H30&}}{_esc(ln['sub'])}"
-        self.add(ln["_start"], ln["_end"], "lyric", f"{{{pos}{a}}}{text}", ml=ml, mr=mr)
+        self.add(ln["_start"], ln["_end"], "lyric", f"{{{pos}{a}{fit}}}{text}", ml=ml, mr=mr)
 
     def _karaoke(self, ln, ar):
         pos, ml, mr = self._pos(ar)

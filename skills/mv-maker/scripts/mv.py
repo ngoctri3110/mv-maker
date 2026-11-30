@@ -106,7 +106,7 @@ BLEND_MODES = {"normal", "screen", "overlay", "softlight", "lighten", "darken", 
 DEFAULT_FEATHER = 0.2  # split_v/split_h get a soft seam unless the shot sets feather: 0
 LAYOUTS = {"full", "split_v", "split_h", "split_3v", "pip", "fit_blur", "poster"}
 BEAT_FX = {"flash", "zoom", "shake"}
-CAPTION_ANIMS = {"fade", "pop", "rise", "none"}
+CAPTION_ANIMS = {"fade", "pop", "rise", "flicker", "none"}
 PLACEHOLDER_COLORS = ["0x2b3a55", "0x553a2b", "0x2b553a", "0x4a2b55", "0x55502b", "0x2b5055"]
 
 
@@ -378,8 +378,8 @@ class Project:
             bad = set(sh.get("beat_fx") or []) - BEAT_FX
             if bad:
                 die(f"{sid}: beat_fx {sorted(bad)} not in {sorted(BEAT_FX)}")
-            if sh.get("lyric_style", "subtitle") not in LY.LYRIC_STYLES:
-                die(f"{sid}: lyric_style must be one of {sorted(LY.LYRIC_STYLES)}")
+            if sh.get("lyric_style", "subtitle") not in LY.LYRIC_STYLES | {"none"}:
+                die(f"{sid}: lyric_style must be one of {sorted(LY.LYRIC_STYLES)} or none")
             if sh.get("caption_anim", "fade") not in CAPTION_ANIMS:
                 die(f"{sid}: caption_anim must be one of {sorted(CAPTION_ANIMS)}")
             tr = parse_transition(sh.get("transition", "cut"))
@@ -554,6 +554,15 @@ def fx_filters(fx_list, label: str, w: int | None = None, h: int | None = None, 
                        f"crop={w}:{h},vignette=PI/5")
         elif name in ("stabilize", "lut"):
             die(f"'{name}' is resolved per layer by the renderer - put it in a layer's fx")
+        elif name == "open":  # opening shot: black bars part from the centre line over `a` s (smoothstep)
+            if not (w and h):
+                die("open needs a known frame size")
+            p = f"{label}o{n}"
+            hh = h // 2 + 2
+            ease = f"st(0,clip(t/{a or 1.6},0,1));ld(0)*ld(0)*(3-2*ld(0))"
+            out.append(f"format=gbrp[{p}a];color=c=black:s={w}x{hh}:r={fps},format=gbrp,split[{p}t][{p}b];"
+                       f"[{p}a][{p}t]overlay=x=0:y='-{hh}*({ease})':eval=frame:shortest=1[{p}c];"
+                       f"[{p}c][{p}b]overlay=x=0:y='{h - hh}+{hh}*({ease})':eval=frame:shortest=1")
         elif name == "glow":
             p = f"{label}g{n}"
             out.append(f"format=gbrp,split[{p}a][{p}b];[{p}b]gblur=sigma=14[{p}c];"
@@ -1196,6 +1205,8 @@ class Renderer:
             area = (int(W * fx0), int(H * fy0), int(W * fx1), int(H * fy1))
         elif geom:
             area = geom["lyr"]
+        # `lyric_style: none` on a shot keeps the lines that start in it off the picture (srt export still has them);
+        # all lines go in so a shown line still ends where the next (hidden) line begins
         aw.lyrics(self.p.lyric_lines(), style_for, area, geom["align"] if geom else None,
                   sb.get("lyric_highlight", "line"), sb.get("lyric_anim", default_anim),
                   lead=float(sb.get("lyric_lead", 0.15)))
@@ -1328,7 +1339,8 @@ class Renderer:
             graph.append(f"[{n_v}:v][{n_v + 1}:v]alphamerge,setpts=PTS+{a0:.3f}/TB[bh{i}]")
             graph.append(f"[{acc}][bh{i}]overlay=eof_action=pass:enable='between(t,{a0:.3f},{tsec(sh['end']) - s0:.3f})'[bo{i}]")
             acc = f"bo{i}"
-        graph.append(f"[{acc}]format=yuv420p[vout]")
+        # limited (TV) range: a JPEG still as the first layer otherwise marks the whole file full-range yuvj420p
+        graph.append(f"[{acc}]scale=out_range=tv,format=yuv420p,setparams=range=tv[vout]")
         if n_a is not None:
             fo = float(p.sb.get("audio_fade_out", 0))
             af = f"afade=t=out:st={max(0, total - fo):.3f}:d={fo}" if fo > 0 else "anull"
@@ -1347,7 +1359,7 @@ class Renderer:
         out = p.out / name
         cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args, *a_args, *extra,
                "-/filter_complex", "assemble.filter", "-map", "[vout]", *a_map, *enc,
-               "-r", str(self.fps), "-movflags", "+faststart", "-t", f"{total:.3f}", str(out)]
+               "-r", str(self.fps), "-color_range", "tv", "-movflags", "+faststart", "-t", f"{total:.3f}", str(out)]
         run(cmd, cwd=self.dir)
         return out
 
@@ -1476,7 +1488,10 @@ def cmd_analyze(a):
         except (RuntimeError, OSError) as e:
             print(f"[mv] genre model skipped: {e}")
     if a.lyrics:
-        res["lyrics_auto"] = whisper_words(audio, a.model, a.language)
+        stem = root / "audio" / "stems" / "vocals.wav"     # mv stems: Whisper hears the voice, not the beat
+        if stem.exists() and not a.audio:
+            print(f"[mv] lyrics from the vocal stem {stem}")
+        res["lyrics_auto"] = whisper_words(stem if stem.exists() and not a.audio else audio, a.model, a.language)
     (root / "analysis.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[mv] duration {fmt_t(dur)}  tempo ~{tempo:.1f} bpm  beats {len(beats)}  sections {len(sections)}")
     st = res["style"]
@@ -1742,7 +1757,21 @@ def cmd_align(a):
     an = root / "analysis.json"
     data = json.loads(an.read_text(encoding="utf-8")) if an.exists() else {}
     segs = data.get("lyrics_auto")
-    if segs:
+    if getattr(a, "ctc", False):
+        import ctc as CTC
+        stem = root / "audio" / "stems" / "vocals.wav"
+        if not stem.exists():
+            die(f"{stem} not found - run `mv stems {root}` first (CTC on the full mix is unreliable)")
+        try:
+            out, conf = CTC.align(stem, lines, a.lang, a.ctc_model)
+        except RuntimeError as e:
+            die(str(e))
+        for n in CTC.fix_repeats(out, conf):
+            print(f"[mv] {n}")
+        for i, l in enumerate(out):
+            if conf.get(i, 0) < CTC.WEAK:
+                l["match"] = 0.0                       # listed below as weakly matched
+    elif segs:
         out, ratio = LY.align_lines(lines, segs)
         print(f"[mv] aligned {len(out)} lines, {ratio:.0%} of words matched Whisper exactly")
         if ratio < 0.5:
@@ -1893,7 +1922,7 @@ def cmd_review(a):
         L += ["", f"## {T['platforms']}", "", f"- {', '.join(pl['platforms'])} · "
               + " · ".join(f"{f}: {', '.join(n)}" for f, n in pl["versions"].items())]
         L += [f"- ⚠ {w}" for w in pw] or ["- ✅"]
-    fw = footage_warnings(p)
+    fw = footage_warnings(p) + edit_warnings(p)
     if fw:
         L += ["", f"## {T['footage']}", ""] + [f"- ⚠ {w}" for w in fw]
     L += ["", T["approve"]]
@@ -2456,6 +2485,40 @@ def footage_warnings(p: "Project", limit: float = 1.5) -> list[str]:
     T = RES_MSG.get(str(p.sb.get("lang", "en"))[:2], RES_MSG["en"])
     return [T.format(src=sid, w=v["wh"][0], h=v["wh"][1], k=v["k"], ids=", ".join(v["ids"][:6]) + (" ..." if len(v["ids"]) > 6 else ""))
             for sid, v in sorted(worst.items(), key=lambda x: -x[1]["k"])]
+
+
+EDIT_MSG = {
+    "en": dict(repeat="{src} {t0:.1f}-{t1:.1f} s is shown twice ({a} and {b}) - viewers notice repeats; pick an unused moment",
+               sliver="{id} lasts {d:.2f} s - a sliver reads as a glitch unless it is a deliberate flash; merge it or give it a beat"),
+    "vi": dict(repeat="{src} {t0:.1f}-{t1:.1f} s bị chiếu 2 lần ({a} và {b}) - người xem dễ thấy lặp; chọn khoảnh khắc khác",
+               sliver="{id} chỉ dài {d:.2f} s - cảnh quá ngắn trông như lỗi, trừ khi cố ý lóe; gộp lại hoặc cho đủ 1 beat"),
+}
+
+
+def edit_warnings(p: "Project", sliver: float = 0.3) -> list[str]:
+    """Lessons from the first full MV: the same moment of a source used twice (in different shots) and cuts shorter
+    than a beat that are not deliberate. Blend overlays and stills are exempt from the repeat check."""
+    T = EDIT_MSG.get(str(p.sb.get("lang", "en"))[:2], EDIT_MSG["en"])
+    out, used = [], {}
+    for sh in p.shots:
+        d = tsec(sh["end"]) - tsec(sh["start"])
+        if d < sliver and "flash" not in str(sh.get("intent", "")).lower():
+            out.append(T["sliver"].format(id=sh["id"], d=d))
+        for ly in sh.get("layers") or []:
+            if not isinstance(ly, dict) or ly.get("blend") or ly.get("in") is None or p.gen_spec(ly.get("src")):
+                continue
+            f = p.source_file(ly.get("src"))
+            if f is None or f.suffix.lower() in IMAGE_EXT:
+                continue
+            t0 = tsec(ly["in"])
+            t1 = t0 + d * float(ly.get("speed", 1.0))
+            for (u0, u1, sid) in used.get(ly["src"], []):
+                ov = min(t1, u1) - max(t0, u0)
+                if ov > 0.4:
+                    out.append(T["repeat"].format(src=ly["src"], t0=max(t0, u0), t1=min(t1, u1), a=sid, b=sh["id"]))
+                    break
+            used.setdefault(ly["src"], []).append((t0, t1, sh["id"]))
+    return out
 
 
 def _shot_at(p: "Project", offset: float):
@@ -3073,9 +3136,13 @@ def cmd_fetch(a):
             except Exception as e:
                 print(f"[mv] WARN: failed to fetch {sid}: {e}")
             continue
-        cmd = venv_tool("yt_dlp") + ["--no-warnings", "--no-playlist",
-               "-f", f"bv*[height<={a.max_height}][vcodec^=avc1]/bv*[height<={a.max_height}]/b[height<={a.max_height}]/b",
-               "--remux-video", "mp4", "-o", str(p.root / "sources" / f"{sid}.%(ext)s")]
+        # keep the audio: live clips need it (mv phrases / lipmatch / offset / sync); the renderer drops it anyway.
+        # Above 1080p YouTube serves only VP9/AV1 - an avc1-first filter would silently cap a 4K request at 1080p.
+        h = a.max_height
+        fmt = (f"bv*[height<={h}][height>1080]+ba/" if h > 1080 else "") + \
+              f"bv*[height<={h}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<={h}]+ba/b[height<={h}]/b"
+        cmd = venv_tool("yt_dlp") + ["--no-warnings", "--no-playlist", "-f", fmt, "--merge-output-format", "mp4",
+               "-o", str(p.root / "sources" / f"{sid}.%(ext)s")]
         if info.get("section"):
             a0, _, b0 = str(info["section"]).partition("-")
             cmd += ["--download-sections", f"*{tsec(a0)}-{tsec(b0)}", "--force-keyframes-at-cuts"]
@@ -3087,23 +3154,176 @@ def cmd_fetch(a):
 
 
 def cmd_sheet(a):
+    """Contact sheet(s) of a source with original-video timecodes. --start/--end pick a range (original time),
+    --every 0.5 is fine-grained enough to see where he raps and where he poses; long ranges become several pages."""
     p = Project(a.project)
     f = p.source_file(a.source)
     if not f:
         die(f"source {a.source} has no local file yet")
     rend = Renderer(p, "proxy", "libx264", 1, False)
-    out = p.root / "refs" / f"sheet_{a.source}.jpg"
-    out.parent.mkdir(exist_ok=True)
     off = p.source_offset(a.source)
     probe = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)])
     dur = float((probe.stdout or "0").strip() or 0)
-    if dur:
-        a.rows = max(1, min(a.rows, -(-int(dur / a.every + 1) // a.cols)))
-    vf = (f"fps=1/{a.every},scale=320:-2,drawtext=fontfile={rend.font}:text='%{{pts\\:hms\\:{off}}}':"
-          f"fontcolor=yellow:fontsize=22:box=1:boxcolor=black@0.6:x=6:y=6,tile={a.cols}x{a.rows}")
-    run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(f), "-vf", vf, "-frames:v", "1",
-         "-q:v", "3", str(out)], cwd=rend.dir)
-    print(f"[mv] wrote {out} (timecodes = original-video time, 1 frame every {a.every}s)")
+    t0 = max(0.0, tsec(a.start) - off) if a.start else 0.0
+    t1 = min(dur, tsec(a.end) - off) if a.end else dur
+    if t1 <= t0:
+        die(f"empty range: the file covers {fmt_t(off)} - {fmt_t(off + dur)} of the original video")
+    per = a.cols * a.rows
+    n = int((t1 - t0) / a.every) + 1
+    pages = -(-n // per)
+    (p.root / "refs").mkdir(exist_ok=True)
+    crop = f"crop=iw*{a.crop}:ih:iw*{(1 - a.crop) / 2}:0," if a.crop < 1 else ""
+    for pg in range(pages):
+        a0 = t0 + pg * per * a.every
+        label = ("%{pts\\:hms\\:" + f"{off + a0}" + "}") if a.every >= 1 else ("%{eif\\:(t+" + f"{off + a0}" + ")*10\\:d}")
+        rows = max(1, min(a.rows, -(-min(per, n - pg * per) // a.cols)))
+        out = p.root / "refs" / (f"sheet_{a.source}.jpg" if pages == 1 and not a.start else
+                                 f"sheet_{a.source}_{int(off + a0)}.jpg")
+        vf = (f"fps=1/{a.every},{crop}scale=320:-2,drawtext=fontfile={rend.font}:text='{label}':"
+              f"fontcolor=yellow:fontsize=24:box=1:boxcolor=black@0.6:x=6:y=6,tile={a.cols}x{rows}")
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{a0:.2f}", "-t", f"{per * a.every:.2f}",
+             "-i", str(f), "-vf", vf, "-frames:v", "1", "-q:v", "3", str(out)], cwd=rend.dir)
+        print(f"[mv] wrote {out}")
+    unit = "original-video time" if a.every >= 1 else "original-video time x10 (1234 = 123.4 s)"
+    print(f"[mv] timecodes = {unit}, 1 frame every {a.every}s")
+
+
+def _clip_window(p: "Project", sid: str, start, end) -> tuple[Path, float | None, float | None, float]:
+    """source file + file-time window for original-time --start/--end; -> (file, f0, f1, original time of f0)."""
+    f = p.source_file(sid)
+    if f is None or f.suffix.lower() in IMAGE_EXT:
+        die(f"source {sid} has no video file yet (mv fetch / mv ingest first)")
+    if not _run_out(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
+                     str(f)]):
+        die(f"source {sid} has no audio track ({f.name}) - delete it and run mv fetch again (fetch keeps audio now), "
+            "or point `path:` at a file with sound")
+    off = p.source_offset(sid)
+    f0 = max(0.0, tsec(start) - off) if start else None
+    f1 = max(0.0, tsec(end) - off) if end else None
+    return f, f0, f1, off + (f0 or 0.0)
+
+
+def cmd_stems(a):
+    """Vocal stem of the song (audio/stems/vocals.wav: used by analyze --lyrics and align --ctc) or of a source."""
+    import live as LV
+    p = Project(a.project)
+    try:
+        if a.source:
+            f, f0, f1, o = _clip_window(p, a.source, a.start, a.end)
+            v = LV.vocal_stem(f, p.build, f0, f1)
+            print(f"[mv] {a.source} vocals -> {v}  (stem time 0 = {fmt_t(o)} of the original video)")
+            return
+        audio = p.root / str(p.sb.get("audio") or "")
+        if not audio.is_file():
+            die(f"song audio not found: {audio}")
+        v = LV.vocal_stem(audio, p.build)
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        die(str(e))
+    dst = p.root / "audio" / "stems" / "vocals.wav"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(v, dst)
+    print(f"[mv] song vocals -> {dst}  (next: mv analyze --lyrics / mv align --ctc)")
+
+
+def cmd_phrases(a):
+    """Where he starts a sung / rapped phrase in a live clip: a shot opening there reads as 'he starts the line'."""
+    import live as LV
+    p = Project(a.project)
+    f, f0, f1, o = _clip_window(p, a.source, a.start, a.end)
+    try:
+        v = LV.vocal_stem(f, p.build, f0, f1)
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        die(str(e))
+    ph = LV.phrases(v, o, pause=a.pause, min_len=a.min_len)
+    print(f"[mv] {a.source}: {len(ph)} phrase starts (original-video time, phrase length):")
+    print("     " + "  ".join(f"{t:.2f}({d:.1f})" for t, d in ph))
+    print("[mv] use one as a layer `in` minus (line start - shot start) so the phrase starts with the sung line;"
+          " check the picture with mv sheet --start/--end --every 0.5")
+
+
+def cmd_offset(a):
+    """Same show, two uploads (or cameras): times of A -> times of B. Lets you swap a sharper upload in."""
+    import live as LV
+    p = Project(a.project)
+    fa, _, _, _ = _clip_window(p, a.a, None, None)
+    fb, _, _, _ = _clip_window(p, a.b, None, None)
+    off, conf = LV.offset_between(fa, fb, p.source_offset(a.a), p.source_offset(a.b))
+    print(f"[mv] {a.b} time = {a.a} time {'+' if off >= 0 else '-'} {abs(off):.2f} s  (confidence {conf:.2f})")
+    if conf < 1.3:
+        print("[mv] WARN: weak peak - are these really the same performance? Check two frames by eye.")
+
+
+def cmd_lipmatch(a):
+    """Per lyric line in --from..--to: live moments (and playback speed) whose syllable rhythm matches the line,
+    ranked with a picture score (rapping into the mic vs posing / talking / crowd), plus one candidate sheet per line."""
+    import live as LV
+    p = Project(a.project)
+    song_v = p.root / "audio" / "stems" / "vocals.wav"
+    if not song_v.exists():
+        die(f"{song_v} not found - run `mv stems {p.root}` first")
+    t0, t1 = tsec(a.from_), tsec(a.to)
+    lines = [l for l in p.lyric_lines() if t0 - 0.05 <= float(l["start"]) < t1]
+    if not lines:
+        die("no lyric lines in that range (lyrics_file in the storyboard?)")
+    ranges: dict = {}
+    for r in (a.ranges or "").split(","):
+        if r.strip():
+            sid, _, span = r.strip().partition(":")
+            r0, _, r1 = span.partition("-")
+            ranges.setdefault(sid, []).append((tsec(r0), tsec(r1)))
+    srcs = []
+    for sid in [s.strip() for s in a.sources.split(",") if s.strip()]:
+        rr = ranges.get(sid)
+        f, f0, f1, o = _clip_window(p, sid, min(r[0] for r in rr) if rr else None, max(r[1] for r in rr) if rr else None)
+        try:
+            v = LV.vocal_stem(f, p.build, f0, f1)
+        except (RuntimeError, subprocess.CalledProcessError) as e:
+            die(str(e))
+        srcs.append({"id": sid, "vocals": v, "stem_start": o, "ranges": rr, "file": f, "off": p.source_offset(sid)})
+    print(f"[mv] matching {len(lines)} lines against {', '.join(s['id'] for s in srcs)} ...")
+    res = LV.lipmatch(song_v, lines, srcs, per_line=a.top)
+    emb = None
+    if not a.no_picture:
+        try:
+            import match as MT
+            emb = MT.Embedder(a.model)
+        except RuntimeError as e:
+            print(f"[mv] picture score skipped: {e}")
+    rend = Renderer(p, "proxy", "libx264", 1, False)
+    sheets = p.build / "lipmatch"
+    by = {s["id"]: s for s in srcs}
+    for r in res:
+        dur = r["end"] - r["start"]
+        rows = []
+        for ci, c in enumerate(r["cands"][: a.top]):
+            s = by[c["src"]]
+            fr = []
+            for j in range(4):
+                tt = c["t"] + dur * c["speed"] * (0.05 + 0.3 * j)
+                fr.append(LV.frame_at(s["file"], tt - s["off"], sheets / f"l{r['line']}_c{ci}_{j}.jpg", 240,
+                                      f"{c['src']} {c['t']} x{c['speed']}" if j == 0 else None,
+                                      (rend.dir / rend.font).as_posix()))
+            if emb is not None:
+                c["picture"] = round(min(LV.picture_scores(emb, fr)), 4)   # every frame must show him rapping
+            rows.append((c, fr))
+        if emb is not None and rows:
+            lo = min(c["picture"] for c, _ in rows)
+            hi = max(c["picture"] for c, _ in rows)
+            for c, _ in rows:
+                c["rank"] = round(c["score"] + a.picture_weight * (c["picture"] - lo) / ((hi - lo) or 1), 3)
+            rows.sort(key=lambda x: -x[0]["rank"])
+            r["cands"] = [c for c, _ in rows] + r["cands"][a.top:]
+        if rows:                                       # sheet rows in ranked order, 4 frames across the line
+            LV.tile([f for _, fr in rows for f in fr], 4, p.root / "refs" / f"lipmatch_line{r['line']:02d}.jpg")
+        print(f"  {fmt_t(r['start'])} {r['text']}")
+        for c in r["cands"][:5]:
+            extra = f"  picture {c['picture']:+.3f}  rank {c['rank']:.2f}" if "picture" in c else ""
+            print(f"      {c['src']:<10} in {c['t']:8.2f}  speed {c['speed']:.3f}  rhythm {c['score']:.2f}{extra}")
+    out = p.root / "lipmatch.yaml"
+    out.write_text("# mv lipmatch: per line, live moments that match its syllable rhythm. Layer: {src, in: t - (line start"
+                   " - shot start) * speed, speed}. Check refs/lipmatch_lineNN.jpg: he must rap with the mic at his mouth.\n"
+                   + yaml.safe_dump({"lines": res}, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    print(f"[mv] wrote {out} + refs/lipmatch_lineNN.jpg (4 frames per candidate across the line)")
 
 
 def cmd_scenes(a):
@@ -3343,13 +3563,35 @@ def main():
     s.set_defaults(fn=cmd_demo)
     s = sub.add_parser("align"); s.add_argument("project"); s.add_argument("--start"); s.add_argument("--end")
     s.add_argument("--verbose", action="store_true")
+    s.add_argument("--ctc", action="store_true", help="whole-song forced alignment on audio/stems/vocals.wav (mv stems)")
+    s.add_argument("--lang", default="vi"); s.add_argument("--ctc-model", help="wav2vec2 CTC model id (default per --lang)")
     s.set_defaults(fn=cmd_align)
     s = sub.add_parser("search"); s.add_argument("query"); s.add_argument("-n", type=int, default=10); s.set_defaults(fn=cmd_search)
     s = sub.add_parser("fetch"); s.add_argument("project"); s.add_argument("--max-height", type=int, default=1080)
     s.add_argument("--max-mb", type=float, default=300, help="skip direct downloads larger than this (0 = no limit)"); s.set_defaults(fn=cmd_fetch)
-    s = sub.add_parser("sheet"); s.add_argument("project"); s.add_argument("source")
+    s = sub.add_parser("sheet", help="contact sheet with original-video timecodes (--start/--end, --every 0.5)")
+    s.add_argument("project"); s.add_argument("source")
     s.add_argument("--every", type=float, default=2.0); s.add_argument("--cols", type=int, default=6)
-    s.add_argument("--rows", type=int, default=6); s.set_defaults(fn=cmd_sheet)
+    s.add_argument("--rows", type=int, default=6); s.add_argument("--start"); s.add_argument("--end")
+    s.add_argument("--crop", type=float, default=1.0, help="keep the centre fraction of the width (0.6 = subject bigger)")
+    s.set_defaults(fn=cmd_sheet)
+    s = sub.add_parser("stems", help="demucs vocal stem of the song (audio/stems/vocals.wav) or of --source")
+    s.add_argument("project"); s.add_argument("--source"); s.add_argument("--start"); s.add_argument("--end")
+    s.set_defaults(fn=cmd_stems)
+    s = sub.add_parser("phrases", help="phrase starts in a live clip's own vocal (shot in-points that start a line)")
+    s.add_argument("project"); s.add_argument("source"); s.add_argument("--start"); s.add_argument("--end")
+    s.add_argument("--pause", type=float, default=0.22); s.add_argument("--min-len", type=float, default=0.8)
+    s.set_defaults(fn=cmd_phrases)
+    s = sub.add_parser("offset", help="time offset between two uploads / cameras of the same performance")
+    s.add_argument("project"); s.add_argument("a"); s.add_argument("b"); s.set_defaults(fn=cmd_offset)
+    s = sub.add_parser("lipmatch", help="per lyric line: live moments + speed whose rap/singing rhythm matches it")
+    s.add_argument("project"); s.add_argument("--from", dest="from_", required=True); s.add_argument("--to", required=True)
+    s.add_argument("--sources", required=True, help="comma-separated source ids with live vocals")
+    s.add_argument("--ranges", help="only these spans, e.g. oppohd:81-142,hucpod:79-95 (original time)")
+    s.add_argument("--top", type=int, default=6); s.add_argument("--model", default="base")
+    s.add_argument("--no-picture", action="store_true", help="skip the SigLIP 'rapping into the mic' picture score")
+    s.add_argument("--picture-weight", type=float, default=0.5)
+    s.set_defaults(fn=cmd_lipmatch)
     s = sub.add_parser("scenes"); s.add_argument("project"); s.add_argument("source"); s.set_defaults(fn=cmd_scenes)
     s = sub.add_parser("platforms", help="platform specs + a production plan (versions, sources, length, safe zones)")
     s.add_argument("--for", dest="names", help="tiktok,reels,facebook_reels,facebook_feed,shorts,youtube | all | vertical")

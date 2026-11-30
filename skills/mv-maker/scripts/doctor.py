@@ -238,7 +238,7 @@ def build(run_bench: bool = True) -> dict:
             f"from your own clips by description (mv match). The same install runs the optional genre model "
             f"(mv analyze --genre-model, ~350 MB) and 2.5D parallax (depth model, ~100 MB). {size}; models download "
             f"on first use.",
-            auto="pip install torch transformers pillow sentencepiece protobuf")
+            auto="pip install torch torchaudio 'transformers<5' pillow sentencepiece protobuf")
     missing_keys = [k for k in ("PEXELS_API_KEY", "PIXABAY_API_KEY") if not os.environ.get(k)]
     if missing_keys:
         rec("stock-keys", "optional", f"Free API keys widen licence-clear footage search ({', '.join(missing_keys)} not set); "
@@ -343,8 +343,9 @@ def install(ids: list[str]) -> None:
     if "match" in ids:  # PyTorch wheel per platform: CUDA on NVIDIA machines, small CPU build elsewhere
         nv = any("nvidia" in g.lower() for g in gpus())
         idx = [] if OS == "Darwin" else ["--index-url", "https://download.pytorch.org/whl/" + ("cu128" if nv else "cpu")]
-        cmds["match"] = pip + ["torch"] + idx
-        cmds["match-libs"] = pip + ["transformers>=4.49", "pillow", "sentencepiece", "protobuf"]
+        cmds["match"] = pip + ["torch", "torchaudio"] + idx          # torchaudio: CTC lyric alignment (mv align --ctc)
+        # transformers 5 returns ModelOutput from get_image_features (SigLIP breaks): stay on 4.x
+        cmds["match-libs"] = pip + ["transformers>=4.49,<5", "pillow", "sentencepiece", "protobuf"]
         ids = [i for i in ids if i != "match"] + ["match", "match-libs"]
     for i in ids:
         if i == "fonts":
