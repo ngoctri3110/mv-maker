@@ -66,6 +66,7 @@ short side spans -0.5..0.5 (9:16: x in ±0.5, y in ±0.89). Uniforms:
 | `DIST` | travelled distance: grows faster when the song is loud and on beats - use it for forward motion |
 | `BASS` `MID` `HIGH` `LEVEL` | smoothed band energies 0..1 (fast attack, slow release) |
 | `SPEC[24]` | log-spaced spectrum 40 Hz - 11 kHz, 0..1 |
+| `VOX` | vocal energy, fast (the vocal stem after `mv stems`, else the mix's mid band) |
 | `AGO[4]` | seconds since each of the last 4 beats (99 = none) - shockwaves, echoes |
 | `C0` `C1` `C2` | the source's colours |
 | `SEED` | `shader.seed` |

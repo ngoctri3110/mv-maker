@@ -24,7 +24,10 @@ from pathlib import Path
 
 VERSION = "1"
 LTS = "4.5.17"                                    # pinned portable build for `mv doctor --install blender`
+VRM_ADDON = ("4.10.5", "f305700eac4d48340c2845cdcad18964335760e4df4171a8f734daa4502a9479")  # VRM Add-on (MIT)
+VRM_URL = "https://github.com/saturday06/VRM-Addon-for-Blender/releases/download/v{v}/VRM_Addon_for_Blender-{u}.zip"
 SCENES = {"stage", "text3d", "vinyl", "city"}
+BUILTIN_CHARACTERS = ("mannequin", "chibi", "none")
 SCRIPT = Path(__file__).resolve().parent.parent / "blender" / "scenes.py"
 QUALITY = {   # proxy renders always use draft
     "draft": dict(engine="eevee", samples=8, volumes=True, glare=True, motion_blur=False, raytrace=False, dof=False),
@@ -114,11 +117,72 @@ def install(skill_dir: Path) -> Path:
     return b
 
 
+def addons_dir(skill_dir: Path) -> Path:
+    return skill_dir / "tools" / "blender-addons"
+
+
+def has_vrm(skill_dir: Path) -> bool:
+    return (addons_dir(skill_dir) / "io_scene_vrm" / "__init__.py").is_file()
+
+
+def install_vrm(skill_dir: Path) -> Path:
+    """VRM Add-on for Blender (MIT, github.com/saturday06/VRM-Addon-for-Blender), pinned + sha256-checked ->
+    tools/blender-addons/io_scene_vrm. Loaded by the scene builder only for .vrm characters."""
+    import io
+    import urllib.request
+    import zipfile
+    v, digest = VRM_ADDON
+    url = VRM_URL.format(v=v, u=v.replace(".", "_"))
+    print(f"[mv] downloading VRM Add-on {v} (~2 MB) ...")
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "mv-maker"}), timeout=120) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise RuntimeError("VRM Add-on checksum mismatch - not installed")
+    dst = addons_dir(skill_dir)
+    if (dst / "io_scene_vrm").exists():
+        shutil.rmtree(dst / "io_scene_vrm")
+    dst.mkdir(parents=True, exist_ok=True)
+    tmp = dst / "_vrm_tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    zipfile.ZipFile(io.BytesIO(data)).extractall(tmp)
+    top = next((d for d in tmp.iterdir() if (d / "__init__.py").is_file()), tmp)   # "VRM_Addon_for_Blender-release"
+    top.rename(dst / "io_scene_vrm")      # a module name Blender can import
+    shutil.rmtree(tmp, ignore_errors=True)
+    if not has_vrm(skill_dir):
+        raise RuntimeError(f"unexpected archive layout in {url}")
+    print(f"[mv] VRM Add-on in {dst / 'io_scene_vrm'}")
+    return dst
+
+
 # ------------------------------------------------------------------------------------------------ render
+def frame_drivers(music, t0_audio: float, t0_video: float, frames: int, fps: int, lyrics: list[dict] | None) -> list[dict]:
+    """Per output frame: the music drivers + SING (1 while a lyric word is sung; 1 throughout without lyrics) and
+    WORD (index of the current word, the beat index without lyrics) for lip-sync."""
+    import bisect
+    keep = ("BEAT", "BAR", "BEATS", "DIST", "BASS", "MID", "HIGH", "LEVEL", "VOX")
+    words = sorted((float(s), float(e)) for ln in lyrics or [] for _, s, e in ln["_words"])
+    starts = [w[0] for w in words]
+    out = []
+    for i in range(frames):
+        d = music.at(t0_audio + i / fps, fps, 1.0)
+        row = {k: round(float(d[k]), 5) for k in keep}
+        tv = t0_video + i / fps
+        k = bisect.bisect_right(starts, tv + 0.06)        # the mouth opens a hair before the word
+        row["WORD"] = k if words else int(d["BEATS"])
+        row["SING"] = (1.0 if k and tv <= words[k - 1][1] + 0.05 else 0.0) if words else 1.0
+        out.append(row)
+    return out
+
+
+
 def validate(opts: dict) -> str | None:
     sc = (opts or {}).get("scene")
     if sc not in SCENES:
         return f"blender scene '{sc}' - one of {sorted(SCENES)}"
+    ch = str(opts.get("character") or "")
+    if ch and ch not in BUILTIN_CHARACTERS and ch.rsplit(".", 1)[-1].lower() not in ("glb", "gltf", "fbx", "blend", "vrm"):
+        if "." in ch:
+            return f"character '{ch}': use .glb .gltf .fbx .blend or .vrm (or mannequin / chibi)"
     if sc == "text3d" and not (opts.get("text") or opts.get("lyrics")):
         return "text3d needs text: \"...\" or lyrics: true"
     return None
@@ -131,7 +195,7 @@ def _sha(p: Path) -> str:
 def render(binary: Path, opts: dict, w: int, h: int, fps: int, need: float, t0_audio: float, t0_video: float,
            music, cache: Path, *, colors: list[str], lyrics: list[dict] | None = None, font: Path | None = None,
            title: str | None = None, upper: bool = False, quality: str = "normal", engine: str | None = None,
-           log=print) -> tuple[Path, bool]:
+           addons: Path | None = None, log=print) -> tuple[Path, bool]:
     """Render `need` seconds of the scene for a shot -> (clip, has_alpha). Cached."""
     o = dict(opts)
     q = dict(QUALITY.get(quality, QUALITY["normal"]))
@@ -144,25 +208,23 @@ def render(binary: Path, opts: dict, w: int, h: int, fps: int, need: float, t0_a
     transparent = bool(o.get("transparent"))
     frames = int(math.ceil(need * fps)) + 1
     react = float(o.get("react", 1.0))
-    keep = ("BEAT", "BAR", "BEATS", "DIST", "BASS", "MID", "HIGH", "LEVEL")
-    drivers = []
-    for i in range(frames):
-        d = music.at(t0_audio + i / fps, fps, 1.0)
-        drivers.append({k: round(float(d[k]), 5) for k in keep})
+    drivers = frame_drivers(music, t0_audio, t0_video, frames, fps, lyrics)
     near = [b for b in music.beats if t0_audio - 30 <= b <= t0_audio + need + 30]
     gaps = sorted(b - a for a, b in zip(near, near[1:]) if b > a)
     beat_interval = gaps[len(gaps) // 2] if gaps else 0.5
     lines = []
-    for ln in lyrics or []:
+    for ln in (lyrics or []) if o.get("lyrics") else []:
         if float(ln["end"]) < t0_video - 0.2 or float(ln["start"]) > t0_video + need:
             continue
         lines.append({"start": float(ln["start"]) - t0_video, "end": float(ln["end"]) - t0_video, "text": ln["text"],
                       "words": [{"s": float(s) - t0_video} for _, s, _ in ln["_words"]]})
-    assets = [Path(o[k]) for k in ("character", "cover") if o.get(k) and o[k] not in ("mannequin", "none")]
+    assets = [Path(o[k]) for k in ("character", "cover") if o.get(k) and o[k] not in BUILTIN_CHARACTERS]
     job = {"scene": o["scene"], "w": w, "h": h, "fps": fps, "transparent": transparent, "quality": q, "opts": o,
            "colors": colors, "drivers": drivers, "beat_interval": beat_interval, "lyrics": lines,
-           "font": str(font) if font else None, "title": title, "upper": upper}
-    blob = json.dumps([VERSION, job, _sha(SCRIPT), [(str(a), _sha(a)) for a in assets], str(binary)], sort_keys=True)
+           "font": str(font) if font else None, "title": title, "upper": upper,
+           "addons": str(addons) if addons else None}
+    blob = json.dumps([VERSION, {k: v for k, v in job.items() if k != "addons"}, _sha(SCRIPT),
+                       [(str(a), _sha(a)) for a in assets], str(binary)], sort_keys=True)
     key = hashlib.sha1(blob.encode()).hexdigest()[:16]
     out = cache / f"{o['scene']}_{key}{'.mkv' if transparent else '.mp4'}"
     if out.exists():

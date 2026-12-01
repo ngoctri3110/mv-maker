@@ -372,7 +372,7 @@ class Project:
                     die(f"source {sid}: {err}")
                 for k in ("character", "cover"):
                     v = info["blender"].get(k)
-                    if v and v not in ("mannequin", "none") and self.blender_asset(v) is None:
+                    if v and v not in BL.BUILTIN_CHARACTERS and self.blender_asset(v) is None:
                         die(f"source {sid}: blender {k} '{v}' not found (a path in the project or a source id)")
         prev_end = None
         ids = set()
@@ -761,7 +761,7 @@ class Renderer:
             if self._music is None:
                 a = self.p.sb.get("audio")
                 self._music = SH.Music((self.p.root / a).resolve() if a else None, self.p.beats, self.p.downbeats,
-                                       self.p.build / "audiofeat")
+                                       self.p.build / "audiofeat", self.p.root / "audio" / "stems" / "vocals.wav")
                 if self._music.synthetic:
                     print("[mv] WARN shaders / 3D scenes: no beats in analysis.json - using a 120 bpm clock (run mv analyze)")
             return self._music
@@ -774,8 +774,10 @@ class Renderer:
         sb = self.p.sb
         o = dict(self.p.blender_opts(sid))
         for k in ("character", "cover"):
-            if o.get(k) and o[k] not in ("mannequin", "none"):
+            if o.get(k) and o[k] not in BL.BUILTIN_CHARACTERS:
                 o[k] = str(self.p.blender_asset(o[k]))
+        if str(o.get("character", "")).lower().endswith(".vrm") and not BL.has_vrm(SKILL_DIR):
+            die(f"{shot_id}: source {sid}: a .vrm character needs the VRM Add-on - mv doctor --install vrm")
         font = None
         if o.get("scene") == "text3d":
             spec = o.get("font") or sb.get("display_font") or sb.get("font")
@@ -784,9 +786,7 @@ class Renderer:
             except (RuntimeError, ValueError, OSError):
                 font = None
             font = font or LY.FONTS_DIR / "BeVietnamPro-ExtraBold.ttf"
-        lines = []
-        if o.get("lyrics"):
-            lines = [{**ln, "_words": LY.word_times(ln)} for ln in self.p.lyric_lines()]
+        lines = [{**ln, "_words": LY.word_times(ln)} for ln in self.p.lyric_lines()]   # 3D lyrics + lip-sync gate
         palette = list(sb.get("palette") or [])
         accent = sb.get("accent") or "#FFD24D"
         cols = list(o.get("colors") or (palette[:3] if len(palette) >= 3 else
@@ -799,7 +799,8 @@ class Renderer:
             return BL.render(binary, o, w, h, self.fps, need, tsec(sb.get("song_start", 0)) + t0v, t0v, self.music(),
                              self.dir / "blender", colors=cols, lyrics=lines, font=font,
                              title=sb.get("title"), upper=bool((sb.get("typo") or {}).get("upper")), quality=q,
-                             engine=sb.get("blender_engine"))
+                             engine=sb.get("blender_engine"),
+                             addons=BL.addons_dir(SKILL_DIR) if BL.has_vrm(SKILL_DIR) else None)
         except RuntimeError as e:
             die(f"{shot_id}: source {sid}: {e}")
 
@@ -1127,7 +1128,7 @@ class Renderer:
             for ly in sh.get("layers") or []:
                 bo = self.p.blender_opts(ly.get("src")) if isinstance(ly, dict) else None
                 for k in ("character", "cover"):
-                    a = self.p.blender_asset(bo[k]) if bo and bo.get(k) not in (None, "mannequin", "none") else None
+                    a = self.p.blender_asset(bo[k]) if bo and bo.get(k) not in (None, *BL.BUILTIN_CHARACTERS) else None
                     if a:
                         files.append([str(a), a.stat().st_mtime])
             for ly in sh.get("layers") or []:

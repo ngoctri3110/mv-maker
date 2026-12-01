@@ -114,8 +114,10 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
   (`gen: "tunnel:$1,$2,$a"`, template `lv-pulse`). Write your own GLSL with the same inputs. Supersampling and motion
   blur for finals on a strong GPU; any OpenGL 3.3 GPU works, and without one they fall back to FFmpeg backgrounds.
 - **3D scenes in Blender** (optional, for strong machines): a dancer on a concert stage with moving spots in haze and a
-  bouncing crowd, cut by a virtual multi-cam every bar - the built-in mannequin dancing on the beat, or **your own
-  rigged character whose dance loop is retimed to the song's beat clock**; extruded 3D titles and sung lyrics flying in
+  bouncing crowd, cut by a virtual multi-cam every bar - the built-in mannequin or a **cartoon chibi that sings and
+  dances**, **your own rigged character** (dance loop retimed to the song's beat clock, or the beat choreography put
+  on its bones) or an **anime character from VRoid Studio (.vrm)**, with cel shading + ink lines and **lip-sync from
+  the vocal** on its face shape keys; extruded 3D titles and sung lyrics flying in
   word by word; the cover on a record sliding out and spinning; a night-city flight. Transparent renders composite a 3D
   dancer over footage (`blend: alpha`). Eevee for speed, Cycles (OptiX / CUDA / HIP / Metal) for `ultra`.
 - **Footage finding**: licence-aware search across Pexels, Pixabay, Wikimedia Commons, Openverse (and YouTube on

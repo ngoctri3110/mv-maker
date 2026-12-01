@@ -29,7 +29,7 @@ Never download footage or render a final before the storyboard is approved.
 `fonts.md` (any Google Font, matching a poster's lettering) · `matching.md` (`look_for`, `mv scout`, `mv match`) ·
 `platforms.md` (platform specs + pre-production plan) · `setup.md` (machine check, final-render machine) ·
 `live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) · `shaders.md` (GPU backgrounds
-that move with the beat, own GLSL) · `3d.md` (Blender 3D: dancer on stage, 3D lyrics, record, city; strong machines) ·
+that move with the beat, own GLSL) · `3d.md` (Blender 3D: dancer / cartoon / VRoid singer on stage, 3D lyrics, record, city; strong machines) ·
 `plan-template.yaml` · `storyboard-template.yaml`.
 
 **Language.** Talk to the user in *their* language and write everything they read in it: chat, `storyboard.yaml` text

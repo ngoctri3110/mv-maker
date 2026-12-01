@@ -20,6 +20,14 @@
   normal / high, Cycles ultra on OptiX / CUDA / HIP / Metal) and `blender_engine`. `mv doctor` reports Blender and
   installs the official portable LTS build with `--install blender` (checksum verified). `reference/3d.md`, demo
   `mv demo 3d`.
+- 3D characters: built-in cartoon `character: chibi` (cel-shaded, ink lines, big eyes, blush; skin / hair / outfit
+  colours, `hair_style`); `look: toon` / `anime` (cel shading + inverted-hull ink outline) for the mannequin and any
+  model; `.vrm` characters (VRoid Studio, VRM 0.x / 1.0) through the VRM Add-on (`mv doctor --install vrm`, pinned,
+  checksum verified); the beat choreography on any humanoid rig (VRM humanoid table or VRoid / Mixamo / Rigify /
+  Unreal / CC / Unity bone names, T/A-pose corrected, auto facing) with `dance: auto|procedural|none`; lip-sync on
+  face shape keys (VRoid, VRM, visemes, ARKit) from the vocal energy gated by the sung words, vowel per word, natural
+  blinks (`lipsync`, `mouth`).
+- Music driver `VOX` (vocal energy: the vocal stem after `mv stems`, else the mix's mid band) for shaders and 3D.
 - Layer `blend: alpha`: composite by the layer's own transparency (PNG with alpha, transparent 3D renders).
 - `mv doctor` shows the GPU used for shaders and the Blender version.
 
