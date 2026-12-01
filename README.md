@@ -108,6 +108,16 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
   kinetic, grunge, cozy, paper, glow, minimal blocks, cinematic, retro CRT - with **generated backgrounds** (smoke,
   bokeh, paper, grunge, colour blocks, CRT, gradients; no footage), scenes changing with the song, colour themes, an
   audio spectrum, and lyrics shown early enough to sing along.
+- **Backgrounds that move with the beat (GPU shaders)**: neon tunnel, hyperspace warp, retro grid, aurora, liquid ink,
+  bokeh in depth, kaleidoscope, spectrum ring, shockwaves on every beat, a raymarched 3D landscape and liquid chrome -
+  each frame driven by the song's beat pulse, tempo-locked beat clock, bass / mid / high energy and spectrum
+  (`gen: "tunnel:$1,$2,$a"`, template `lv-pulse`). Write your own GLSL with the same inputs. Supersampling and motion
+  blur for finals on a strong GPU; any OpenGL 3.3 GPU works, and without one they fall back to FFmpeg backgrounds.
+- **3D scenes in Blender** (optional, for strong machines): a dancer on a concert stage with moving spots in haze and a
+  bouncing crowd, cut by a virtual multi-cam every bar - the built-in mannequin dancing on the beat, or **your own
+  rigged character whose dance loop is retimed to the song's beat clock**; extruded 3D titles and sung lyrics flying in
+  word by word; the cover on a record sliding out and spinning; a night-city flight. Transparent renders composite a 3D
+  dancer over footage (`blend: alpha`). Eevee for speed, Cycles (OptiX / CUDA / HIP / Metal) for `ultra`.
 - **Footage finding**: licence-aware search across Pexels, Pixabay, Wikimedia Commons, Openverse (and YouTube on
   request) with numbered thumbnail sheets the agent looks at, picks recorded with creator + licence, auto
   `credits.txt`; or **your own clips**, auto-split into scenes and ranked by sharpness, exposure, motion and faces.
@@ -262,7 +272,7 @@ The agent then follows the workflow in [`skills/mv-maker/SKILL.md`](skills/mv-ma
 | `mv deliver projects/x` | every platform version + short cut + SRT captions + thumbnails + description + QA → `out/deliver.md` |
 | `mv qa projects/x` · `mv thumbnail projects/x [--at m:ss]` · `mv srt projects/x` | check renders (black/frozen frames, sync, loudness) · thumbnail / cover · captions |
 | `mv fonts list\|get\|check\|preview` · `mv palette <img>` | font catalogue, download, coverage, specimen over the poster · artwork colours |
-| `mv demo [name]` | demos |
+| `mv demo [name]` | demos (`shaders`: every GPU background; `3d`: Blender scenes) |
 
 Storyboard reference: [`reference/storyboard-schema.md`](skills/mv-maker/reference/storyboard-schema.md) ·
 techniques: [`reference/techniques.md`](skills/mv-maker/reference/techniques.md) ·
@@ -281,6 +291,9 @@ skills/mv-maker/          the skill (portable: copy/link this folder anywhere)
   scripts/fonts.py        font catalogue, Google Fonts downloader, glyph coverage, palette
   scripts/sources.py      stock/CC search, contact sheets, downloads, own-footage scoring, LRCLIB
   scripts/runtime.py      runtime choice, duplicate-install detection, reuse/shared runtime
+  scripts/shader.py       GPU shader backgrounds (ModernGL) + music drivers
+  scripts/blender.py      Blender 3D scenes (find / install / render per shot)
+  blender/scenes.py       scene builder that runs inside Blender
   examples/               demo storyboards
   mv, mv.cmd, setup.*     launchers + first-run setup
 .claude-plugin/           Claude Code plugin + marketplace manifest

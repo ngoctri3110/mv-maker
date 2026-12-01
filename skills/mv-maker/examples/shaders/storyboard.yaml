@@ -1,0 +1,41 @@
+# GPU shader backgrounds (ModernGL) that move with the song: beat pulse, beat clock, bass/mid/high energy and the
+# spectrum drive every frame. Eleven built-in shaders + one project shader (demo.frag). No footage.
+# Without ModernGL / OpenGL each shader falls back to a similar FFmpeg background (the render still works).
+title: "Demo: shader backgrounds"
+slug: shaders
+lang: en
+audio: audio/song.mp3
+format: "9:16"
+accent: "#FFD24D"
+palette: ["#0b0221", "#3fd0ff", "#ff2e88"]
+lyrics_file: lyrics.yaml
+lyric_lead: 0.3
+display_font: "Anton"
+font: "Be Vietnam Pro:800"
+lyric_style: neon
+sources:
+  tunnel: {gen: "tunnel:$1,$2,$3"}
+  warp: {gen: "warp"}
+  grid: {gen: "grid"}
+  aurora: {gen: "aurora"}
+  liquid: {gen: "liquid", shader: {speed: 1.5}}
+  orbs: {gen: "orbs"}
+  kaleido: {gen: "kaleido:$1,$2,$3"}
+  spectrum: {gen: "spectrum"}
+  shock: {gen: "shockwave"}
+  terrain: {gen: "terrain"}
+  chrome: {gen: "chrome", shader: {react: 1.3}}
+  own: {gen: "glsl:#05050a,$2,$a", shader: {file: demo.frag}}
+shots:
+  - {id: G01, start: 0, end: 2, caption: "tunnel", caption_style: credit, layers: [{src: tunnel}]}
+  - {id: G02, start: 2, end: 4, caption: "warp", caption_style: credit, layers: [{src: warp}]}
+  - {id: G03, start: 4, end: 6, caption: "grid", caption_style: credit, layers: [{src: grid}]}
+  - {id: G04, start: 6, end: 8, caption: "aurora", caption_style: credit, layers: [{src: aurora}]}
+  - {id: G05, start: 8, end: 10, caption: "liquid", caption_style: credit, layers: [{src: liquid}]}
+  - {id: G06, start: 10, end: 12, caption: "orbs", caption_style: credit, layers: [{src: orbs}]}
+  - {id: G07, start: 12, end: 14, caption: "kaleido", caption_style: credit, layers: [{src: kaleido}]}
+  - {id: G08, start: 14, end: 16, caption: "spectrum", caption_style: credit, layers: [{src: spectrum}]}
+  - {id: G09, start: 16, end: 18, caption: "shockwave", caption_style: credit, layers: [{src: shock}]}
+  - {id: G10, start: 18, end: 20, caption: "terrain", caption_style: credit, layers: [{src: terrain}]}
+  - {id: G11, start: 20, end: 22, caption: "chrome", caption_style: credit, layers: [{src: chrome}]}
+  - {id: G12, start: 22, end: 24, caption: "glsl (project shader)", caption_style: credit, layers: [{src: own}]}

@@ -130,7 +130,8 @@ def py_info() -> dict:
             "in_skill_venv": str(SKILL_DIR / ".venv") in sys.executable, "modules": mods,
             "demucs": importlib.util.find_spec("demucs") is not None, "cuda_devices": 0, "yt_dlp_age_days": None,
             "match": all(importlib.util.find_spec(m) is not None for m in ("torch", "transformers", "PIL")),
-            "segment": importlib.util.find_spec("mediapipe") is not None}
+            "segment": importlib.util.find_spec("mediapipe") is not None,
+            "shader": importlib.util.find_spec("moderngl") is not None}
     if mods.get("faster_whisper"):
         try:
             import ctranslate2
@@ -228,6 +229,18 @@ def build(run_bench: bool = True) -> dict:
         rec("upscale", "optional", "AI upscale (Real-ESRGAN) for soft / low-resolution clips and photos (`upscale: true` on "
             f"a layer); {gpu}. ~45 MB download from the official GitHub release into the skill's tools/ folder.",
             auto="download realesrgan-ncnn-vulkan")
+    if not py["shader"]:
+        rec("shader", "recommended", "GPU shader backgrounds that move with the beat (gen: tunnel, warp, grid, aurora, liquid, "
+            "orbs, kaleido, spectrum, shockwave, terrain, chrome; template lv-pulse) - ModernGL, ~2 MB, any GPU with "
+            "OpenGL 3.3; without it those backgrounds fall back to FFmpeg ones.", auto="pip install moderngl")
+    import blender as BL  # same folder
+    if BL.find(SKILL_DIR) is None:
+        gpu = ("fast on this GPU" if (has_nvidia or has_amd) else
+               "works on any GPU / CPU but is slow without a dedicated GPU (keep 3D for key shots)")
+        rec("blender", "optional", "3D scenes from Blender: a dancer on a concert stage (built-in mannequin or your rigged "
+            "model retimed to the beat), 3D lyrics, a spinning record with the cover, a night-city flight - "
+            f"{gpu}. ~350 MB portable Blender {BL.LTS} LTS from blender.org into the skill's tools/ folder.",
+            auto="download Blender LTS")
     if not py["segment"] and sys.version_info < (3, 13):
         rec("segment", "optional", "Text behind the person (`behind: true` on a shot): MediaPipe person segmentation, "
             "~40 MB, CPU is fine.", auto="pip install mediapipe==0.10.14")
@@ -290,6 +303,13 @@ def print_report(d: dict) -> None:
         print("Benchmark " + " · ".join(f"{k} {v}x real-time" for k, v in d["benchmark_rtf"].items() if v))
     py = d["python"]
     print(f"Python    {py['version']} · Whisper device: {pr['whisper_device']} ({py['cuda_devices']} CUDA) · demucs: {'yes' if py['demucs'] else 'no'}")
+    if py.get("shader"):
+        import shader as SH  # same folder
+        g = SH.probe()
+        print(f"Shaders   {'GPU ' + g['renderer'] if g['ok'] else 'NOT AVAILABLE - ' + g['why']}")
+    import blender as BL  # same folder
+    b = BL.find(SKILL_DIR)
+    print(f"Blender   {(BL.version(b) or '?') + ' · ' + str(b) if b else 'not installed (optional: 3D scenes)'}")
     print(f"Profile   tier={pr['tier']} · render encoder={pr['encoder']} · jobs={pr['jobs']} · whisper={pr['whisper_model']}"
           + (f" · ~{pr['est_final_minutes_per_4min_song']} min per 4-min 1080p final" if pr.get("est_final_minutes_per_4min_song") else ""))
     if d["recommendations"]:
@@ -334,12 +354,20 @@ def install(ids: list[str]) -> None:
     req = SKILL_DIR / "requirements.txt"
     pip = [sys.executable, "-m", "pip", "install"]
     cmds = {"py-deps": pip + ["-r", str(req)], "yt-dlp-update": pip + ["-U", "yt-dlp"],
-            "whisper-cuda": pip + ["nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"], "demucs": pip + ["demucs"]}
+            "whisper-cuda": pip + ["nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"], "demucs": pip + ["demucs"],
+            "shader": pip + ["moderngl>=5.10"]}
     if "segment" in ids:
         cmds["segment"] = pip + ["mediapipe==0.10.14"]
     if "upscale" in ids:
         ids = [i for i in ids if i != "upscale"]
         install_realesrgan()
+    if "blender" in ids:
+        ids = [i for i in ids if i != "blender"]
+        import blender as BL
+        try:
+            BL.install(SKILL_DIR)
+        except (RuntimeError, OSError) as e:
+            print(f"[mv] blender failed: {e}")
     if "match" in ids:  # PyTorch wheel per platform: CUDA on NVIDIA machines, small CPU build elsewhere
         nv = any("nvidia" in g.lower() for g in gpus())
         idx = [] if OS == "Darwin" else ["--index-url", "https://download.pytorch.org/whl/" + ("cu128" if nv else "cpu")]

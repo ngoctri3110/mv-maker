@@ -5,7 +5,7 @@ Run through the launcher next to SKILL.md: `mv` (macOS/Linux/Git-Bash) or `mv.cm
 
 Subcommands:
   doctor   [--quick] [--install ids] machine check + benchmark -> machine.json + install recommendations
-  demo     [story|blur|lyric-poster|lyric-styles|pro|genre-mv|lyric-kinetic|lyric-template|all]
+  demo     [story|blur|lyric-poster|lyric-styles|pro|genre-mv|lyric-kinetic|lyric-template|shaders|3d|all]
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
   analyze  <project> [--lyrics]      tempo / beats / sections (+ whisper lyric timing)
@@ -79,13 +79,16 @@ import editcheck as EC  # noqa: E402
 import platforms as PL  # noqa: E402
 import assist as AS  # noqa: E402
 import footage as FG  # noqa: E402
+import shader as SH  # noqa: E402
+import blender as BL  # noqa: E402
 import deliver as DL  # noqa: E402
 import threading  # noqa: E402
 
 RT.apply_runtime_env()  # FFmpeg chosen with `mv doctor --use-ffmpeg` (this process only)
 
 # Shot cache key includes the renderer source, so code changes re-render cached shots.
-ENGINE_HASH = hashlib.sha1(b"".join(p.read_bytes() for p in sorted(Path(__file__).resolve().parent.glob("*.py")))).hexdigest()[:10]
+ENGINE_HASH = hashlib.sha1(b"".join(p.read_bytes() for p in sorted(Path(__file__).resolve().parent.glob("*.py")) +
+                                    sorted((Path(__file__).resolve().parent.parent / "blender").glob("*.py")))).hexdigest()[:10]
 
 FORMATS = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 MODES = {
@@ -102,7 +105,7 @@ XFADE = {
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
 BLEND_MODES = {"normal", "screen", "overlay", "softlight", "lighten", "darken", "multiply",
-               "addition", "hardlight", "difference"}
+               "addition", "hardlight", "difference", "alpha"}
 DEFAULT_FEATHER = 0.2  # split_v/split_h get a soft seam unless the shot sets feather: 0
 LAYOUTS = {"full", "split_v", "split_h", "split_3v", "pip", "fit_blur", "poster"}
 BEAT_FX = {"flash", "zoom", "shake"}
@@ -270,6 +273,21 @@ class Project:
     def gen_spec(self, sid) -> str | None:
         return (self.sources.get(sid) or {}).get("gen") if sid else None
 
+    def blender_opts(self, sid) -> dict | None:
+        b = (self.sources.get(sid) or {}).get("blender") if sid else None
+        return b if isinstance(b, dict) else None
+
+    def blender_asset(self, v: str) -> Path | None:
+        """A Blender scene asset: a project path, or a source id (its file)."""
+        f = self.root / str(v)
+        if f.is_file():
+            return f.resolve()
+        return self.source_file(str(v)) if str(v) in self.sources else None
+
+    def is_shader(self, sid) -> bool:
+        spec = self.gen_spec(sid)
+        return bool(spec) and SH.is_shader(str(spec).partition(":")[0].strip())
+
     def _resolve_lipsync(self):
         """lipsync: true -> in = song time + the source's `sync` offset (from `mv sync`); lipsync: <s> = that offset.
         A performance clip shot to playback then stays in sync across every cut (multi-cam style)."""
@@ -343,9 +361,19 @@ class Project:
         for sid, info in self.sources.items():
             if (info or {}).get("gen"):
                 try:
-                    GEN.parse(info["gen"], self.sb.get("palette"), self.sb.get("accent"))
+                    kind, _ = GEN.parse(info["gen"], self.sb.get("palette"), self.sb.get("accent"))
                 except ValueError as e:
                     die(f"source {sid}: {e}")
+                if kind == "glsl" and not (self.root / str((info.get("shader") or {}).get("file", ""))).is_file():
+                    die(f"source {sid}: gen glsl needs shader: {{file: <fragment shader in the project>}}")
+            if isinstance((info or {}).get("blender"), dict):
+                err = BL.validate(info["blender"])
+                if err:
+                    die(f"source {sid}: {err}")
+                for k in ("character", "cover"):
+                    v = info["blender"].get(k)
+                    if v and v not in ("mannequin", "none") and self.blender_asset(v) is None:
+                        die(f"source {sid}: blender {k} '{v}' not found (a path in the project or a source id)")
         prev_end = None
         ids = set()
         for i, sh in enumerate(self.shots):
@@ -725,6 +753,66 @@ class Renderer:
         (self.dir / "shots").mkdir(parents=True, exist_ok=True)
         (self.dir / "labels").mkdir(exist_ok=True)
         self.font = self._font()
+        self._music = None
+
+    def music(self) -> "SH.Music":
+        """Beats + per-frame band energies of the song for GPU shader backgrounds (computed once, cached)."""
+        with self._lock:
+            if self._music is None:
+                a = self.p.sb.get("audio")
+                self._music = SH.Music((self.p.root / a).resolve() if a else None, self.p.beats, self.p.downbeats,
+                                       self.p.build / "audiofeat")
+                if self._music.synthetic:
+                    print("[mv] WARN shaders / 3D scenes: no beats in analysis.json - using a 120 bpm clock (run mv analyze)")
+            return self._music
+
+    def _blender_clip(self, sid, ly: dict, w: int, h: int, need: float, shot_id: str):
+        """-> (clip, has_alpha) rendered by Blender for this shot, or None (no Blender: placeholder card)."""
+        binary = BL.find(SKILL_DIR)
+        if binary is None:
+            return None
+        sb = self.p.sb
+        o = dict(self.p.blender_opts(sid))
+        for k in ("character", "cover"):
+            if o.get(k) and o[k] not in ("mannequin", "none"):
+                o[k] = str(self.p.blender_asset(o[k]))
+        font = None
+        if o.get("scene") == "text3d":
+            spec = o.get("font") or sb.get("display_font") or sb.get("font")
+            try:
+                font = FT.ensure(spec)["path"] if spec else None
+            except (RuntimeError, ValueError, OSError):
+                font = None
+            font = font or LY.FONTS_DIR / "BeVietnamPro-ExtraBold.ttf"
+        lines = []
+        if o.get("lyrics"):
+            lines = [{**ln, "_words": LY.word_times(ln)} for ln in self.p.lyric_lines()]
+        palette = list(sb.get("palette") or [])
+        accent = sb.get("accent") or "#FFD24D"
+        cols = list(o.get("colors") or (palette[:3] if len(palette) >= 3 else
+                                        palette[:2] + [accent] if len(palette) == 2 else []))
+        cols = [accent if c == "$a" else (palette[int(c[1:]) - 1] if str(c).startswith("$") else c) for c in cols]
+        cols = cols or ["#07060f", "#3fd0ff", "#ff2e88"]
+        q = "draft" if self.mode == "proxy" else str(sb.get("blender_quality", "normal"))
+        t0v = float(ly.get("_t0", 0.0))
+        try:
+            return BL.render(binary, o, w, h, self.fps, need, tsec(sb.get("song_start", 0)) + t0v, t0v, self.music(),
+                             self.dir / "blender", colors=cols, lyrics=lines, font=font,
+                             title=sb.get("title"), upper=bool((sb.get("typo") or {}).get("upper")), quality=q,
+                             engine=sb.get("blender_engine"))
+        except RuntimeError as e:
+            die(f"{shot_id}: source {sid}: {e}")
+
+    def _shader_ctx(self, sid, ly: dict) -> dict:
+        info = self.p.sources.get(sid) or {}
+        opts = dict(info.get("shader") or {})
+        f = opts.pop("file", None)
+        q = "draft" if self.mode == "proxy" else str(self.p.sb.get("shader_quality", "normal"))
+        if self.mode == "proxy":
+            opts.pop("ss", None)
+            opts.pop("motion_blur", None)
+        return {"t0": tsec(self.p.sb.get("song_start", 0)) + float(ly.get("_t0", 0.0)), "music": self.music(),
+                "opts": opts, "quality": q, "file": (self.p.root / f) if f else None}
 
     @staticmethod
     def _sync_fonts(dst: Path):
@@ -775,6 +863,14 @@ class Renderer:
         chain: list[str] = []
         spec = self.p.gen_spec(sid)
         pre: list[str] = []
+        clip3d = None
+        if self.p.blender_opts(sid) is not None:
+            clip3d = self._blender_clip(sid, ly, w, h, need, shot_id)
+            if clip3d:
+                spec = "blender3d"
+            else:
+                ly = {**ly, "note": f"3D scene '{self.p.blender_opts(sid).get('scene')}' - Blender not installed "
+                                    f"(mv doctor --install blender)"}
         fx_list = [self._resolve_fx(x) for x in list(ly.get("fx") or []) + list(extra_fx or [])]
         stab = next((x for x in fx_list if str(x).split(":")[0] == "stabilize"), None)
         fx_list = [x for x in fx_list if str(x).split(":")[0] != "stabilize"]
@@ -796,11 +892,16 @@ class Renderer:
                     print(f"[mv] upscaling {sid} for {shot_id} ...")
                     f = FG.upscale_clip(binp, uf, ust, ud + 0.6, self.fps, dst, image=img)
                 ly = {**ly, "in": 0, "_upscaled": True}
-        if spec:
+        if spec == "blender3d":
+            f = None
+            args = ["-i", str(clip3d[0])]
+            chain.append("setpts=PTS-STARTPTS")
+        elif spec:
             f = None
             try:
                 args, pre = GEN.build(spec, w, h, self.fps, need, self.dir / "gen", f"{lab}g",
-                                      self.p.sb.get("palette"), self.p.sb.get("accent"))
+                                      self.p.sb.get("palette"), self.p.sb.get("accent"),
+                                      shader=self._shader_ctx(sid, ly) if self.p.is_shader(sid) else None)
             except (ValueError, RuntimeError) as e:
                 die(f"{shot_id}: source {sid}: {e}")
         elif f is not None and f.suffix.lower() in IMAGE_EXT and ly.get("parallax") and not contain:
@@ -871,7 +972,7 @@ class Renderer:
         if f is None and not spec:
             chain.append(label_filter)  # after zoom/fx so the card text stays readable
         chain += [f"tpad=stop_mode=clone:stop_duration={need:.3f}", f"trim=duration={need:.3f}",
-                  "setpts=PTS-STARTPTS", "setsar=1", "format=gbrp"]
+                  "setpts=PTS-STARTPTS", "setsar=1", "format=gbrap" if ly.get("blend") == "alpha" else "format=gbrp"]
         return args, chain, lab, pre
 
     def _velocity(self, ly: dict, s: float, e: float, need: float, sh: dict) -> dict:
@@ -1011,7 +1112,28 @@ class Renderer:
         for ly in sh.get("layers") or []:
             f = self.p.source_file(ly.get("src")) if ly.get("src") else None
             files.append([str(f), f.stat().st_mtime if f else 0])
-        beats = self.p.beats if sh.get("beat_fx") else []
+        shader = any(isinstance(ly, dict) and (self.p.is_shader(ly.get("src")) or self.p.blender_opts(ly.get("src")) is not None)
+                     for ly in sh.get("layers") or [])
+        beats = self.p.beats if sh.get("beat_fx") or shader else []
+        if shader:  # the song drives the picture: its file, the offset and the quality setting count too
+            a = self.p.sb.get("audio")
+            af = (self.p.root / a) if a else None
+            files.append([str(af), af.stat().st_mtime if af and af.exists() else 0, self.p.sb.get("song_start"),
+                          self.p.sb.get("shader_quality"), self.p.sb.get("blender_quality"), self.p.sb.get("blender_engine"),
+                          self.p.sb.get("title"), self.p.sb.get("display_font"), self.p.sb.get("font")])
+            lf = self.p.root / str(self.p.sb.get("lyrics_file") or "-")
+            if lf.is_file():
+                files.append([lf.name, lf.stat().st_mtime])
+            for ly in sh.get("layers") or []:
+                bo = self.p.blender_opts(ly.get("src")) if isinstance(ly, dict) else None
+                for k in ("character", "cover"):
+                    a = self.p.blender_asset(bo[k]) if bo and bo.get(k) not in (None, "mannequin", "none") else None
+                    if a:
+                        files.append([str(a), a.stat().st_mtime])
+            for ly in sh.get("layers") or []:
+                fn = ((self.p.sources.get(ly.get("src")) or {}).get("shader") or {}).get("file") if isinstance(ly, dict) else None
+                if fn and (self.p.root / fn).exists():
+                    files.append([fn, (self.p.root / fn).stat().st_mtime])
         blob = json.dumps([sh, prev_tr, files, self.W, self.H, self.fps, self.mode, self.p.sources, beats,
                            self.p.sb.get("palette"), self.p.sb.get("accent"), self.p.sb.get("color_match"),
                            round(self.color_target or 0, 3), ENGINE_HASH], sort_keys=True, default=str)
@@ -1035,6 +1157,9 @@ class Renderer:
         slots = slots_for(layout, W, H, sh)
         layers = sh.get("layers") or []
         layers = [self._velocity(ly, s, e, need, sh) for ly in layers]
+        layers = [{**ly, "_t0": s} if isinstance(ly, dict) and (self.p.is_shader(ly.get("src")) or
+                                                               self.p.blender_opts(ly.get("src")) is not None) else ly
+                  for ly in layers]
         base = [ly for ly in layers if not ly.get("blend")]
         over = [ly for ly in layers if ly.get("blend")]
         base += [{"src": None, "note": "(empty slot)"}] * max(0, len(slots) - len(base))
@@ -1113,6 +1238,13 @@ class Renderer:
         for k, ly in enumerate(over):
             lab = self.add_layer(args, graph, sid, 10 + k, ly, W, H, need)
             mode = ly.get("blend", "normal")
+            if mode == "alpha":  # composite by the layer's own alpha (Blender transparent render, PNG with alpha)
+                op = float(ly.get("opacity", 1.0))
+                fade = f"colorchannelmixer=aa={op}," if op < 1 else ""
+                graph.append(f"[{lab}]{fade}format=gbrap[{lab}a]")
+                graph.append(f"[{cur}][{lab}a]overlay=format=gbrp:shortest=1[ov{k}]")
+                cur = f"ov{k}"
+                continue
             op = float(ly.get("opacity", 0.4))
             graph.append(f"[{cur}][{lab}]blend=all_mode={mode}:all_opacity={op}[ov{k}]")
             cur = f"ov{k}"
@@ -1555,7 +1687,7 @@ def whisper_words(audio: Path, model: str, lang: str):
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "pro", "genre-mv", "lyric-kinetic", "lyric-template"]
+DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "pro", "genre-mv", "lyric-kinetic", "lyric-template", "shaders", "3d"]
 DEMO_ASSETS = {"singer_live": "bars", "A": "bars", "fans_light": "fractal", "B": "fractal",
                "memory_overlay": "photo", "C": "photo", "poster": "poster", "perf": "perf", "story": "fractal",
                "detail": "photo"}
@@ -1624,7 +1756,7 @@ def cmd_demo(a):
                 if kind:
                     ext = ".png" if kind in ("photo", "poster") else ".mp4"
                     make_demo_asset(kind, root / "sources" / f"{sid}{ext}")
-            if name != "lyric-template" and (sb.get("genre") or sb.get("lyric_beat") or any(sh.get("beat_fx") or sh.get("velocity") for sh in sb.get("shots") or [])):
+            if name != "lyric-template" and (sb.get("genre") or sb.get("lyric_beat") or name in ("shaders", "3d") or any(sh.get("beat_fx") or sh.get("velocity") for sh in sb.get("shots") or [])):
                 cmd_analyze(argparse.Namespace(project=str(root), audio=None, lyrics=False, model="medium",
                                                language="vi", sections=None))
             if "perf" in (sb.get("sources") or {}):
@@ -1896,6 +2028,8 @@ def cmd_review(a):
                 t += " lipsync"
             if p.gen_spec(ly.get("src")):
                 t += f" gen:{p.gen_spec(ly.get('src'))}"
+            if p.blender_opts(ly.get("src")):
+                t += f" 3d:{p.blender_opts(ly.get('src')).get('scene')}"
             lay.append(t)
         lyric = sh.get("lyric") or sh.get("caption") or sh.get("section", "")
         layout = sh.get("layout", "full")
@@ -2368,7 +2502,7 @@ def cmd_status(a):
     need, wait, have = [], [], 0
     for sid, info in p.sources.items():
         info = info or {}
-        if info.get("gen") or p.source_file(sid):
+        if info.get("gen") or isinstance(info.get("blender"), dict) or p.source_file(sid):
             have += 1
         elif info.get("url"):
             wait.append(sid)

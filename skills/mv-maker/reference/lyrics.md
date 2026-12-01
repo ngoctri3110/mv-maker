@@ -59,8 +59,9 @@ from the cover (`palette:` from `mv palette cover.jpg`, `accent:`), change fonts
 | `lv-minimal` | flat colour blocks swapping on the bar, big uppercase type | pop, indie, brand-style |
 | `lv-cinematic` | serif lyrics rising, fog, cinema bars, centred title | ballad, soundtrack, epic |
 | `lv-retro` | CRT scanlines, terminal typing, VHS bleed | synthwave, 8-bit, 80s/90s |
+| `lv-pulse` | GPU shader worlds on the beat (tunnel, spectrum ring, liquid, shockwave, chrome, warp), neon / stack lyrics | EDM, hyperpop, club, rap, synth-pop |
 Match the template to the song's energy and the artwork (as Videobolt-style template sites do): punk → grunge,
-acoustic → cozy/paper, club → glow, ballad → cinematic. Each template has `themes:` (ready colour variants).
+acoustic → cozy/paper, club → glow or pulse, ballad → cinematic. Each template has `themes:` (ready colour variants).
 
 Manual lyric videos:
 - Text is the hero: `stack`, `word`, `neon`, `typewriter`; background = slow footage, blur, gradient or loop.

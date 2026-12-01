@@ -1,0 +1,34 @@
+# Blender 3D scenes driven by the song's beat clock and energy (needs Blender: mv doctor --install blender;
+# without it each 3D shot is a labelled placeholder). Everything is generated - the dancer is the built-in
+# mannequin, the record sleeve uses the synthetic poster. Proxy renders use Eevee at draft quality.
+title: "Demo: 3D scenes"
+slug: demo-3d
+lang: en
+audio: audio/song.mp3
+format: "9:16"
+accent: "#FFD24D"
+palette: ["#07060f", "#3fd0ff", "#ff2e88"]
+lyrics_file: lyrics.yaml
+lyric_lead: 0.3
+display_font: "Anton"
+font: "Be Vietnam Pro:800"
+lyric_style: subtitle
+sources:
+  poster: {}
+  title3d: {blender: {scene: text3d, text: "MÙA HÈ\nCỦA EM", camera: push}}
+  concert: {blender: {scene: stage, set: concert, character: mannequin, crowd: true, camera: beat-cut}}
+  studio: {blender: {scene: stage, set: studio, character: mannequin, look: neon, camera: orbit}}
+  record: {blender: {scene: vinyl, cover: poster}}
+  city: {blender: {scene: city}}
+  tunnel: {gen: "tunnel:$1,$2,$3"}
+  dancer: {blender: {scene: stage, set: void, character: mannequin, look: chrome, transparent: true, camera: static}}
+  lyrics3d: {blender: {scene: text3d, lyrics: true, camera: push}}
+shots:
+  - {id: D1, start: 0, end: 2, caption: "text3d - title", caption_style: credit, lyric_style: none, layers: [{src: title3d}]}
+  - {id: D2, start: 2, end: 4, caption: "stage - concert + crowd, beat-cut camera", caption_style: credit, layers: [{src: concert}]}
+  - {id: D3, start: 4, end: 6, caption: "stage - studio, neon mannequin", caption_style: credit, layers: [{src: studio}]}
+  - {id: D4, start: 6, end: 8, caption: "vinyl - the cover on a record", caption_style: credit, layers: [{src: record}]}
+  - {id: D5, start: 8, end: 10, caption: "city - night flight", caption_style: credit, layers: [{src: city}]}
+  - {id: D6, start: 10, end: 12, caption: "transparent dancer over a shader (blend: alpha)", caption_style: credit,
+     layers: [{src: tunnel}, {src: dancer, blend: alpha}]}
+  - {id: D7, start: 12, end: 16, caption: "text3d - sung lyrics", caption_style: credit, lyric_style: none, layers: [{src: lyrics3d}]}
