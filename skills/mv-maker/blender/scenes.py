@@ -59,7 +59,7 @@ def try_set(obj, attr, val):
 def drv(f, k):
     """Driver value at output frame f (1-based); audio drivers scaled by `react`."""
     v = D[min(max(f - 1, 0), N - 1)][k]
-    return v * REACT if k in ("BEAT", "BAR", "BASS", "MID", "HIGH", "LEVEL") else v
+    return v * REACT if k in ("BEAT", "BAR", "BASS", "MID", "HIGH", "LEVEL", "VOX") else v
 
 
 # ------------------------------------------------------------------------------------------------ scene setup
@@ -393,6 +393,7 @@ def mannequin(root, look):
         "clay": lambda: mat("body", (0.62, 0.6, 0.58), rough=0.8),
         "silhouette": lambda: mat("body", (0.01, 0.01, 0.012), rough=0.6),
         "neon": lambda: mat("body", (0.02, 0.02, 0.03), metallic=0.4, rough=0.3),
+        "toon": lambda: toon_mat("body", C1),
     }.get(look, None) or (lambda: mat("body", mix(C1, (1, 1, 1), 0.6), metallic=1.0, rough=0.16))
     m = body()
     glow = rim_glow(m, C2, 5.0 if look == "neon" else 1.2) if look in ("neon", "chrome", "plastic") else None
@@ -422,6 +423,9 @@ def mannequin(root, look):
         capsule(f"shin_m_{side}", 0.06, 0.42, m).parent = sh
         ft = box(f"foot_{side}", (0.1, 0.24, 0.07), (0, -0.06, -0.47), m)
         ft.parent = sh
+    if look == "toon" and OPT.get("outline") is not False:
+        bpy.context.view_layer.update()
+        outline([o for o in root.children_recursive if o.type == "MESH"], float(OPT.get("outline_width", 0.013)))
     return J, glow
 
 
@@ -513,42 +517,311 @@ def pick_move(bar, e):
     return r.choice(pool)
 
 
-def dance(J, glow):
+# ------------------------------------------------------------------------------------------------ toon look
+def mix_rgb(nt, mode="MULTIPLY"):
+    """-> (node, input A, input B, output) of a colour mix node (Blender 3.4+ ShaderNodeMix)."""
+    n = nt.nodes.new("ShaderNodeMix")
+    try_set(n, "data_type", "RGBA")
+    try_set(n, "blend_type", mode)
+    n.inputs[0].default_value = 1.0
+    ins = [s for s in n.inputs if s.type == "RGBA"]
+    out = [s for s in n.outputs if s.type == "RGBA"][0]
+    return n, ins[0], ins[1], out
+
+
+def toon_network(m, color=(0.8, 0.8, 0.8), color_from=None):
+    """Cel shading: a lit and a shadow tone, a thin rim light, flat colours (emission). Eevee: Shader to RGB;
+    Cycles has none -> Toon BSDF + flat ambient."""
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    L = nt.links
+    shadow = mix((0.42, 0.4, 0.58), C0, 0.25)
+
+    def feed(sock):
+        if color_from is not None:
+            L.new(color_from, sock)
+        else:
+            sock.default_value = (*color, 1)
+    if Q["engine"] == "cycles":
+        toon = nt.nodes.new("ShaderNodeBsdfToon")
+        toon.inputs["Size"].default_value = 0.55
+        toon.inputs["Smooth"].default_value = 0.04
+        emi = nt.nodes.new("ShaderNodeEmission")
+        emi.inputs["Strength"].default_value = 0.35
+        add = nt.nodes.new("ShaderNodeAddShader")
+        feed(toon.inputs["Color"])
+        feed(emi.inputs["Color"])
+        L.new(toon.outputs[0], add.inputs[0])
+        L.new(emi.outputs[0], add.inputs[1])
+        L.new(add.outputs[0], out.inputs["Surface"])
+        return
+    dif = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    s2r = nt.nodes.new("ShaderNodeShaderToRGB")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    ramp.color_ramp.elements[0].color = (*shadow, 1)
+    ramp.color_ramp.elements[1].position = float(OPT.get("toon_threshold", 0.45))
+    ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+    lw = nt.nodes.new("ShaderNodeLayerWeight")                 # rim light on the silhouette
+    lw.inputs["Blend"].default_value = 0.25
+    rim = nt.nodes.new("ShaderNodeMath")
+    rim.operation = "GREATER_THAN"
+    rim.inputs[1].default_value = 0.82
+    _, a, b, tone = mix_rgb(nt, "MULTIPLY")
+    rn, ra, rb, lit = mix_rgb(nt, "ADD")
+    rb.default_value = (0.35, 0.35, 0.35, 1)
+    emi = nt.nodes.new("ShaderNodeEmission")
+    L.new(dif.outputs[0], s2r.inputs[0])
+    L.new(s2r.outputs["Color"], ramp.inputs["Fac"])
+    L.new(ramp.outputs["Color"], a)
+    feed(b)
+    L.new(tone, ra)
+    L.new(lw.outputs["Facing"], rim.inputs[0])
+    L.new(rim.outputs[0], rn.inputs[0])
+    L.new(lit, emi.inputs["Color"])
+    L.new(emi.outputs[0], out.inputs["Surface"])
+
+
+def toon_mat(name, color):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    for n in list(m.node_tree.nodes):
+        if n.type != "OUTPUT_MATERIAL":
+            m.node_tree.nodes.remove(n)
+    toon_network(m, color)
+    return m
+
+
+def toonify(m):
+    """Turn a model's Principled material into cel shading, keeping its base colour / texture. Materials without a
+    Principled BSDF (e.g. VRM MToon, already toon) stay as they are."""
+    if m is None or not m.use_nodes:
+        return False
+    b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b is None:
+        return False
+    bc = b.inputs["Base Color"]
+    src = bc.links[0].from_socket if bc.is_linked else None
+    toon_network(m, tuple(bc.default_value[:3]), src)
+    return True
+
+
+_OUTLINE = []
+
+
+def outline_mat():
+    if _OUTLINE:
+        return _OUTLINE[0]
+    m = bpy.data.materials.new("mv_outline")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != "OUTPUT_MATERIAL":
+            nt.nodes.remove(n)
+    out = nt.nodes[0]
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    ink = nt.nodes.new("ShaderNodeEmission")
+    ink.inputs["Color"].default_value = (*mix((0.01, 0.01, 0.015), C0, 0.3), 1)
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(geo.outputs["Backfacing"], mx.inputs[0])       # inverted hull: only the far side shows
+    nt.links.new(ink.outputs[0], mx.inputs[1])
+    nt.links.new(clear.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs["Surface"])
+    try_set(m, "use_backface_culling", True)
+    try_set(m, "blend_method", "HASHED")
+    try_set(m, "surface_render_method", "DITHERED")
+    try_set(m, "shadow_method", "NONE")
+    _OUTLINE.append(m)
+    return m
+
+
+def outline(objs, width=0.007):
+    """Black ink line around the silhouette (inverted hull: a flipped, slightly larger shell)."""
+    m = outline_mat()
+    for ob in objs:
+        if ob.type != "MESH" or not ob.data.polygons or any(md.name == "mv_outline" for md in ob.modifiers):
+            continue
+        sc = max(ob.matrix_world.to_scale())
+        md = ob.modifiers.new("mv_outline", "SOLIDIFY")
+        md.thickness = -width / max(sc, 1e-6)
+        md.use_flip_normals = True
+        md.use_rim = False
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        md.material_offset = len(ob.data.materials) or 1
+        if not ob.data.materials:
+            ob.data.materials.append(None)
+        ob.data.materials.append(m)
+
+
+# ------------------------------------------------------------------------------------------------ face: lip-sync + blinks
+MOUTH = [["fcl_mth_a", "a", "aa", "vrc.v_aa", "viseme_aa", "mouth_a", "mth_a"],
+         ["fcl_mth_o", "o", "oh", "vrc.v_oh", "viseme_o", "mouth_o", "mth_o"],
+         ["fcl_mth_e", "e", "ee", "vrc.v_e", "viseme_e", "mouth_e", "mth_e"],
+         ["fcl_mth_i", "i", "ih", "vrc.v_ih", "viseme_i", "mouth_i", "mth_i"],
+         ["fcl_mth_u", "u", "ou", "vrc.v_ou", "viseme_u", "mouth_u", "mth_u"]]
+OPEN = ["jawopen", "mouthopen", "mouth_open", "mouth open", "fcl_mth_open", "open"]
+BLINK = ["fcl_eye_close", "blink", "eyesclosed", "eyes_closed", "vrc.blink", "eye_close", "eyeclose", "close"]
+BLINK_LR = [("eyeblinkleft", "eyeblinkright"), ("blink_l", "blink_r"), ("fcl_eye_close_l", "fcl_eye_close_r"),
+            ("eyeblink_l", "eyeblink_r"), ("blinkleft", "blinkright")]
+
+
+def mouth_open(f):
+    """How far the mouth opens: the vocal energy, gated by the sung words (lyrics timing) when there are lyrics."""
+    return min(1.0, 1.6 * drv(f, "VOX")) * (0.15 + 0.85 * drv(f, "SING"))
+
+
+def blink_curve():
+    """Natural blinks: every 2-5 s, ~0.15 s closed-and-open; a double blink now and then."""
+    r = random.Random(int(OPT.get("seed", 0)) + 77)
+    times, t = [], r.uniform(0.6, 2.0)
+    end = N / FPS
+    while t < end:
+        times.append(t)
+        if r.random() < 0.15:
+            times.append(t + 0.3)
+        t += r.uniform(2.2, 5.0)
+
+    def val(f):
+        tt = (f - 1) / FPS
+        return max([max(0.0, 1 - abs(tt - b - 0.07) / 0.08) for b in times] + [0.0])
+    return val
+
+
+def face_anim(meshes):
+    """Lip-sync + blinks on shape keys (VRoid / VRM, ARKit, Ready Player Me, VRChat names). Returns what it drove."""
+    if OPT.get("lipsync") is False:
+        return []
+    keys = {}
+    for o in meshes:
+        sk = o.data.shape_keys if o.type == "MESH" and o.data.shape_keys else None
+        for kb in (sk.key_blocks[1:] if sk else []):
+            keys.setdefault(kb.name.lower(), []).append(kb)
+    vowels = [v for v in (next((keys[n] for n in cands if n in keys), None) for cands in MOUTH) if v]
+    vowels = vowels or [keys[n] for n in OPEN if n in keys][:1]
+    blink = next(([*keys[n]] for n in BLINK if n in keys), None)
+    if blink is None:
+        pair = next((p for p in BLINK_LR if p[0] in keys and p[1] in keys), None)
+        blink = keys[pair[0]] + keys[pair[1]] if pair else []
+    done = []
+    if vowels:
+        r = random.Random(int(OPT.get("seed", 0)))
+        order = [r.randrange(len(vowels)) for _ in range(4096)]
+        for f in range(1, N + 1):
+            m = mouth_open(f)
+            pick = order[int(drv(f, "WORD")) % 4096] if len(vowels) > 1 else 0
+            for i, kbs in enumerate(vowels):
+                for kb in kbs:
+                    kb.value = m * (1.0 if i == pick else 0.0) * float(OPT.get("mouth", 1.0))
+                    kb.keyframe_insert("value", frame=f)
+        done.append(f"lip-sync on {len(vowels)} mouth shape(s)")
+    if blink:
+        bv = blink_curve()
+        for f in range(1, N + 1):
+            for kb in blink:
+                kb.value = bv(f)
+                kb.keyframe_insert("value", frame=f)
+        done.append("blinks")
+    return done
+
+
+# ------------------------------------------------------------------------------------------------ dance on any humanoid rig
+HUMAN = {
+    "pelvis": ["hips", "pelvis", "jbipchips", "hip"],
+    "spine": ["spine", "jbipcspine", "spine01", "spine1"],
+    "head": ["head", "jbipchead"],
+    "uarm_L": ["leftupperarm", "upperarml", "leftarm", "jbiplupperarm", "lupperarm", "upperarmleft", "larm"],
+    "farm_L": ["leftlowerarm", "lowerarml", "leftforearm", "forearml", "jbipllowerarm", "lforearm", "llowerarm"],
+    "thigh_L": ["leftupperleg", "upperlegl", "leftupleg", "thighl", "jbiplupperleg", "lthigh", "lupperleg"],
+    "shin_L": ["leftlowerleg", "lowerlegl", "leftleg", "shinl", "calfl", "jbipllowerleg", "lcalf", "llowerleg"],
+}
+HUMAN.update({
+    "uarm_R": ["rightupperarm", "upperarmr", "rightarm", "jbiprupperarm", "rupperarm", "upperarmright", "rarm"],
+    "farm_R": ["rightlowerarm", "lowerarmr", "rightforearm", "forearmr", "jbiprlowerarm", "rforearm", "rlowerarm"],
+    "thigh_R": ["rightupperleg", "upperlegr", "rightupleg", "thighr", "jbiprupperleg", "rthigh", "rupperleg"],
+    "shin_R": ["rightlowerleg", "lowerlegr", "rightleg", "shinr", "calfr", "jbiprlowerleg", "rcalf", "rlowerleg"],
+})
+VRM_KEYS = {"pelvis": "hips", "spine": "spine", "head": "head", "uarm_L": "left_upper_arm", "farm_L": "left_lower_arm",
+            "uarm_R": "right_upper_arm", "farm_R": "right_lower_arm", "thigh_L": "left_upper_leg",
+            "shin_L": "left_lower_leg", "thigh_R": "right_upper_leg", "shin_R": "right_lower_leg"}
+PARENT = {"spine": "pelvis", "head": "spine", "uarm_L": "spine", "farm_L": "uarm_L", "uarm_R": "spine",
+          "farm_R": "uarm_R", "thigh_L": "pelvis", "shin_L": "thigh_L", "thigh_R": "pelvis", "shin_R": "thigh_R"}
+
+
+def _norm(n):
+    n = n.lower()
+    if ":" in n:
+        n = n.split(":")[-1]          # mixamorig:LeftArm, mixamorig5:LeftArm
+    return "".join(ch for ch in n if ch.isalnum())
+
+
+def bone_map(arm):
+    """Joint -> bone name: the VRM humanoid table when the add-on knows the rig, else common naming schemes
+    (VRM / VRoid J_Bip, Mixamo, Rigify / Blender metarig, Unreal / CC, Unity-style)."""
+    out = {}
+    try:   # VRM 1.0 / 0.x humanoid from the VRM Add-on
+        ext = arm.data.vrm_addon_extension
+        hb = ext.vrm1.humanoid.human_bones
+        for j, k in VRM_KEYS.items():
+            n = getattr(hb, k).node.bone_name
+            if n:
+                out[j] = n
+        if len(out) < 5:
+            camel = {k: "".join(w.capitalize() if i else w for i, w in enumerate(k.split("_"))) for k in VRM_KEYS.values()}
+            for h in ext.vrm0.humanoid.human_bones:
+                j = next((jj for jj, k in VRM_KEYS.items() if camel[k] == h.bone), None)
+                if j and h.node.bone_name:
+                    out[j] = h.node.bone_name
+    except AttributeError:
+        pass
+    names = {_norm(b.name): b.name for b in arm.data.bones}
+    for j, cands in HUMAN.items():
+        if j in out:
+            continue
+        hit = next((names[c] for c in cands if c in names), None)
+        if hit is None:   # suffix match: "Character1_LeftUpLeg", "CC_Base_L_Upperarm"...
+            hit = next((nm for c in cands if len(c) > 4 for k, nm in names.items() if k.endswith(c)), None)
+        if hit:
+            out[j] = hit
+    return out
+
+
+def dance_pose(f, energy, legs):
+    """Pose of the dance at frame f (degrees per joint, see move()) and how far the hips drop to keep feet planted."""
+    beats = drv(f, "BEATS")
+    b, ph = beat_phase(f)
+    bar = int(math.floor(beats / 4))
+    bar_ph = beats / 4 - bar
+    e = min(1.0, energy.get(bar, 0.5) * 1.1)
+    cur = move(OPT.get("move") or pick_move(bar, e), b, ph, e, bar_ph)
+    into = beats - bar * 4
+    if into < 0.5 and not OPT.get("move"):   # blend from the previous bar's move over half a beat
+        pe = min(1.0, energy.get(bar - 1, e) * 1.1)
+        prev = move(pick_move(bar - 1, pe), b, ph, pe, 1.0)
+        cur = pose_mix(prev, cur, smooth(0, 0.5, into))
+    planted = []
+    for i, side in enumerate(("L", "R")):
+        k = cur["knee"][i]
+        lift = cur["lift"][i]
+        cur[f"thigh_{side}"][0] += -(k + 55 * lift)
+        cur[f"shin_{side}"][0] += 2 * k + 80 * lift
+        if lift < 0.05:
+            planted.append(math.radians(k))
+    kp = max(planted) if planted else 0.0
+    return cur, legs * (1 - math.cos(kp))
+
+
+def dance(J, glow, legs=0.84):
     energy = bar_energy()
     base_z = J["pelvis"].location.z
     root = J["pelvis"].parent
-    L1 = L2 = 0.42
-
-    def at(f):
-        beats = drv(f, "BEATS")
-        b, ph = beat_phase(f)
-        bar = int(math.floor(beats / 4))
-        bar_ph = beats / 4 - bar
-        e = min(1.0, energy.get(bar, 0.5) * 1.1)
-        cur = move(OPT.get("move") or pick_move(bar, e), b, ph, e, bar_ph)
-        into = beats - bar * 4
-        if into < 0.5 and not OPT.get("move"):   # blend from the previous bar's move over half a beat
-            pe = min(1.0, energy.get(bar - 1, e) * 1.1)
-            prev = move(pick_move(bar - 1, pe), b, ph, pe, 1.0)
-            cur = pose_mix(prev, cur, smooth(0, 0.5, into))
-        planted = []
-        for i, side in enumerate(("L", "R")):
-            k = cur["knee"][i]
-            lift = cur["lift"][i]
-            th = -(k + 55 * lift)
-            shin = 2 * k + 80 * lift
-            cur[f"thigh_{side}"][0] += th
-            cur[f"shin_{side}"][0] += shin
-            if lift < 0.05:
-                planted.append(math.radians(k))
-        kp = max(planted) if planted else 0.0
-        drop = (L1 + L2) * (1 - math.cos(kp))
+    for f in range(1, N + 1):
+        cur, drop = dance_pose(f, energy, legs)
         J["pelvis"].location = (cur["px"], 0.0, base_z - drop)
-        root.rotation_euler = (0, 0, math.radians(cur["rz"]) + float(OPT.get("face", 0)) * math.pi / 180)
+        root.rotation_euler = (0, 0, math.radians(cur["rz"]))
         for j in JOINTS:
             J[j].rotation_euler = tuple(math.radians(a) for a in cur[j])
-    for f in range(1, N + 1):
-        at(f)
         J["pelvis"].keyframe_insert("location", frame=f)
         root.keyframe_insert("rotation_euler", frame=f)
         for j in JOINTS:
@@ -558,6 +831,211 @@ def dance(J, glow):
         bake_socket(glow.inputs[1], lambda f: s0 * (0.6 + 0.8 * drv(f, "BEAT") + 0.4 * drv(f, "LEVEL")))
 
 
+def rest_frames(arm, root, m):
+    rel = root.matrix_world.inverted() @ arm.matrix_world
+    R = rel.to_3x3().normalized()
+    rest = {j: (R @ arm.data.bones[b].matrix_local.to_3x3()).normalized() for j, b in m.items()}
+    heads = {j: rel @ arm.data.bones[b].head_local for j, b in m.items()}
+    return rel, rest, heads
+
+
+def dance_rig(arm, root, facing):
+    """The mannequin's dance on a humanoid armature: each joint's rotation is rebuilt in the rig's own bone frames,
+    T- or A-pose arms are first brought down, the hips drop so the planted foot stays on the floor."""
+    m = bone_map(arm)
+    if not all(j in m for j in ("pelvis", "uarm_L", "uarm_R", "thigh_L", "thigh_R")):
+        return False
+    bpy.context.view_layer.update()
+    rel, rest, heads = rest_frames(arm, root, m)
+    if OPT.get("face") is None and heads["uarm_L"].x < heads["uarm_R"].x:   # faces away from the camera: turn it
+        facing.rotation_euler.z += math.pi
+        bpy.context.view_layer.update()
+        rel, rest, heads = rest_frames(arm, root, m)
+    from mathutils import Euler, Matrix
+    down, up = Vector((0, 0, -1)), Vector((0, 0, 1))
+    fix = {"pelvis": Matrix.Identity(3)}
+    for j in m:
+        if j != "pelvis":
+            d = (rest[j] @ Vector((0, 1, 0))).normalized()
+            fix[j] = d.rotation_difference(up if j in ("spine", "head") else down).to_matrix()
+    scale = rel.to_scale().x
+    legs = 0.0
+    for side in ("L", "R"):
+        if f"shin_{side}" in m:
+            legs = max(legs, (arm.data.bones[m[f"thigh_{side}"]].length + arm.data.bones[m[f"shin_{side}"]].length) * scale)
+    legs = legs or 0.84
+    pbs = {j: arm.pose.bones[b] for j, b in m.items()}
+    for pb in pbs.values():
+        pb.rotation_mode = "QUATERNION"
+    hips = pbs["pelvis"]
+    hips_inv = rest["pelvis"].inverted()
+
+    def mapped_parent(j):
+        p = PARENT.get(j)
+        while p and p not in m:
+            p = PARENT.get(p)
+        return p
+    energy = bar_energy()
+    order = ["pelvis", "spine", "head", "uarm_L", "farm_L", "uarm_R", "farm_R", "thigh_L", "shin_L", "thigh_R", "shin_R"]
+    for f in range(1, N + 1):
+        cur, drop = dance_pose(f, energy, legs)
+        A = {}
+        for j in order:
+            rot = Euler(tuple(math.radians(a) for a in cur[j]), "XYZ").to_matrix()
+            p = PARENT.get(j)
+            A[j] = (A[p] @ rot) if p else rot
+        for j in order:
+            if j not in m:
+                continue
+            C = A[j] @ fix[j]
+            p = mapped_parent(j)
+            Cp = (A[p] @ fix[p]) if p else Matrix.Identity(3)
+            local = rest[j].inverted() @ (Cp.inverted() @ C) @ rest[j]
+            pbs[j].rotation_quaternion = local.to_quaternion()
+            pbs[j].keyframe_insert("rotation_quaternion", frame=f)
+        hips.location = hips_inv @ Vector((cur["px"], 0.0, -drop)) / max(scale, 1e-6)
+        hips.keyframe_insert("location", frame=f)
+        root.rotation_euler = (0, 0, math.radians(cur["rz"]))
+        root.keyframe_insert("rotation_euler", frame=f)
+    print(f"[mv3d] procedural dance on the rig ({len(m)} humanoid bones mapped)")
+    return True
+
+
+# ------------------------------------------------------------------------------------------------ chibi (built-in cartoon)
+SKIN = {"light": "#f6d7c3", "warm": "#eebb99", "tan": "#c98e66", "deep": "#8d5a3b"}
+
+
+def hexcol(v, default):
+    v = str(v or default)
+    if v in SKIN:
+        v = SKIN[v]
+    return lin(v) if v.startswith("#") else lin(default)
+
+
+def chibi(root):
+    """Cartoon character (~1.25 m, big head, big eyes), cel-shaded with ink lines; same joints as the mannequin so it
+    dances the same way. Colours: skin, hair, outfit (top / bottom) - default from the palette."""
+    skin = toon_mat("skin", hexcol(OPT.get("skin"), "#f3c8ad"))
+    hair = toon_mat("hair", hexcol(OPT.get("hair"), "#2b2233") if OPT.get("hair") else mix(C2, (0.02, 0.02, 0.03), 0.35))
+    top = toon_mat("top", hexcol(OPT.get("top"), "#ffffff") if OPT.get("top") else C1)
+    bottom = toon_mat("bottom", hexcol(OPT.get("bottom"), "#222233") if OPT.get("bottom") else mix(C0, (0.1, 0.1, 0.16), 0.5))
+    shoe = toon_mat("shoe", (0.92, 0.92, 0.95))
+    ink = mat("ink", (0, 0, 0), emit=(0.02, 0.015, 0.03), strength=1.0, rough=1)
+    shine = mat("shine", (1, 1, 1), emit=(1, 1, 1), strength=3.0)
+    blush = mat("blush", (0, 0, 0), emit=(1.0, 0.45, 0.5), strength=0.9)
+    mouth_m = mat("mouth", (0, 0, 0), emit=(0.35, 0.05, 0.08), strength=1.0)
+    J, parts, face = {}, [], {}
+    pelv = J["pelvis"] = empty("pelvis_j", (0, 0, 0.56), root)
+    p = capsule("hips_m", 0.12, 0.0, bottom)
+    p.scale = (1.15, 0.85, 0.75)
+    p.parent = pelv
+    parts.append(p)
+    sp = J["spine"] = empty("spine_j", (0, 0, 0.03), pelv)
+    t = capsule("torso_m", 0.13, 0.17, top, up=True)
+    t.scale = (1.15, 0.85, 1.0)
+    t.parent = sp
+    parts.append(t)
+    hd = J["head"] = empty("head_j", (0, 0, 0.32), sp)
+    neck = capsule("neck_m", 0.045, 0.04, skin, up=True)
+    neck.parent = hd
+    hr = 0.3
+    head = capsule("head_m", hr, 0.0, skin, offset=0.27, seg=40)
+    head.scale = (1.0, 0.95, 0.94)
+    head.parent = hd
+    parts += [neck, head]
+    hz = 0.27                                   # head centre above the neck joint
+    # hair: a cap that leaves the face open, a fringe of soft spikes, optional bun / long hair
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=hr * 1.07)
+    gone = [v for v in bm.verts if v.co.y < -hr * 0.3 and v.co.z < hr * 0.38 and abs(v.co.x) < hr * 0.82]
+    bmesh.ops.delete(bm, geom=gone, context="VERTS")
+    capm = mesh_obj("hair_cap", bm, hair)
+    capm.location = (0, 0.015, hz + 0.02)
+    capm.parent = hd
+    parts.append(capm)
+    for i in range(9):                          # fringe: soft locks falling over the forehead, fanned round the head
+        a = (i - 4) * 0.3
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.085, radius2=0.004, depth=0.26)
+        sp_ = mesh_obj(f"fringe{i}", bm, hair)
+        sp_.location = (math.sin(a) * hr * 0.9, -math.cos(a) * hr * 0.9 + 0.03, hz + hr * 0.5)
+        sp_.rotation_euler = (math.radians(152 - 6 * abs(i - 4)), 0, a)
+        sp_.parent = hd
+        parts.append(sp_)
+    style = OPT.get("hair_style", "short")
+    if style == "bun":
+        bun = capsule("bun", 0.12, 0.0, hair)
+        bun.location = (0, 0.12, hz + hr * 1.05)
+        bun.parent = hd
+        parts.append(bun)
+    elif style == "long":
+        back = capsule("long_hair", 0.2, 0.32, hair)
+        back.scale = (1.35, 0.6, 1.0)
+        back.location = (0, 0.14, hz + 0.05)
+        back.parent = hd
+        parts.append(back)
+    # face: big eyes with highlights, blush, a mouth that opens with the singing
+
+    def surf(x, z):   # front of the head surface at (x, z) from its centre
+        return -math.sqrt(max(hr * hr - x * x - z * z, 0.0)) * 0.95
+    for s, side in ((1, "L"), (-1, "R")):
+        ex = empty(f"eye_{side}", (s * 0.105, surf(0.105, 0.0) + 0.012, hz), hd)
+        eye = capsule(f"eye_m_{side}", 0.052, 0.0, ink)
+        eye.scale = (0.8, 0.45, 1.25)
+        eye.parent = ex
+        hl = capsule(f"eye_hl_{side}", 0.017, 0.0, shine)
+        hl.location = (s * -0.012, -0.02, 0.03)
+        hl.parent = ex
+        bl = capsule(f"blush_{side}", 0.04, 0.0, blush)
+        bl.scale = (1.2, 0.3, 0.55)
+        bl.location = (s * 0.165, surf(0.165, -0.075) + 0.004, hz - 0.075)
+        bl.parent = hd
+        face[f"eye_{side}"] = ex
+        parts += [eye]
+    mo = empty("mouth", (0, surf(0.0, -0.115) + 0.006, hz - 0.115), hd)
+    mm = capsule("mouth_m", 0.035, 0.0, mouth_m)
+    mm.scale = (1.0, 0.35, 0.5)
+    mm.parent = mo
+    face["mouth"] = mo
+    for s, side in ((1, "L"), (-1, "R")):
+        ua = J[f"uarm_{side}"] = empty(f"uarm_{side}", (0.17 * s, 0, 0.19), sp)
+        u = capsule(f"uarm_m_{side}", 0.045, 0.15, top)
+        u.parent = ua
+        fa = J[f"farm_{side}"] = empty(f"farm_{side}", (0, 0, -0.15), ua)
+        fm = capsule(f"farm_m_{side}", 0.038, 0.13, skin)
+        fm.parent = fa
+        hand = capsule(f"hand_{side}", 0.05, 0.0, skin, offset=-0.17)
+        hand.parent = fa
+        th = J[f"thigh_{side}"] = empty(f"thigh_{side}", (0.075 * s, 0, -0.03), pelv)
+        tm = capsule(f"thigh_m_{side}", 0.06, 0.24, bottom)
+        tm.parent = th
+        sh = J[f"shin_{side}"] = empty(f"shin_{side}", (0, 0, -0.24), th)
+        smm = capsule(f"shin_m_{side}", 0.05, 0.23, bottom)
+        smm.parent = sh
+        ft = capsule(f"shoe_{side}", 0.06, 0.0, shoe, offset=-0.255)
+        ft.scale = (0.95, 1.55, 0.7)
+        ft.location = (0, -0.035, 0)
+        ft.parent = sh
+        parts += [u, fm, hand, tm, smm, ft]
+    if OPT.get("outline", True) is not False:
+        bpy.context.view_layer.update()
+        outline(parts, float(OPT.get("outline_width", 0.011)))
+    return J, face
+
+
+def chibi_face(face):
+    """Mouth opens with the singing (and a little on beats when nobody sings); eyes blink; eyes squint on drops."""
+    bv = blink_curve()
+    for f in range(1, N + 1):
+        m = mouth_open(f)
+        face["mouth"].scale = (1.0 + 0.25 * m, 1.0, 0.35 + 2.6 * m)
+        face["mouth"].keyframe_insert("scale", frame=f)
+        b = bv(f)
+        for side in ("L", "R"):
+            face[f"eye_{side}"].scale = (1.0, 1.0, max(0.08, 1 - b))
+            face[f"eye_{side}"].keyframe_insert("scale", frame=f)
+
+
 def import_model(path):
     ext = path.lower().rsplit(".", 1)[-1]
     before = set(bpy.data.objects)
@@ -565,6 +1043,13 @@ def import_model(path):
         bpy.ops.import_scene.gltf(filepath=path)
     elif ext == "fbx":
         bpy.ops.import_scene.fbx(filepath=path, automatic_bone_orientation=True)
+    elif ext == "vrm":
+        if not JOB.get("addons"):
+            raise SystemExit("[mv3d] a .vrm character needs the VRM Add-on (mv doctor --install vrm)")
+        import addon_utils
+        sys.path.insert(0, JOB["addons"])
+        addon_utils.enable("io_scene_vrm", default_set=True)
+        bpy.ops.import_scene.vrm(filepath=path)
     elif ext == "blend":
         with bpy.data.libraries.load(path) as (src, dst):
             dst.objects = list(src.objects)
@@ -572,7 +1057,7 @@ def import_model(path):
             if o is not None and o.type != "CAMERA" and o.type != "LIGHT":
                 link(o)
     else:
-        raise SystemExit(f"[mv3d] character format .{ext} not supported (glb, gltf, fbx, blend)")
+        raise SystemExit(f"[mv3d] character format .{ext} not supported (glb, gltf, fbx, blend, vrm)")
     new = [o for o in bpy.data.objects if o not in before]
     for o in new:
         if o.type in ("CAMERA", "LIGHT"):
@@ -581,7 +1066,13 @@ def import_model(path):
 
 
 def user_character(path, root):
+    """Import the user's model, stand it on the floor at `height`, facing the camera; dance: its own animation
+    retimed to the beat clock, or (no animation / dance: procedural) the mannequin's dance on its humanoid bones;
+    look: toon / anime = cel shading + ink lines; lip-sync and blinks on its face shape keys."""
+    facing = empty("facing", (0, 0, 0), root)
+    facing.rotation_euler.z = math.radians(float(OPT.get("face") or 0))
     objs = import_model(path)
+
     def shown(o):  # importer helpers (glTF bone-shape icosphere, hidden collections) must not count
         return (not o.hide_render and o.visible_get() and
                 not any(c.name.startswith("glTF_not_exported") or c.hide_render for c in o.users_collection))
@@ -592,26 +1083,44 @@ def user_character(path, root):
     pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    s = float(OPT.get("height", 1.75)) / max(hi.z - lo.z, 1e-6)
-    holder = empty("model", (0, 0, 0), root)
+    sc = float(OPT.get("height", 1.75)) / max(hi.z - lo.z, 1e-6)
+    holder = empty("model", (0, 0, 0), facing)
     for o in objs:
         if o.parent is None or o.parent not in objs:
             o.parent = holder
-    holder.scale = (s, s, s)
-    holder.location = (-(lo.x + hi.x) / 2 * s, -(lo.y + hi.y) / 2 * s, -lo.z * s)
-    arm = next((o for o in objs if o.type == "ARMATURE" and o.animation_data and o.animation_data.action), None)
-    if arm is None:  # a static model: breathe and bob with the beat
+    holder.scale = (sc, sc, sc)
+    holder.location = (-(lo.x + hi.x) / 2 * sc, -(lo.y + hi.y) / 2 * sc, -lo.z * sc)
+    bpy.context.view_layer.update()
+    arms = [o for o in objs if o.type == "ARMATURE"]
+    anim = next((o for o in arms if o.animation_data and o.animation_data.action), None)
+    mode = str(OPT.get("dance", "auto"))
+    danced = False
+    if anim is not None and mode not in ("procedural", "none"):
+        retime(anim)
+        danced = True
+    elif arms and mode != "none":
+        arm = max(arms, key=lambda a: len(a.data.bones))
+        if arm.animation_data:
+            arm.animation_data.action = None          # the procedural dance replaces the clip
+        danced = dance_rig(arm, root, facing)
+    if not danced:   # a static model (or no humanoid bones found): breathe and bob with the beat
         base = root.location.copy()
 
         def at(f):
             b, ph = beat_phase(f)
             root.location = base + Vector((0, 0, 0.025 * (0.5 + 0.5 * math.cos(2 * math.pi * ph)) * drv(f, "LEVEL")))
-            root.rotation_euler = (0, 0, math.radians(float(OPT.get("face", 0)) + 6 * math.sin(math.pi * (b + ph) / 2)))
+            root.rotation_euler = (0, 0, math.radians(6 * math.sin(math.pi * (b + ph) / 2)))
         bake(root, at)
-        print("[mv3d] model has no animation: beat bob only (use a rigged file with a dance, e.g. Mixamo FBX 'with skin')")
-        return
-    retime(arm)
-    root.rotation_euler = (0, 0, math.radians(float(OPT.get("face", 0))))
+        print("[mv3d] no animation and no humanoid rig: beat bob only")
+    look = str(OPT.get("look", "original"))
+    if look in ("toon", "anime"):
+        n = sum(toonify(sl.material) for o in meshes for sl in o.material_slots)
+        print(f"[mv3d] toon look on {n} material(s)")
+    if (look in ("toon", "anime") and OPT.get("outline") is not False) or OPT.get("outline"):
+        outline(meshes, float(OPT.get("outline_width", 0.01)))
+    did = face_anim(meshes)
+    if did:
+        print("[mv3d] " + ", ".join(did))
 
 
 def retime(arm):
@@ -690,9 +1199,14 @@ def scene_stage():
         if ch == "mannequin":
             J, glow = mannequin(root, OPT.get("look", "chrome"))
             dance(J, glow)
+        elif ch == "chibi":
+            J, face = chibi(root)
+            dance(J, None, legs=0.47)
+            chibi_face(face)
         else:
             user_character(ch, root)
-    tgt = empty("look_at", (0, 0, lift + 1.05))
+    k = 0.64 if ch == "chibi" else float(OPT.get("height", 1.75)) / 1.75
+    tgt = empty("look_at", (0, 0, lift + 1.05 * k))
     if setn == "concert":
         world(mix(C0, (0, 0, 0), 0.5), 0.6, haze=0.035 if Q["samples"] >= 32 else 0.02, haze_color=(1, 1, 1))
         floor = mat("floor", (0.01, 0.01, 0.012), rough=0.18)
@@ -728,7 +1242,7 @@ def scene_stage():
         pulse_light(key, 180, beat=0.4, level=0.3, floor=0.7)
         rim = area("rim", (0, 2.5, lift + 3.0), C2, 300, 2.0, tgt)
         pulse_light(rim, 300, beat=1.2, level=0.5, floor=0.4)
-        cam_kind, dist, h = OPT.get("camera", "beat-cut" if ch != "none" else "orbit"), 7.5, lift + 1.9
+        cam_kind, dist, h = OPT.get("camera", "beat-cut" if ch != "none" else "orbit"), 7.5 * max(k, 0.85), lift + 1.9 * k
     elif setn == "studio":
         world(mix(C0, (0, 0, 0), 0.3), 0.4, haze=0.01)
         cyc = mat("cyc", mix(C0, (0.9, 0.9, 0.9), 0.35), rough=0.6)
@@ -738,7 +1252,7 @@ def scene_stage():
         for i, (x, col) in enumerate(((-2.8, C1), (2.8, C2))):
             s = spot(f"rim{i}", (x, 2.5, 3.2), col, 1200, 40, 0.5, tgt)
             pulse_light(s, 1200, beat=1.2, level=0.6, floor=0.35)
-        cam_kind, dist, h = OPT.get("camera", "beat-cut" if ch != "none" else "orbit"), 5.6, 1.4
+        cam_kind, dist, h = OPT.get("camera", "beat-cut" if ch != "none" else "orbit"), 5.6 * k, 1.4 * k
     else:  # void: lights only - pair with transparent: true and `blend: alpha` over footage
         world(C0, 0.15 if not JOB.get("transparent") else 0.0)
         key = area("key", (-2.5, -3.5, 3.5), (1, 0.97, 0.94), 350, 4.0, tgt)
@@ -746,7 +1260,7 @@ def scene_stage():
             s = spot(f"rim{i}", (x, 2.5, 3.2), col, 1000, 40, 0.5, tgt)
             pulse_light(s, 1000, beat=1.2, level=0.6, floor=0.35)
         pulse_light(key, 350, beat=0.2, level=0.2, floor=0.9)
-        cam_kind, dist, h = OPT.get("camera", "orbit"), 5.2, 1.3
+        cam_kind, dist, h = OPT.get("camera", "orbit"), 5.2 * k, 1.3 * k
     camera(cam_kind, tgt, dist, h, lens=float(OPT.get("lens", 40)))
 
 

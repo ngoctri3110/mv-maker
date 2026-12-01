@@ -61,6 +61,23 @@ class BlenderTests(unittest.TestCase):
         self.assertIn("one of", BL.validate({"scene": "castle"}))
         self.assertIn("text3d needs", BL.validate({"scene": "text3d"}))
 
+    def test_validate_character_files(self):
+        self.assertIsNone(BL.validate({"scene": "stage", "character": "chibi"}))
+        self.assertIsNone(BL.validate({"scene": "stage", "character": "assets/idol.vrm"}))
+        self.assertIn(".vrm", BL.validate({"scene": "stage", "character": "assets/idol.obj"}))
+
+    def test_lip_sync_drivers_follow_the_sung_words(self):
+        m = SH.Music(None, [i * 0.5 for i in range(40)], [], Path(tempfile.mkdtemp()))
+        lyrics = [{"_words": [("a", 1.0, 1.4), ("b", 1.5, 2.0)]}]
+        d = BL.frame_drivers(m, 0.0, 0.0, 60, 24, lyrics)
+        self.assertIn("VOX", d[0])
+        self.assertEqual(d[12]["SING"], 0.0)        # 0.50 s: before the first word
+        self.assertEqual(d[29]["SING"], 1.0)        # 1.21 s: first word
+        self.assertEqual(d[29]["WORD"], 1)
+        self.assertEqual(d[40]["WORD"], 2)          # 1.67 s: second word
+        self.assertEqual(d[55]["SING"], 0.0)        # 2.29 s: after the line
+        self.assertEqual(BL.frame_drivers(m, 0.0, 0.0, 2, 24, [])[0]["SING"], 1.0)   # no lyrics: always open
+
     def test_find_honours_env(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / ("blender.exe" if os.name == "nt" else "blender")

@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = "1"
+VERSION = "2"
 NBANDS = 24
 # An OpenGL context belongs to the thread that made it: every GL call runs on this one thread
 # (shots render in a thread pool; their shader clips queue here).
@@ -44,6 +44,7 @@ uniform float BEATS;       // continuous beat clock: beat index + phase (tempo-l
 uniform float DIST;        // travelled distance: grows faster when the song is loud / on beats
 uniform float BASS, MID, HIGH, LEVEL;   // smoothed band energies 0..1 (x react)
 uniform float SPEC[24];    // log-spaced spectrum 40 Hz - 11 kHz, 0..1
+uniform float VOX;         // vocal energy, fast (the vocal stem after mv stems, else the mix's mid band)
 uniform float AGO[4];      // seconds since the last 4 beats (99 = none)
 uniform vec3 C0, C1, C2;   // palette: base, main, accent
 uniform float SEED;
@@ -317,8 +318,10 @@ def fallback(kind: str) -> str:
 class Music:
     """Per-frame musical drivers on the AUDIO timeline (seconds from the start of the audio file)."""
 
-    def __init__(self, audio: Path | None, beats: list[float], downbeats: list[float], cache: Path):
+    def __init__(self, audio: Path | None, beats: list[float], downbeats: list[float], cache: Path,
+                 vocals: Path | None = None):
         self.audio = audio if audio and audio.exists() else None
+        self.vocals = vocals if vocals and vocals.exists() and self.audio else None
         self.beats = sorted(float(b) for b in beats or [])
         self.downbeats = sorted(float(b) for b in downbeats or []) or self.beats[::4]
         self.cache = cache
@@ -333,7 +336,9 @@ class Music:
 
     def key(self, fps: int) -> str:
         st = self.audio.stat() if self.audio else None
+        sv = self.vocals.stat() if self.vocals else None
         blob = json.dumps([str(self.audio), st.st_size if st else 0, st.st_mtime if st else 0, fps,
+                           sv.st_size if sv else 0, sv.st_mtime if sv else 0,
                            hashlib.sha1(json.dumps(self.beats[:4000]).encode()).hexdigest()])
         return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
@@ -352,9 +357,12 @@ class Music:
         n_beats_frames = int((self.beats[-1] + 8) * fps) if self.beats else 0
         if self.audio:
             sr = 22050
-            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.audio), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
-                                 capture_output=True, check=True).stdout
-            y = np.frombuffer(raw, np.float32)
+
+            def decode(f):
+                raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                                     capture_output=True, check=True).stdout
+                return np.frombuffer(raw, np.float32)
+            y = decode(self.audio)
             win, hop = 2048, sr / fps
             n = int(len(y) / hop) + 1
             yp = np.pad(y, (win // 2, win // 2 + win))
@@ -391,9 +399,17 @@ class Music:
             feat = {k: env(norm(v)) for k, v in out.items()}
             sp = np.stack([env(norm(spec[:, j]), 0.02, 0.15) for j in range(NBANDS)], axis=1)
             feat["spec"] = sp
+            vox = out["mid"]                       # singing energy for lip-sync: the vocal stem when there is one
+            if self.vocals:
+                yv = decode(self.vocals)
+                vh = 1024
+                idx = np.minimum((np.arange(n) * hop).astype(np.int64), max(len(yv) - vh, 0))
+                yvp = np.pad(yv, (0, vh))
+                vox = np.array([math.sqrt(float(np.mean(yvp[i:i + vh] ** 2))) for i in idx], np.float32)
+            feat["vox"] = env(norm(vox), 0.012, 0.07)
         else:
             n = max(n_beats_frames, fps * 600)
-            feat = {k: np.zeros(n, np.float32) for k in ("bass", "mid", "high", "level")}
+            feat = {k: np.zeros(n, np.float32) for k in ("bass", "mid", "high", "level", "vox")}
             feat["spec"] = np.zeros((n, NBANDS), np.float32)
         # travelled distance: integral of a music-driven speed -> continuous across shots
         n = len(feat["level"])
@@ -430,7 +446,7 @@ class Music:
         cl = lambda v: min(1.0, max(0.0, float(v) * react))  # noqa: E731
         return {"BEAT": cl(beat), "BAR": cl(bar), "BEATS": float(clock), "DIST": dist,
                 "BASS": cl(ft["bass"][k]), "MID": cl(ft["mid"][k]), "HIGH": cl(ft["high"][k]), "LEVEL": cl(ft["level"][k]),
-                "SPEC": [cl(v) for v in ft["spec"][k]], "AGO": ago}
+                "VOX": cl(ft["vox"][k]), "SPEC": [cl(v) for v in ft["spec"][k]], "AGO": ago}
 
 
 # ------------------------------------------------------------------------------------------------ GL

@@ -106,8 +106,9 @@ tiêu đề tự đặt vào trong), **hook** (hình mạnh nhất trong 1-3 gi�
   template `lv-pulse`). Tự viết GLSL với cùng các đầu vào. Supersampling + motion blur cho bản final trên GPU mạnh;
   GPU nào có OpenGL 3.3 cũng chạy, không có thì tự lùi về nền FFmpeg.
 - **Cảnh 3D bằng Blender** (tuỳ chọn, cho máy mạnh): vũ công trên sân khấu với đèn quét trong khói và đám đông nhún
-  theo nhịp, multi-cam ảo đổi góc mỗi ô nhịp - mannequin dựng sẵn tự nhảy theo beat, hoặc **nhân vật có rig của bạn,
-  vòng nhảy được retime khớp đồng hồ beat của bài**; tiêu đề và lời hát 3D bay vào từng chữ; bìa đĩa than trượt ra và
+  theo nhịp, multi-cam ảo đổi góc mỗi ô nhịp - mannequin dựng sẵn hoặc **nhân vật chibi hoạt hình vừa hát vừa nhảy**,
+  **nhân vật có rig của bạn** (vòng nhảy retime khớp beat, hoặc gắn vũ đạo theo beat lên xương) hay **nhân vật anime
+  từ VRoid Studio (.vrm)**, cel-shading + viền mực và **hát nhép theo giọng hát** trên shape key khuôn mặt; tiêu đề và lời hát 3D bay vào từng chữ; bìa đĩa than trượt ra và
   quay; bay qua thành phố đêm. Render nền trong suốt để ghép vũ công 3D lên footage (`blend: alpha`). Eevee cho tốc độ,
   Cycles (OptiX / CUDA / HIP / Metal) cho mức `ultra`.
 - **Poster player**: 1 ảnh poster → video lyric có nền blur, bìa, tên bài/ca sĩ, sóng nhạc, thanh tiến trình, khung lyric chạy.

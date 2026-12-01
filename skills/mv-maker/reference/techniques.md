@@ -109,6 +109,7 @@ Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the c
 | K-SPECTRUM | Audio spectrum / wave | Lyric videos, visualizers | `visualizer: {type: bars}` |
 | L-GEN-BG | Generated background | No footage: smoke, bokeh, paper, grunge, blocks, CRT, gradient | source `gen: "smoke:$1,$3"` |
 | L-3D-STAGE | 3D performance | No performance footage: a dancer (built-in mannequin or the artist's rigged avatar, its dance retimed to the beat) on a concert stage with moving spots, haze and a crowd; virtual multi-cam cutting every bar | source `blender: {scene: stage}` (3d.md) |
+| L-3D-SINGER | 3D character that sings | Cartoon chibi or a VRoid / rigged avatar of the artist: mouth moves with the vocal on the sung words, blinks, dances on the beat - when the artist can't or won't be filmed | `character: chibi` / `.vrm`, `look: toon` (3d.md) |
 | L-3D-TEXT | 3D lyrics / title | Extruded title or sung words flying in on their sung time, glowing while sung - intro, hook line | source `blender: {scene: text3d}` |
 | L-3D-COVER | Record reveal | The cover on a sleeve, the record sliding out and spinning - release teaser, poster video intro / outro | source `blender: {scene: vinyl}` |
 | L-3D-DANCER-OVER | 3D dancer over anything | A transparent 3D dancer composited over footage, a shader or a 3D city | `transparent: true` + layer `blend: alpha` |

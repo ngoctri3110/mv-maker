@@ -241,6 +241,10 @@ def build(run_bench: bool = True) -> dict:
             "model retimed to the beat), 3D lyrics, a spinning record with the cover, a night-city flight - "
             f"{gpu}. ~350 MB portable Blender {BL.LTS} LTS from blender.org into the skill's tools/ folder.",
             auto="download Blender LTS")
+    elif not BL.has_vrm(SKILL_DIR):
+        rec("vrm", "optional", "Anime characters made in VRoid Studio (.vrm) as 3D dancers / singers - the VRM Add-on for "
+            f"Blender {BL.VRM_ADDON[0]} (MIT, ~2 MB, checksum verified) into the skill's tools/ folder.",
+            auto="download VRM Add-on")
     if not py["segment"] and sys.version_info < (3, 13):
         rec("segment", "optional", "Text behind the person (`behind: true` on a shot): MediaPipe person segmentation, "
             "~40 MB, CPU is fine.", auto="pip install mediapipe==0.10.14")
@@ -309,7 +313,8 @@ def print_report(d: dict) -> None:
         print(f"Shaders   {'GPU ' + g['renderer'] if g['ok'] else 'NOT AVAILABLE - ' + g['why']}")
     import blender as BL  # same folder
     b = BL.find(SKILL_DIR)
-    print(f"Blender   {(BL.version(b) or '?') + ' · ' + str(b) if b else 'not installed (optional: 3D scenes)'}")
+    print(f"Blender   {(BL.version(b) or '?') + ' · ' + str(b) if b else 'not installed (optional: 3D scenes)'}"
+          + (f" · VRM Add-on {BL.VRM_ADDON[0]}" if b and BL.has_vrm(SKILL_DIR) else ""))
     print(f"Profile   tier={pr['tier']} · render encoder={pr['encoder']} · jobs={pr['jobs']} · whisper={pr['whisper_model']}"
           + (f" · ~{pr['est_final_minutes_per_4min_song']} min per 4-min 1080p final" if pr.get("est_final_minutes_per_4min_song") else ""))
     if d["recommendations"]:
@@ -368,6 +373,13 @@ def install(ids: list[str]) -> None:
             BL.install(SKILL_DIR)
         except (RuntimeError, OSError) as e:
             print(f"[mv] blender failed: {e}")
+    if "vrm" in ids:
+        ids = [i for i in ids if i != "vrm"]
+        import blender as BL
+        try:
+            BL.install_vrm(SKILL_DIR)
+        except (RuntimeError, OSError) as e:
+            print(f"[mv] vrm failed: {e}")
     if "match" in ids:  # PyTorch wheel per platform: CUDA on NVIDIA machines, small CPU build elsewhere
         nv = any("nvidia" in g.lower() for g in gpus())
         idx = [] if OS == "Darwin" else ["--index-url", "https://download.pytorch.org/whl/" + ("cu128" if nv else "cpu")]

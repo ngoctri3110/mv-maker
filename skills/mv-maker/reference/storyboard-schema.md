@@ -55,7 +55,8 @@ GPU shader kinds that move with the song (reference/shaders.md): `tunnel`, `warp
 `kaleido`, `spectrum`, `shockwave`, `terrain`, `chrome`, and `glsl` (the project's own shader); options in
 `shader: {speed, react, seed, ss, motion_blur, file}`.
 `blender: {scene: stage|text3d|vinyl|city, ...}` = a 3D scene rendered in Blender for each shot that uses it, driven by
-the song (reference/3d.md: dancer on a concert stage, 3D title / lyrics, record with the cover, night city).
+the song (reference/3d.md: dancer on a concert stage - mannequin, cartoon chibi, your rigged / VRoid .vrm character,
+retimed or danced on its humanoid bones, toon look, lip-sync - 3D title / lyrics, record with the cover, night city).
 `sync: 1.5` = this clip's time at song second 0 (written by `mv sync` into picks.yaml) for `lipsync` layers.
 `search:` site keywords (a list = several phrasings), `look_for:` the picture to rank candidates by, `avoid:`, `orient:`
 - used by `mv scout` (reference/matching.md).
