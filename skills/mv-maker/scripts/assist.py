@@ -134,7 +134,7 @@ def context(genre: str | None, platforms, vtype: str, mood: str | None, presets:
 
 # ----------------------------------------------------------------------------------------------- plan.yaml
 PLAN_SHOT_KEYS = ("fx", "beat_fx", "beat_every", "beat_zoom", "beat_flash", "lyric_style", "layout", "transition",
-                  "caption_anim", "feather", "ratio", "technique", "avoid")
+                  "caption_anim", "feather", "ratio", "technique", "avoid", "velocity")
 
 
 def section_plan(plan: dict, label: str, occurrence: int, is_last: bool) -> dict:
