@@ -7,5 +7,6 @@ soundfile
 faster-whisper>=1.0
 av>=11,<16          # PyAV 16+ breaks faster-whisper's decoder (metadata_errors)
 fonttools>=4.60.2   # 4.60.1 and older: GHSA-768j-98cg-p3fv, PYSEC-2026-1389
+moderngl>=5.10      # GPU shader backgrounds (OpenGL 3.3); missing / no GL -> FFmpeg fallback backgrounds
 # optional, heavy (vocal separation for better lyric timing): demucs  ->  mv doctor --install demucs
 # optional, heavy (semantic footage matching, SigLIP 2): torch torchaudio transformers<5 pillow  ->  mv doctor --install match (also mv lipmatch picture score, mv align --ctc)

@@ -10,7 +10,9 @@ Report to the user in their language, briefly:
 - the recommendations grouped **required / recommended / optional**, each with what it improves, size/time cost and
   whether it is automatic (`mv doctor --install <id>`) or a manual system step (driver, FFmpeg, app). Offer `match`
   (semantic footage matching, ~1-4 GB) when the user has a clip library or wants footage found online; it may be
-  installed only on the render machine.
+  installed only on the render machine. Offer `blender` (~350 MB, 3D scenes - `3d.md`) only when the plan uses 3D
+  shots; on a light machine suggest it for the render machine instead. `shader` (ModernGL) is tiny and normally
+  already installed with the requirements.
 
 **Avoid duplicate installs.** `mv doctor` also prints a *project-scope* reuse check (this skill's folders, the shared
 runtime `~/.mv-maker`, the current project, tools on PATH). Tools may already exist elsewhere - another mv-maker copy

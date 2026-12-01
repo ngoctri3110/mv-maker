@@ -10,11 +10,15 @@ A source with `gen: "<kind>:<colours>"` renders procedurally with FFmpeg:
   grunge:#base,#tint  dark scratchy texture with flicker (punk, rock, rap)
   crt:#base,#tint     scanlines + rolling bar + glow (retro, synthwave)
 Colours may be `$1` `$2` `$3` (the palette) or `$a` (accent). Textures are cached PNGs in build/<mode>/gen.
+GPU shader kinds (tunnel, warp, grid, aurora, liquid, orbs, kaleido, spectrum, shockwave, terrain, chrome, glsl) render
+with ModernGL and react to the song's beats and energy - see shader.py.
 """
 from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+
+import shader as SH
 
 KINDS = {"solid", "gradient", "blocks", "smoke", "particles", "paper", "grunge", "crt"}
 DEFAULTS = {
@@ -29,8 +33,8 @@ HASH = "st(0,sin(X*12.9898+Y*78.233)*43758.5453);ld(0)-floor(ld(0))"
 def parse(spec: str, palette: list[str] | None = None, accent: str | None = None) -> tuple[str, list[str]]:
     kind, _, rest = str(spec).partition(":")
     kind = kind.strip()
-    if kind not in KINDS:
-        raise ValueError(f"unknown gen kind '{kind}' - one of {sorted(KINDS)}")
+    if kind not in KINDS and not SH.is_shader(kind):
+        raise ValueError(f"unknown gen kind '{kind}' - one of {sorted(KINDS | SH.KINDS)}")
     pal = list(palette or [])
     cols = []
     for c in [c.strip() for c in rest.split(",") if c.strip()]:
@@ -43,7 +47,7 @@ def parse(spec: str, palette: list[str] | None = None, accent: str | None = None
             else:
                 raise ValueError(f"gen colour '{c}': palette has {len(pal)} colours")
         cols.append(c)
-    d = DEFAULTS[kind]
+    d = DEFAULTS[kind] if kind in DEFAULTS else SH.defaults(kind)
     cols += d[len(cols):]
     return kind, cols
 
@@ -77,9 +81,24 @@ def _tile(lab: str) -> str:
 
 
 def build(spec: str, w: int, h: int, fps: int, need: float, cache: Path, lab: str,
-          palette: list[str] | None = None, accent: str | None = None) -> tuple[list[str], list[str]]:
-    """-> (ffmpeg input args, filter_complex statements). The last statement ends in [lab] (gbrp, w x h)."""
+          palette: list[str] | None = None, accent: str | None = None,
+          shader: dict | None = None) -> tuple[list[str], list[str]]:
+    """-> (ffmpeg input args, filter_complex statements). The last statement ends in [lab] (gbrp, w x h).
+    `shader` (shader kinds): {t0 (audio time of the shot start), music (SH.Music), opts, quality, file, log}."""
     kind, c = parse(spec, palette, accent)
+    if SH.is_shader(kind):
+        sh = dict(shader or {})
+        log = sh.pop("log", print)
+        try:
+            if "music" not in sh:
+                raise SH.Unavailable("no song context")
+            mp4 = SH.render(kind, c, w, h, fps, need, float(sh.pop("t0", 0.0)), sh.pop("music"), cache.parent / "shader",
+                            log=log, **sh)
+            return ["-i", str(mp4)], [f"[IN0]format=gbrp[{lab}]"]
+        except SH.Unavailable as e:
+            fb = SH.fallback(kind)
+            log(f"[mv] WARN shader {kind} -> FFmpeg '{fb}' background: {e}")
+            return build(f"{fb}:{','.join(c[:3] if fb == 'gradient' else c[:2])}", w, h, fps, need, cache, lab)
     t = f"{need:.3f}"
     base = ["-f", "lavfi", "-t", t, "-i", f"color=c={_hex(c[0])}:s={w}x{h}:r={fps}"]
 

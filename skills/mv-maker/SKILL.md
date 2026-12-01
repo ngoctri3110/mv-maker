@@ -28,7 +28,8 @@ Never download footage or render a final before the storyboard is approved.
 `techniques.md` (technique IDs, mood picks) · `lyrics.md` (lyric styles, lyric-video templates, poster player) ·
 `fonts.md` (any Google Font, matching a poster's lettering) · `matching.md` (`look_for`, `mv scout`, `mv match`) ·
 `platforms.md` (platform specs + pre-production plan) · `setup.md` (machine check, final-render machine) ·
-`live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) ·
+`live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) · `shaders.md` (GPU backgrounds
+that move with the beat, own GLSL) · `3d.md` (Blender 3D: dancer on stage, 3D lyrics, record, city; strong machines) ·
 `plan-template.yaml` · `storyboard-template.yaml`.
 
 **Language.** Talk to the user in *their* language and write everything they read in it: chat, `storyboard.yaml` text
@@ -47,7 +48,9 @@ For A settle the **genre** (`genres.md`) and what footage exists (performance sh
 `mv analyze` prints **style hints** (genre candidates, mood, key, tempo; `--genre-model` adds a learned reading) - use
 them with the lyrics, the artwork and what the user says; on a "close call" ask. Only a poster / a few photos:
 `mv stills <p>` suggests detail crops and `camera:` moves so each image yields several shots (`parallax: true` for
-2.5D depth), plus generated backgrounds, lyric typography and stock from `mv scout` to avoid a static MV.
+2.5D depth), plus generated backgrounds (GPU shader worlds that move with the beat: `shaders.md`), lyric typography and stock
+from `mv scout` to avoid a static MV. No performance footage, or a signature moment on a strong machine: Blender 3D
+shots (`3d.md`: a dancer on a concert stage retimed to the beat, 3D title / lyrics, the cover on a spinning record).
 For B without footage: `mv auto <p> --template lv-<look>` (`lyrics.md`).
 
 **2. Analyze + time lyrics.** `mv analyze <p> --lyrics` (beats, sections, Whisper words; `--language` = song language).

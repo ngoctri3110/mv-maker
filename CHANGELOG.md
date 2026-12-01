@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- GPU shader backgrounds (ModernGL, OpenGL 3.3): `gen:` kinds `tunnel`, `warp`, `grid`, `aurora`, `liquid`, `orbs`,
+  `kaleido`, `spectrum`, `shockwave`, `terrain` (raymarched landscape), `chrome` (raymarched liquid metal) and `glsl`
+  (the project's own fragment shader). Every frame gets the song's beat pulse, downbeat pulse, tempo-locked beat clock,
+  a music-driven travel distance, smoothed bass / mid / high / level and a 24-band spectrum. Source
+  `shader: {speed, react, seed, ss, motion_blur, file}`, top-level `shader_quality: draft|normal|high|ultra`
+  (supersampling, 180-degree-shutter motion blur). Without ModernGL / OpenGL each falls back to a similar FFmpeg
+  background. Lyric-video template `lv-pulse`. `reference/shaders.md`, demo `mv demo shaders`.
+- Blender 3D scenes (optional): source `blender: {scene: stage|text3d|vinyl|city}` rendered per shot, headless, from the
+  same music drivers baked into keyframes. `stage`: concert (LED wall, moving spots in haze, crowd) / studio / void,
+  with the built-in mannequin dancing on the beat (a move per bar by energy) or the user's rigged model (.glb .gltf .fbx
+  .blend) whose animation loop is retimed to the beat clock; virtual multi-cam `camera: beat-cut`. `text3d`: 3D title
+  or sung lyrics word by word. `vinyl`: the cover on a sliding, spinning record. `city`: night-city flight.
+  `transparent: true` + layer `blend: alpha` composites a 3D dancer over anything. `blender_quality` (Eevee draft /
+  normal / high, Cycles ultra on OptiX / CUDA / HIP / Metal) and `blender_engine`. `mv doctor` reports Blender and
+  installs the official portable LTS build with `--install blender` (checksum verified). `reference/3d.md`, demo
+  `mv demo 3d`.
+- Layer `blend: alpha`: composite by the layer's own transparency (PNG with alpha, transparent 3D renders).
+- `mv doctor` shows the GPU used for shaders and the Blender version.
+
 ## [0.12.0] - 2026-11-26
 
 ### Added

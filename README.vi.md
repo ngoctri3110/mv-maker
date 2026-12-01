@@ -100,6 +100,16 @@ tiêu đề tự đặt vào trong), **hook** (hình mạnh nhất trong 1-3 gi�
 - **Mẫu lyric video**: `mv auto <project> --template lv-grunge` dựng cả video lyric từ lời bài hát - kinetic, grunge,
   cozy, giấy, glow, khối màu tối giản, cinematic, CRT retro - với **nền tự sinh** (khói, bokeh, giấy, grunge, khối màu,
   CRT, gradient; không cần footage), đổi cảnh theo bài, bộ màu (theme), thanh spectrum, lyric hiện sớm để hát theo.
+- **Nền chuyển động theo beat (shader GPU)**: đường hầm neon, warp xuyên không, lưới retro, cực quang, mực loang,
+  bokeh có chiều sâu, kính vạn hoa, vòng spectrum, sóng xung kích mỗi beat, địa hình 3D raymarch và kim loại lỏng -
+  mỗi khung hình đi theo nhịp, đồng hồ beat, năng lượng bass / mid / high và spectrum của bài (`gen: "tunnel:$1,$2,$a"`,
+  template `lv-pulse`). Tự viết GLSL với cùng các đầu vào. Supersampling + motion blur cho bản final trên GPU mạnh;
+  GPU nào có OpenGL 3.3 cũng chạy, không có thì tự lùi về nền FFmpeg.
+- **Cảnh 3D bằng Blender** (tuỳ chọn, cho máy mạnh): vũ công trên sân khấu với đèn quét trong khói và đám đông nhún
+  theo nhịp, multi-cam ảo đổi góc mỗi ô nhịp - mannequin dựng sẵn tự nhảy theo beat, hoặc **nhân vật có rig của bạn,
+  vòng nhảy được retime khớp đồng hồ beat của bài**; tiêu đề và lời hát 3D bay vào từng chữ; bìa đĩa than trượt ra và
+  quay; bay qua thành phố đêm. Render nền trong suốt để ghép vũ công 3D lên footage (`blend: alpha`). Eevee cho tốc độ,
+  Cycles (OptiX / CUDA / HIP / Metal) cho mức `ultra`.
 - **Poster player**: 1 ảnh poster → video lyric có nền blur, bìa, tên bài/ca sĩ, sóng nhạc, thanh tiến trình, khung lyric chạy.
 - **Tìm footage**: tìm YouTube, tải đúng đoạn cần, ảnh lưới khung hình có timecode để agent *nhìn* và chọn điểm cắt.
 - **Chọn cảnh theo ý nghĩa** (miễn phí, chạy trên máy, SigLIP 2): mô tả hình ảnh (`look_for: "mưa trên cửa kính ban

@@ -10,6 +10,8 @@ shots below; edit single shots afterwards.
 | `preset` | | style preset or lyric-video template from `reference/presets.yaml` (`mv presets`); explicit values win, shots opt out with `preset: false` |
 | `theme` | | a colour variant of the preset (`themes:` in presets.yaml), e.g. `theme: sunset` |
 | `palette` | preset's | list of colours `$1 $2 $3` used by generated backgrounds (`gen:`); pick from the cover with `mv palette` |
+| `blender_quality`, `blender_engine` | normal, eevee | 3D scenes in finals: `draft` `normal` `high` `ultra` (Cycles); `blender_engine: cycles` forces Cycles - reference/3d.md |
+| `shader_quality` | normal | GPU shader backgrounds in finals: `draft`, `normal`, `high` (2x supersampling), `ultra` (+ motion blur; strong GPU) - reference/shaders.md |
 | `platforms` | | where it will be posted: `tiktok` `reels` `facebook_reels` `facebook_feed` `shorts` `youtube`, or `all` / `vertical` / `meta` - lyrics move inside the strictest safe zone; `mv review` adds a platform check (`mv platforms`, platforms.md) |
 | `color_match` | 0.6 with a footage preset | match exposure + white balance of every footage layer to the edit's median (0..1 strength; `true` = 0.6, `false` off; per layer `match: false`). `color_target` fixes the exposure (0..1) |
 | `lyric_beat` | | lyrics react to the music: `pulse` (scale pop) or `glow`, or `{mode, every}` (every 2nd beat by default) |
@@ -49,6 +51,11 @@ shots below; edit single shots afterwards.
 Source file lookup: `path` if given, else `sources/<id>.(mp4|mkv|webm|mov|jpg|png...)`. Missing -> placeholder card.
 Source extras: `gen: "<kind>:<colours>"` = generated background, no file needed - `solid`, `gradient`, `blocks`, `smoke`,
 `particles`, `paper`, `grunge`, `crt`; colours `#hex`, `$1`-`$3` (palette) or `$a` (accent), e.g. `gen: "smoke:$1,$3"`.
+GPU shader kinds that move with the song (reference/shaders.md): `tunnel`, `warp`, `grid`, `aurora`, `liquid`, `orbs`,
+`kaleido`, `spectrum`, `shockwave`, `terrain`, `chrome`, and `glsl` (the project's own shader); options in
+`shader: {speed, react, seed, ss, motion_blur, file}`.
+`blender: {scene: stage|text3d|vinyl|city, ...}` = a 3D scene rendered in Blender for each shot that uses it, driven by
+the song (reference/3d.md: dancer on a concert stage, 3D title / lyrics, record with the cover, night city).
 `sync: 1.5` = this clip's time at song second 0 (written by `mv sync` into picks.yaml) for `lipsync` layers.
 `search:` site keywords (a list = several phrasings), `look_for:` the picture to rank candidates by, `avoid:`, `orient:`
 - used by `mv scout` (reference/matching.md).
@@ -101,7 +108,7 @@ Images are allowed as sources (stills; combine with `zoom` for Ken Burns).
 | `ramp` | speed ramp keyframes `[[shot_time, speed], ...]`, linearly interpolated (replaces `speed`); `beat` = velocity edit from the beats |
 | `freeze` | `[at, hold]` - hold the frame at shot second `at` for `hold` seconds |
 | `smooth` | `true` = optical-flow frame interpolation for slow motion / ramps (CPU heavy) |
-| `blend` | makes this an overlay over the whole frame: `screen` `overlay` `softlight` `lighten` `darken` `multiply` `addition` `hardlight` `difference` `normal` |
+| `blend` | makes this an overlay over the whole frame: `screen` `overlay` `softlight` `lighten` `darken` `multiply` `addition` `hardlight` `difference` `normal`; `alpha` = composite by the layer's own transparency (a `transparent: true` 3D source, a PNG with alpha), `opacity` default 1 |
 | `opacity` | overlay strength (0.4) |
 | `note` | label shown on the placeholder card |
 
