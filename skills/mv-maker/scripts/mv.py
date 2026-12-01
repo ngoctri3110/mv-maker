@@ -35,6 +35,8 @@ Subcommands:
                                      by how well thumbnails match the description (SigLIP 2), --deep finds the matching
                                      moment inside YouTube videos from their preview storyboards (no video download)
   scout    <project>                 find + rank + deep-scan candidates for every source that has `search:`
+  trends   ["query" ...] --project p [--links ..]   trending edits to learn from (YouTube Shorts + TikTok/Reels links)
+  reference <project> [links|files] [--pick 1,4] [--apply]   learn a trend's edit grammar -> trend.yaml / plan.yaml
   match    <project> [--sheets]      pick scenes from your clips / downloaded sources for shots with `layers: auto`
                                      (by each shot's `look_for` description) -> matches.yaml + refs/match_all.jpg
   pick     <project> <source_id> <slot:n>   use candidate n for a source (written to picks.yaml)
@@ -60,6 +62,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -153,10 +156,62 @@ def probe_wh(f: Path) -> tuple[int, int]:
         return 1, 1
 
 
-def run(cmd: list[str], cwd: Path | None = None, quiet: bool = True):
-    # stdin=DEVNULL: FFmpeg reads the keyboard by default; with a vanished console it can spin forever
-    r = subprocess.run(cmd, cwd=cwd, capture_output=quiet, text=True, encoding="utf-8", errors="replace",
-                       stdin=subprocess.DEVNULL)
+STALL_SEC = float(os.environ.get("MV_FFMPEG_STALL", 300))   # no output growth for this long = hung
+
+
+def _output_file(cmd: list[str], cwd: Path | None) -> Path | None:
+    """The file an FFmpeg command writes (its last argument), or None (null / pipe output, not FFmpeg)."""
+    if not cmd or not Path(str(cmd[0])).name.lower().startswith("ffmpeg"):
+        return None
+    last = str(cmd[-1])
+    if last in ("-", "pipe:", "pipe:1") or last.startswith("-") or "%" in last:
+        return None
+    f = Path(last)
+    return f if f.is_absolute() or cwd is None else Path(cwd) / f
+
+
+def _run_watched(cmd: list[str], cwd: Path | None, quiet: bool, out: Path, stall: float):
+    """Run, killing the process if its output file stops growing for `stall` s. -> (CompletedProcess | None if stalled)."""
+    import tempfile
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as fo, \
+            tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as fe:
+        pr = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=fo if quiet else None,
+                              stderr=fe if quiet else None, text=True, encoding="utf-8", errors="replace")
+        last_size, last_change = -1, time.time()
+        while pr.poll() is None:
+            time.sleep(1.0)
+            size = out.stat().st_size if out.exists() else -1
+            if size != last_size:
+                last_size, last_change = size, time.time()
+            elif time.time() - last_change > stall:
+                pr.kill()
+                pr.wait()
+                return None
+        fo.seek(0)
+        fe.seek(0)
+        return subprocess.CompletedProcess(cmd, pr.returncode, fo.read() if quiet else None, fe.read() if quiet else None)
+
+
+def run(cmd: list[str], cwd: Path | None = None, quiet: bool = True, stall: float | None = None, retries: int = 1):
+    """Run a command; die with its stderr tail on failure. FFmpeg writing a file is watched: when the file stops
+    growing for STALL_SEC (MV_FFMPEG_STALL) the run is killed and retried once - a rare FFmpeg hang must not
+    stall a render for hours."""
+    out = _output_file(cmd, cwd)
+    stall = STALL_SEC if stall is None else stall
+    if out is None or stall <= 0:
+        # stdin=DEVNULL: FFmpeg reads the keyboard by default; with a vanished console it can spin forever
+        r = subprocess.run(cmd, cwd=cwd, capture_output=quiet, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL)
+    else:
+        for attempt in range(retries + 1):
+            r = _run_watched(cmd, cwd, quiet, out, stall)
+            if r is not None:
+                break
+            print(f"[mv] WARN {out.name}: no progress for {stall:.0f}s - FFmpeg killed"
+                  + (", retrying" if attempt < retries else ""))
+        if r is None:
+            die(f"FFmpeg hung twice writing {out.name} (no progress for {stall:.0f}s). Re-run the command; "
+                "if it keeps happening, render with --jobs 1 or update FFmpeg (mv doctor)")
     if r.returncode != 0:
         tail = (r.stderr or "")[-2500:] if quiet else ""
         die(f"command failed ({r.returncode}): {' '.join(map(str, cmd[:6]))} ...\n{tail}")
@@ -245,8 +300,12 @@ class Project:
         self.out = self.root / "out"
         an = self.root / "analysis.json"
         data = json.loads(an.read_text(encoding="utf-8")) if an.exists() else {}
-        self.beats: list[float] = data.get("beats", [])
-        self.downbeats: list[float] = data.get("downbeats_guess", [])
+        # analysis.json and lyrics.yaml are timed on the audio FILE; the storyboard timeline starts at song_start
+        self.song0 = tsec(self.sb.get("song_start", 0))
+        self.beats_audio: list[float] = data.get("beats", [])
+        self.downbeats_audio: list[float] = data.get("downbeats_guess", [])
+        self.beats = [round(b - self.song0, 3) for b in self.beats_audio if b >= self.song0 - 1e-6]
+        self.downbeats = [round(b - self.song0, 3) for b in self.downbeats_audio if b >= self.song0 - 1e-6]
 
     def _resolve_auto(self):
         """`layers: auto` / `{src: auto}` -> the scene `mv match` chose for this shot (matches.yaml, `use:` = choice)."""
@@ -318,14 +377,27 @@ class Project:
         self._resolve_lipsync()
         return lead
 
-    def lyric_lines(self) -> list[dict]:
+    def lyric_lines(self, audio: bool = False) -> list[dict]:
+        """Lyric lines on the storyboard timeline (lyrics.yaml is timed on the audio file: minus song_start);
+        audio=True keeps audio-file times (matching against the song's own vocal stem)."""
         lf = self.sb.get("lyrics_file")
         if not lf:
             return []
         f = self.root / lf
         if not f.exists():
             die(f"lyrics_file {f} not found (run: mv.py align {self.root})")
-        return (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("lines", [])
+        lines = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("lines", [])
+        if audio or not self.song0:
+            return lines
+        d = self.song0
+        out = []
+        for ln in lines:
+            ln = dict(ln)
+            ln["start"], ln["end"] = round(float(ln["start"]) - d, 3), round(float(ln["end"]) - d, 3)
+            if ln.get("words"):
+                ln["words"] = [[w[0], round(float(w[1]) - d, 3), round(float(w[2]) - d, 3)] for w in ln["words"]]
+            out.append(ln)
+        return out
 
     def beats_in(self, start: float, end: float, every: int = 1) -> list[float]:
         """Beat times inside [start, end) relative to start; every=4 ~ downbeats only."""
@@ -760,7 +832,8 @@ class Renderer:
         with self._lock:
             if self._music is None:
                 a = self.p.sb.get("audio")
-                self._music = SH.Music((self.p.root / a).resolve() if a else None, self.p.beats, self.p.downbeats,
+                self._music = SH.Music((self.p.root / a).resolve() if a else None, self.p.beats_audio,
+                                       self.p.downbeats_audio,
                                        self.p.build / "audiofeat", self.p.root / "audio" / "stems" / "vocals.wav")
                 if self._music.synthetic:
                     print("[mv] WARN shaders / 3D scenes: no beats in analysis.json - using a 120 bpm clock (run mv analyze)")
@@ -2197,6 +2270,144 @@ def cmd_find(a):
         die("no results - try other words (English works best), --type image, or other --providers")
 
 
+def _links_arg(v: str | None) -> list[str]:
+    if not v:
+        return []
+    f = Path(v)
+    txt = f.read_text(encoding="utf-8") if f.is_file() else v
+    return [x for x in re.split(r"\s+", txt) if x.startswith("http")]
+
+
+def cmd_trends(a):
+    """Trending edits to learn from: YouTube Shorts for the queries (most viewed; * = also among the newest), plus
+    links you pass (TikTok, Reels ... - TikTok has no public search: open it or TikTok Creative Center and copy links).
+    Metadata + thumbnails only. -> trends.yaml + refs/trends.jpg (numbered) + the hashtags they share."""
+    import trend as TR
+    root = Path(a.project) if a.project else None
+    sb = {}
+    if root and (root / "storyboard.yaml").exists():
+        sb = yaml.safe_load((root / "storyboard.yaml").read_text(encoding="utf-8")) or {}
+    queries = list(a.query or [])
+    if not queries:
+        g, t = sb.get("genre"), (sb.get("title_card") or {}).get("title") or sb.get("title")
+        queries = [q for q in ([f"{g} edit"] if g else []) + ([f"{t} edit"] if t else []) + ["lyrics edit"] if q]
+    out_dir = root if root else Path(".")
+    rows, notes = [], []
+    for q in queries:
+        try:
+            got = TR.search_shorts(q, a.n)
+            rows += [{**r, "query": q} for r in got]
+            notes.append(f"'{q}': {len(got)}")
+        except (RuntimeError, OSError, ValueError) as e:
+            notes.append(f"'{q}': skipped ({str(e)[:80]})")
+    links = _links_arg(a.links)
+    if links:
+        got, ln = SRC.from_links(links, a.n)
+        rows += [{"url": c["url"], "title": c.get("title", ""), "views": int(c.get("views") or 0),
+                  "duration": c.get("duration"), "creator": c.get("creator", ""), "thumb": c.get("thumb"),
+                  "provider": c.get("site") or c.get("provider"), "fresh": False, "query": "links"} for c in got]
+        notes += ln
+    seen, uniq = set(), []
+    for r in rows:
+        if r["url"] not in seen:
+            seen.add(r["url"])
+            uniq.append(r)
+    if not uniq:
+        die("nothing found (" + "; ".join(notes) + ")")
+    print("[mv] " + " · ".join(notes))
+    for i, r in enumerate(uniq, 1):
+        r["n"] = i
+        print(f"  {i:>2}. {r['views']:>11,} views {('%ss' % int(r['duration'])) if r.get('duration') else '':>5}"
+              f"{' *' if r.get('fresh') else '  '} {str(r.get('creator', ''))[:18]:<18} {str(r['title'])[:60]}")
+    tags = TR.hashtags([r.get("title", "") for r in uniq])
+    if tags:
+        print("[mv] shared hashtags: " + " ".join(f"{t}({n})" for t, n in tags))
+    (out_dir / "refs").mkdir(parents=True, exist_ok=True)
+    yml = out_dir / "trends.yaml"
+    yml.write_text("# mv trends: pick the edits to learn from -> mv reference <project> --pick 1,4,7\n" +
+                   yaml.safe_dump({"queries": queries, "hashtags": [t for t, _ in tags],
+                                   "results": [{k: v for k, v in r.items() if k != "thumb"} for r in uniq]},
+                                  allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    sheet = SRC.contact_sheet(uniq, out_dir / "refs" / "trends.jpg", out_dir / "refs" / "_trends_work",
+                              LY.FONTS_DIR / "BeVietnamPro-SemiBold.ttf") if not a.no_sheet else None
+    shutil.rmtree(out_dir / "refs" / "_trends_work", ignore_errors=True)
+    print(f"[mv] wrote {yml}" + (f" + {sheet} (numbers = the list)" if sheet else ""))
+    print(f"[mv] next: look at the sheet, then mv reference {root or '<project>'} --pick <n,n,n>  (3-5 similar edits)")
+
+
+def cmd_reference(a):
+    """Learn the EDIT of trending videos (rhythm in beats, cuts vs beats, transitions, beat pulses, velocity, text,
+    look, hook, loop) -> refs/trend/<id>.jpg + .yaml per reference and trend.yaml (summary + plan fragment for this
+    song). --apply merges the plan fragment into plan.yaml. Downloads are analysed and deleted (--keep keeps them);
+    nothing of a reference is ever rendered."""
+    import trend as TR
+    root = Path(a.project)
+    root.mkdir(parents=True, exist_ok=True)
+    srcs = list(a.refs or [])
+    if a.pick:
+        ty = root / "trends.yaml"
+        if not ty.exists():
+            die(f"{ty} not found - run mv trends --project {root} first")
+        res = {int(r["n"]): r for r in (yaml.safe_load(ty.read_text(encoding="utf-8")) or {}).get("results", [])}
+        for n in [int(x) for x in str(a.pick).split(",") if x.strip()]:
+            if n not in res:
+                die(f"--pick {n}: not in trends.yaml (1-{max(res) if res else 0})")
+            srcs.append(res[n]["url"])
+    if not srcs:
+        die("give reference links / files, or --pick numbers from trends.yaml")
+    work = root / "refs" / "trend"
+    dl = work / "_download"
+    reports = []
+    for src in srcs:
+        rid = TR.ref_id(src)
+        print(f"[mv] reference {src[:80]} ...")
+        try:
+            f = TR.fetch(src, dl)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            print(f"[mv] WARN skipped: {str(e)[:200]}")
+            continue
+        try:
+            rep = TR.analyze(f, work, src)
+            TR.sheet(f, rep, work / f"ref_{rid}.jpg")
+        except (RuntimeError, ValueError) as e:
+            print(f"[mv] WARN {src[:60]}: {e}")
+            continue
+        finally:
+            if f.parent == dl and not a.keep:
+                f.unlink(missing_ok=True)
+        (work / f"ref_{rid}.yaml").write_text(yaml.safe_dump(rep, allow_unicode=True, sort_keys=False, width=200),
+                                              encoding="utf-8")
+        reports.append(rep)
+        sb_ = rep.get("shot_beats")
+        print(f"     {rep['cuts']} cuts, {sb_ if sb_ is not None else '?'} beats/shot, "
+              f"{(rep.get('cut_on_beat') or 0):.0%} on the beat, "
+              + ", ".join(f"{k} {v:.0%}" for k, v in (rep.get("transitions") or {}).items())
+              + f" · grade {rep['look']['grade']} -> refs/trend/ref_{rid}.jpg")
+    if dl.exists() and not any(dl.iterdir()):
+        dl.rmdir()
+    if not reports:
+        die("no reference could be analysed")
+    an = root / "analysis.json"
+    bpm = (json.loads(an.read_text(encoding="utf-8")).get("tempo_bpm") if an.exists() else None)
+    rc = TR.recipe(reports, bpm)
+    (root / "trend.yaml").write_text(
+        "# mv reference: the edit grammar these references share. `plan` = style keys for plan.yaml (mv reference\n"
+        "# --apply merges them; look_for / role / size / sources stay yours). Learn the edit, never copy the footage.\n"
+        + yaml.safe_dump(rc, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    for n in rc["trend"]["notes"]:
+        print(f"  - {n}")
+    if not bpm:
+        print("[mv] note: no analysis.json - shot lengths stay in beats; run mv analyze, then mv reference again")
+    if a.apply:
+        pp = root / "plan.yaml"
+        plan = yaml.safe_load(pp.read_text(encoding="utf-8")) if pp.exists() else {}
+        merged = TR.merge_plan(plan or {}, rc["plan"])
+        pp.write_text(("# trend style merged by mv reference --apply\n" if not pp.exists() else "") +
+                      yaml.safe_dump(merged, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+        print(f"[mv] merged the trend into {pp} - fill look_for / role per section, then mv auto {root} --plan {pp}")
+    print(f"[mv] wrote {root / 'trend.yaml'}")
+
+
 def cmd_scout(a):
     """Every source with `search:` and no file / url yet: search, rank by its `look_for` (or note), deep-scan YouTube,
     one contact sheet per source + refs/scout.md. Nothing is downloaded until you pick (GATE 2)."""
@@ -3397,7 +3608,7 @@ def cmd_lipmatch(a):
     if not song_v.exists():
         die(f"{song_v} not found - run `mv stems {p.root}` first")
     t0, t1 = tsec(a.from_), tsec(a.to)
-    lines = [l for l in p.lyric_lines() if t0 - 0.05 <= float(l["start"]) < t1]
+    lines = [l for l in p.lyric_lines(audio=True) if t0 - 0.05 <= float(l["start"]) < t1]
     if not lines:
         die("no lyric lines in that range (lyrics_file in the storyboard?)")
     ranges: dict = {}
@@ -3669,6 +3880,15 @@ def main():
     s.add_argument("--type", choices=["video", "image"], default="video")
     s.add_argument("--providers", help=",".join(SRC.PROVIDERS)); s.add_argument("--orient", choices=["portrait", "landscape"])
     s.add_argument("-n", type=int, default=8); s.set_defaults(fn=cmd_find)
+    s = sub.add_parser("trends", help="trending edits to learn from (YouTube Shorts search + TikTok / Reels links)")
+    s.add_argument("query", nargs="*"); s.add_argument("--project"); s.add_argument("-n", type=int, default=12)
+    s.add_argument("--links", help="file or space-separated URLs (TikTok, Reels, Shorts ...) to include")
+    s.add_argument("--no-sheet", action="store_true"); s.set_defaults(fn=cmd_trends)
+    s = sub.add_parser("reference", help="learn the edit of trending videos -> trend.yaml (+ --apply to plan.yaml)")
+    s.add_argument("project"); s.add_argument("refs", nargs="*", help="links or local video files")
+    s.add_argument("--pick", help="numbers from trends.yaml, e.g. 1,4,7"); s.add_argument("--apply", action="store_true")
+    s.add_argument("--keep", action="store_true", help="keep downloaded references (default: delete after analysis)")
+    s.set_defaults(fn=cmd_reference)
     s = sub.add_parser("scout", help="search + rank + deep-scan candidates for every source with `search:`")
     s.add_argument("project"); s.add_argument("--providers"); s.add_argument("--orient", choices=["portrait", "landscape"])
     s.add_argument("-n", type=int, default=8, help="results per provider and phrasing")

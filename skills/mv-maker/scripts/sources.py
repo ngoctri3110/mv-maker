@@ -185,7 +185,8 @@ def from_links(links: list[str], n: int = 8) -> tuple[list[dict], list[str]]:
                             "page": v.get("webpage_url") or u, "thumb": v.get("thumbnail"),
                             "duration": v.get("duration"), "title": v.get("title") or v.get("description", "")[:60],
                             "creator": v.get("uploader") or v.get("channel") or host, "site": host,
-                            "license": LICENSES[prov], "_info": v if prov == "youtube" else None})
+                            "license": LICENSES[prov], "views": v.get("view_count"),
+                            "_info": v if prov == "youtube" else None})
             notes.append(f"{link[:40]}: {len(urls)}")
         except Exception as e:
             notes.append(f"{link[:40]}: skipped ({str(e)[:80]})")

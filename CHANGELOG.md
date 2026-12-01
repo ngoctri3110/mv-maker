@@ -4,6 +4,14 @@
 
 ### Added
 
+- Trend research: `mv trends` finds trending edits (YouTube Shorts search, most viewed / newest; TikTok, Reels links
+  passed with `--links`), writes a numbered sheet and the hashtags they share. `mv reference` measures how references
+  are cut - shot length in beats of their own music, cuts on / before the beat, flash / zoom / whip transitions, beat
+  zoom / shake / flash pulses, velocity edits, burned-in text (band, size, word-by-word vs line), nearest grade,
+  letterbox, palette, hook and loop - with a sheet per reference, and writes `trend.yaml` (the shared grammar + a plan
+  fragment at this song's tempo); `--apply` merges it into plan.yaml. References are deleted after analysis.
+  `reference/trends.md`.
+
 - GPU shader backgrounds (ModernGL, OpenGL 3.3): `gen:` kinds `tunnel`, `warp`, `grid`, `aurora`, `liquid`, `orbs`,
   `kaleido`, `spectrum`, `shockwave`, `terrain` (raymarched landscape), `chrome` (raymarched liquid metal) and `glsl`
   (the project's own fragment shader). Every frame gets the song's beat pulse, downbeat pulse, tempo-locked beat clock,
@@ -30,6 +38,13 @@
 - Music driver `VOX` (vocal energy: the vocal stem after `mv stems`, else the mix's mid band) for shaders and 3D.
 - Layer `blend: alpha`: composite by the layer's own transparency (PNG with alpha, transparent 3D renders).
 - `mv doctor` shows the GPU used for shaders and the Blender version.
+
+### Fixed
+
+- `song_start` other than 0: beats and lyric timing (both timed on the audio file) are now shifted to the storyboard
+  timeline, so beat cuts, `beat_fx`, velocity edits, `lyric_beat`, the edit check and lyrics stay in sync.
+- A hung FFmpeg no longer stalls a render: a command whose output file stops growing for 5 minutes
+  (`MV_FFMPEG_STALL`) is killed and retried once, then reported.
 
 ## [0.12.0] - 2026-11-26
 

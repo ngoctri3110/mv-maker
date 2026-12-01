@@ -39,7 +39,7 @@ sections:
     role: [performance, narrative, performance, broll]
     size: [medium, wide, close, insert]
     beat_fx: [zoom]
-    transition: "zoom:0.3"
+    transition: "zoom:0.3"         # (mv reference --apply writes shot_len / transition / beat_fx / velocity / fx from a trend)
   chorus@last:                 # overrides for the last chorus (also `chorus@2`)
     shot_len: 0.8
     beat_fx: [zoom, flash]

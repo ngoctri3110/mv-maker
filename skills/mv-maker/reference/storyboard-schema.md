@@ -28,7 +28,7 @@ shots below; edit single shots afterwards.
 | `format` | `9:16` | `9:16` 1080x1920 · `16:9` 1920x1080 · `1:1` · `4:5` |
 | `fps` | 30 | final fps (proxy always 24) |
 | `font` / `font_file` | Arial | caption font name / .ttf used for placeholder labels |
-| `song_start` | 0 | offset into the audio file |
+| `song_start` | 0 | offset into the audio file: the storyboard timeline starts there. `analysis.json` beats and `lyrics.yaml` stay timed on the audio file; the renderer shifts them, so cuts, beat effects and lyrics stay in sync |
 | `fade_out` / `audio_fade_out` | 1.0 / 0 | end fades (s) |
 | `sources` | | map id -> `{url, section, path, search, note, rights}` |
 | `shots` | | list, contiguous in time |

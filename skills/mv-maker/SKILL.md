@@ -29,7 +29,8 @@ Never download footage or render a final before the storyboard is approved.
 `fonts.md` (any Google Font, matching a poster's lettering) · `matching.md` (`look_for`, `mv scout`, `mv match`) ·
 `platforms.md` (platform specs + pre-production plan) · `setup.md` (machine check, final-render machine) ·
 `live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) · `shaders.md` (GPU backgrounds
-that move with the beat, own GLSL) · `3d.md` (Blender 3D: dancer / cartoon / VRoid singer on stage, 3D lyrics, record, city; strong machines) ·
+that move with the beat, own GLSL) · `trends.md` (find trending edits, learn
+their cut rhythm / transitions / text / look) · `3d.md` (Blender 3D: dancer / cartoon / VRoid singer on stage, 3D lyrics, record, city; strong machines) ·
 `plan-template.yaml` · `storyboard-template.yaml`.
 
 **Language.** Talk to the user in *their* language and write everything they read in it: chat, `storyboard.yaml` text
@@ -52,6 +53,10 @@ them with the lyrics, the artwork and what the user says; on a "close call" ask.
 from `mv scout` to avoid a static MV. No performance footage, or a signature moment on a strong machine: Blender 3D
 shots (`3d.md`: a dancer on a concert stage retimed to the beat, 3D title / lyrics, the cover on a spinning record).
 For B without footage: `mv auto <p> --template lv-<look>` (`lyrics.md`).
+**Trends** (short-form, fan / lyric edits, "like the trend"): `mv trends --project <p> "<queries>"` (YouTube Shorts;
+TikTok only through links the user gives or you copy while browsing) → look at `refs/trends.jpg` → `mv reference <p>
+--pick 1,4,7` learns the shared edit grammar into `trend.yaml` (`--apply` merges it into plan.yaml); bring it to GATE 1
+as an option. Learn the edit, never reuse a reference's footage or audio (`trends.md`).
 
 **2. Analyze + time lyrics.** `mv analyze <p> --lyrics` (beats, sections, Whisper words; `--language` = song language).
 Released song: `mv lyrics fetch <p> --artist .. --title ..` (LRCLIB). Else `lyrics.txt` (one sung line per line, repeats

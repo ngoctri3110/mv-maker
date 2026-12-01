@@ -111,6 +111,10 @@ tiêu đề tự đặt vào trong), **hook** (hình mạnh nhất trong 1-3 gi�
   từ VRoid Studio (.vrm)**, cel-shading + viền mực và **hát nhép theo giọng hát** trên shape key khuôn mặt; tiêu đề và lời hát 3D bay vào từng chữ; bìa đĩa than trượt ra và
   quay; bay qua thành phố đêm. Render nền trong suốt để ghép vũ công 3D lên footage (`blend: alpha`). Eevee cho tốc độ,
   Cycles (OptiX / CUDA / HIP / Metal) cho mức `ultra`.
+- **Học theo trend**: `mv trends` tìm các video edit đang hot (tìm YouTube Shorts, link TikTok / Reels) và
+  `mv reference` đo cách chúng được dựng - độ dài shot tính theo beat, cắt trúng beat, chuyển cảnh flash / zoom / whip,
+  nhịp zoom / rung / flash, velocity, kiểu chữ, màu, hook - thành kế hoạch cho bài của bạn. Chỉ học cách dựng; video
+  tham khảo bị xoá sau khi phân tích.
 - **Poster player**: 1 ảnh poster → video lyric có nền blur, bìa, tên bài/ca sĩ, sóng nhạc, thanh tiến trình, khung lyric chạy.
 - **Tìm footage**: tìm YouTube, tải đúng đoạn cần, ảnh lưới khung hình có timecode để agent *nhìn* và chọn điểm cắt.
 - **Chọn cảnh theo ý nghĩa** (miễn phí, chạy trên máy, SigLIP 2): mô tả hình ảnh (`look_for: "mưa trên cửa kính ban

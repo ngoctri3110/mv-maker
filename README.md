@@ -120,6 +120,10 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
   the vocal** on its face shape keys; extruded 3D titles and sung lyrics flying in
   word by word; the cover on a record sliding out and spinning; a night-city flight. Transparent renders composite a 3D
   dancer over footage (`blend: alpha`). Eevee for speed, Cycles (OptiX / CUDA / HIP / Metal) for `ultra`.
+- **Learn from trends**: `mv trends` finds trending edits (YouTube Shorts search, TikTok / Reels links) and
+  `mv reference` measures how they are cut - shot length in beats, cuts on the beat, flash / zoom / whip transitions,
+  beat pulses, velocity, text style, grade, hook - into a plan for your song. Only the edit is learned; references are
+  deleted after analysis.
 - **Footage finding**: licence-aware search across Pexels, Pixabay, Wikimedia Commons, Openverse (and YouTube on
   request) with numbered thumbnail sheets the agent looks at, picks recorded with creator + licence, auto
   `credits.txt`; or **your own clips**, auto-split into scenes and ranked by sharpness, exposure, motion and faces.
