@@ -60,6 +60,8 @@ retimed or danced on its humanoid bones, toon look, lip-sync - 3D title / lyrics
 `sync: 1.5` = this clip's time at song second 0 (written by `mv sync` into picks.yaml) for `lipsync` layers.
 `search:` site keywords (a list = several phrasings), `look_for:` the picture to rank candidates by, `avoid:`, `orient:`
 - used by `mv scout` (reference/matching.md).
+`fixes.yaml` (written by `mv critique --fix`) is merged over `shots:` - a shot's own keys win, `fx` is appended,
+`top:` keys are defaults; delete it to undo (reference/critique.md).
 `picks.yaml` (written by `mv pick` / `mv ingest`) is merged over `sources:` - it adds `url`, `provider`, `creator`,
 `rights`, `page` or a local `path` without touching storyboard.yaml.
 Images are allowed as sources (stills; combine with `zoom` for Ken Burns).

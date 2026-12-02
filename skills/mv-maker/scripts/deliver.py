@@ -166,3 +166,66 @@ def thumb_ass(W: int, H: int, title: str, artist: str, display: str, font: str, 
         f"Style: a,{font},{a_fs},{col(accent)},&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,{base // 200},0,1,"
         f"{max(2, bord // 2)},{bord // 2},{an},0,0,0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *ev, ""])
+
+
+# ----------------------------------------------------------------------------------------------- 5. A/B variants
+def peak_window(level, fps: int, song0: float, s0: float, e1: float, length: float,
+                avoid: tuple[float, float] | None = None, bars: list[float] | None = None,
+                within: list[tuple[float, float]] | None = None) -> tuple[float, float]:
+    """The loudest `length`-second window of the edit (timeline seconds), starting on a bar when there are bars,
+    outside `avoid` (the start of the version it will open, so the cold open is not shown twice in a row) and, when
+    given, inside one of the `within` spans (chorus / drop shots without fades)."""
+    def starts(L):
+        grid = [s0 + k * 0.25 for k in range(int(max(0.0, e1 - L - s0) / 0.25 + 1e-6) + 1)]
+        return [b for b in (bars or []) if s0 <= b <= e1 - L + 1e-6], grid
+
+    def ok(t, L, use_within, use_avoid):
+        if use_avoid and avoid and t < avoid[0] + 6 and t + L > avoid[0] - 0.5:   # overlaps the version's opening
+            return False
+        return not (use_within and within) or any(a_ - 0.01 <= t and t + L <= b_ + 0.01 for a_, b_ in within)
+    # prefer: a bar start inside a chorus span at full length, then shorter (down to half, >= 1.5 s), then off-bar,
+    # and only then outside the spans / near the version's own start - never silently the start of the song
+    tries = []
+    for uw, ua in ((True, True), (False, True), (False, False)):
+        for L in sorted({length, max(1.5, length * 0.75), max(1.5, length * 0.5)}, reverse=True):
+            on_bar, grid = starts(L)
+            tries += [(on_bar, L, uw, ua), (grid, L, uw, ua)]
+    cand, length = [], length
+    for st, L, uw, ua in tries:
+        cand = [t for t in st if ok(t, L, uw, ua)]
+        if cand:
+            length = L
+            break
+    best, bt = -1.0, s0
+    for t in cand:
+        a, b = int((song0 + t) * fps), int((song0 + t + length) * fps)
+        seg = level[max(a, 0):max(b, a + 1)]
+        v = float(seg.mean()) if len(seg) else 0.0
+        if v > best:
+            best, bt = v, t
+    return round(bt, 3), round(min(e1, bt + length), 3)
+
+
+def variant_graph(segs: list[tuple[float, float]], loop: bool, fps: int, flash: float = 0.15,
+                  tail: float = 0.35, fade_out: bool = True) -> tuple[str, float]:
+    """filter_complex over input 0 (the master): trims the segments (master seconds), joins them with a short white
+    flash (cold open -> the version), optionally crossfades the last frames into the first one (seamless loop).
+    -> (graph ending in [vout][aout], duration)."""
+    g, lens = [], []
+    for k, (a, b) in enumerate(segs):
+        g.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS,fps={fps},settb=AVTB[v{k}]")
+        g.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[a{k}]")
+        lens.append(b - a)
+    v, au, total = "v0", "a0", lens[0]
+    for k in range(1, len(segs)):
+        g.append(f"[{v}][v{k}]xfade=transition=fadewhite:duration={flash}:offset={total - flash:.3f}[vx{k}]")
+        g.append(f"[{au}][a{k}]acrossfade=d=0.06[ax{k}]")
+        v, au, total = f"vx{k}", f"ax{k}", total + lens[k] - flash
+    if loop:
+        g.append(f"[{v}]split[lm][lf];[lf]trim=end_frame=1,loop=loop=-1:size=1,trim=duration={tail},setpts=PTS-STARTPTS[ls]")
+        g.append(f"[lm][ls]xfade=transition=fade:duration={tail}:offset={total - tail:.3f}[vl]")
+        v = "vl"
+    g.append(f"[{v}]format=yuv420p[vout]")
+    fo = f",afade=t=out:st={max(0.0, total - 0.3):.3f}:d=0.3" if fade_out else ""
+    g.append(f"[{au}]afade=t=in:d=0.02{fo}[aout]")
+    return ";".join(g), round(total, 3)

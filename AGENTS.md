@@ -13,7 +13,9 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
 
 ## Developing it
 - Renderer: `skills/mv-maker/scripts/mv.py` (CLI, FFmpeg graph builder), `scripts/lyrics.py` (ASS lyric styles,
-  poster geometry, lyric alignment, title cards), `scripts/gen.py` (generated backgrounds), `scripts/trend.py` (mv trends / mv reference: trending-edit search and edit-grammar
+  poster geometry, lyric alignment, title cards), `scripts/gen.py` (generated backgrounds), `scripts/critique.py` (mv critique: energy vs picture, dead
+  stretches, hook, lyric readability from the final frame vs the cached shot, faces, look-alike / colour jumps; safe
+  fixes go to fixes.yaml, never into storyboard.yaml), `scripts/trend.py` (mv trends / mv reference: trending-edit search and edit-grammar
   measurement - cuts vs beats, transitions, beat pulses, text, look; references are analysed and deleted, never rendered),
   `scripts/shader.py`
   (ModernGL GPU shader backgrounds + the per-frame music drivers: beat pulse, beat clock, band energies), `scripts/blender.py`
