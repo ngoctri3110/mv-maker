@@ -35,6 +35,8 @@ Subcommands:
                                      by how well thumbnails match the description (SigLIP 2), --deep finds the matching
                                      moment inside YouTube videos from their preview storyboards (no video download)
   scout    <project>                 find + rank + deep-scan candidates for every source that has `search:`
+  critique <project> [--fix]         watch the render like a director: energy, dead stretches, hook, readability
+  variants <project> [--lengths 15,30,full] [--loop]   A/B versions (openings x lengths) + covers from the master
   trends   ["query" ...] --project p [--links ..]   trending edits to learn from (YouTube Shorts + TikTok/Reels links)
   reference <project> [links|files] [--pick 1,4] [--apply]   learn a trend's edit grammar -> trend.yaml / plan.yaml
   match    <project> [--sheets]      pick scenes from your clips / downloaded sources for shots with `layers: auto`
@@ -291,6 +293,7 @@ class Project:
             die("storyboard has no shots")
         for i, sh in enumerate(self.shots):
             sh.setdefault("id", f"S{i + 1:02d}")
+        self._apply_fixes()
         if self.sb.get("preset"):
             for sid, info in apply_preset(self.sb, self.shots).items():
                 self.sources.setdefault(sid, info)
@@ -306,6 +309,27 @@ class Project:
         self.downbeats_audio: list[float] = data.get("downbeats_guess", [])
         self.beats = [round(b - self.song0, 3) for b in self.beats_audio if b >= self.song0 - 1e-6]
         self.downbeats = [round(b - self.song0, 3) for b in self.downbeats_audio if b >= self.song0 - 1e-6]
+
+    def _apply_fixes(self):
+        """fixes.yaml (written by mv critique --fix): per-shot keys added where the shot does not set them, `fx`
+        appended, top-level keys as defaults. storyboard.yaml itself is never rewritten; delete fixes.yaml to undo."""
+        f = self.root / "fixes.yaml"
+        if not f.exists():
+            return
+        fx = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        for k, v in (fx.get("top") or {}).items():
+            self.sb.setdefault(k, v)
+        by = {str(sh["id"]): sh for sh in self.shots}
+        for sid, patch in (fx.get("shots") or {}).items():
+            sh = by.get(str(sid))
+            if sh is None or not isinstance(patch, dict):
+                continue
+            for k, v in patch.items():
+                if k == "fx":
+                    have = list(sh.get("fx") or [])
+                    sh["fx"] = have + [x for x in v if x not in have]
+                elif k not in sh:
+                    sh[k] = v
 
     def _resolve_auto(self):
         """`layers: auto` / `{src: auto}` -> the scene `mv match` chose for this shot (matches.yaml, `use:` = choice)."""
@@ -2278,6 +2302,229 @@ def _links_arg(v: str | None) -> list[str]:
     return [x for x in re.split(r"\s+", txt) if x.startswith("http")]
 
 
+def cmd_variants(a):
+    """A/B versions to post and compare, cut from the rendered master (no re-render): lengths (15 / 30 s windows from
+    the first chorus, snapped to bars, or the full edit) x openings (as is / a cold open on the song's loudest
+    2 bars, then a white flash into the version) x an optional seamless loop -> out/variants/ + a thumbnail each +
+    variants.md (what each one tests)."""
+    import critique as CR
+    p = Project(a.project)
+    master = _out_video(p, a.mode)
+    if not master.exists():
+        die(f"{master.name} not rendered yet - mv render {p.root} --mode {a.mode}")
+    s0, e1 = tsec(p.shots[0]["start"]), tsec(p.shots[-1]["end"])
+    bars = [b for b in (p.downbeats or p.beats[::4]) if s0 <= b <= e1]
+    bar_len = (60.0 / float(json.loads((p.root / "analysis.json").read_text(encoding="utf-8")).get("tempo_bpm") or 120) * 4
+               if (p.root / "analysis.json").exists() else 2.0)
+    level = None
+    if p.sb.get("audio") and (p.root / p.sb["audio"]).exists():
+        level = SH.Music((p.root / p.sb["audio"]).resolve(), p.beats_audio, p.downbeats_audio,
+                         p.build / "audiofeat").features(CR.FPS)["level"]
+    fps = MODES[a.mode]["fps"] or int(p.sb.get("fps", 30))
+    wins = []
+    for L in [x.strip() for x in a.lengths.split(",") if x.strip()]:
+        if L == "full" or float(L) >= e1 - s0 - 1:
+            wins.append(("full", s0, e1))
+            continue
+        L = float(L)
+        w = DL.short_window(p.shots, L, EC.canon)
+        if w is None and level is not None:
+            w = DL.peak_window(level, CR.FPS, p.song0, s0, e1, L, bars=bars)
+        w = w or (s0, min(e1, s0 + L))
+        a0, b0 = DL.snap_cut(float(w[0]), min(e1, float(w[0]) + L), bars, tol=bar_len * 0.6)
+        wins.append((f"{int(round(b0 - a0))}s", a0, min(b0, e1)))
+    hook_len = max(2.0, min(4.0, 2 * bar_len))
+    spans = []                       # where a cold open may come from: chorus / drop shots, not across fades
+    for sh in p.shots:
+        ok = EC.canon(str(sh.get("section", ""))) in ("chorus", "drop") and             str(sh.get("transition", "cut")).split(":")[0] in ("cut", "flash", "strobe", "zoom", "whip", "glitch", "zoomblur")
+        a_, b_ = tsec(sh["start"]), tsec(sh["end"])
+        if ok and spans and abs(spans[-1][1] - a_) < 0.01:
+            spans[-1] = (spans[-1][0], b_)
+        elif ok:
+            spans.append((a_, b_))
+    spans = [x for x in spans if x[1] - x[0] >= hook_len] or None
+    out_dir = p.out / "variants"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slug = p.sb.get("slug") or p.root.name
+    rows = []
+    lines = p.lyric_lines()
+    for label, w0, w1 in wins:
+        openings = ["asis"] + (["cold"] if level is not None and "cold" in a.openings else [])
+        for op in openings:
+            for lp in ([False, True] if a.loop and label != "full" else [False]):
+                segs = [(w0 - s0, w1 - s0)]
+                hook_txt = ""
+                if op == "cold":
+                    fo = float(p.sb.get("fade_out", 1.0) or 0)      # keep clear of the master's fade in / out
+                    h0, h1 = DL.peak_window(level, CR.FPS, p.song0, s0 + 0.5, e1 - fo - 0.1, hook_len, avoid=(w0, w1),
+                                            bars=bars, within=spans)
+                    segs.insert(0, (h0 - s0, h1 - s0))
+                    hook_txt = next((str(ln["text"]) for ln in lines if h0 - 0.3 <= float(ln["start"]) < h1), "")
+                graph, dur = DL.variant_graph(segs, lp, fps, fade_out=(w1 < e1 - 0.05) or lp)
+                name = f"{slug}_{label}_{op}{'_loop' if lp else ''}_{a.mode}.mp4"
+                dst = out_dir / name
+                gf = out_dir / f"_{dst.stem}.filter"
+                gf.write_text(graph, encoding="utf-8")
+                run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(master), "-/filter_complex", str(gf),
+                     "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "veryfast",
+                     "-crf", "18" if a.mode == "final" else "23", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                     str(dst)])
+                gf.unlink(missing_ok=True)
+                best, bt = -1.0, 0.0
+                for k in range(8):                       # the most scroll-stopping frame for the cover
+                    t = dur * (k + 0.5) / 8
+                    fr = out_dir / f"_t{k}.jpg"
+                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(dst), "-frames:v", "1",
+                                    str(fr)], capture_output=True)
+                    sc = DL.frame_score(fr)
+                    if sc > best:
+                        best, bt = sc, t
+                    fr.unlink(missing_ok=True)
+                thumb = dst.with_suffix(".jpg")
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{bt:.2f}", "-i", str(dst), "-frames:v", "1",
+                                "-q:v", "2", str(thumb)], capture_output=True)
+                tests = {"asis": "the edit as it is", "cold": "opens on the loudest 2 bars, then the version"}[op]
+                rows.append({"file": name, "length": round(dur, 1), "from": fmt_t(w0), "opening": op, "loop": lp,
+                             "tests": tests + (" + loops back to the start" if lp else ""), "hook_lyric": hook_txt})
+                print(f"  {name:<52} {dur:5.1f}s  {tests}{' + loop' if lp else ''}")
+    md = [f"# Variants - {p.sb.get('title') or slug}", "",
+          "Post two variants that differ in ONE thing (opening, length or loop) to the same audience at the same hour "
+          "on different days; compare the share of viewers still watching at 3 s and the completion rate, keep the "
+          "winner's choice for the next video.", "",
+          "| file | length | from | opening | loop | tests |", "|---|---|---|---|---|---|"]
+    md += [f"| {r['file']} | {r['length']}s | {r['from']} | {r['opening']} | {'yes' if r['loop'] else ''} | {r['tests']}"
+           + (f" - hook line: \"{r['hook_lyric']}\"" if r["hook_lyric"] else "") + " |" for r in rows]
+    (out_dir / "variants.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    print(f"[mv] {len(rows)} variant(s) + covers in {out_dir} - plan: {out_dir / 'variants.md'}")
+
+
+def cmd_critique(a):
+    """Watch the rendered edit like a director: energy vs picture per shot, dead stretches, the 3-second hook, lyric
+    readability and faces under text, look-alike neighbours, colour jumps -> critique.md / critique.yaml +
+    refs/critique.jpg. --fix writes the safe fixes to fixes.yaml (re-render to apply; delete it to undo)."""
+    import critique as CR
+    p = Project(a.project)
+    if a.clear:
+        (p.root / "fixes.yaml").unlink(missing_ok=True)
+        print("[mv] fixes.yaml removed - the storyboard renders as written")
+        return
+    video = Path(a.file) if a.file else _out_video(p, a.mode)
+    if not video.exists():
+        die(f"{video.name} not rendered yet - mv render {p.root} --mode {a.mode}")
+    shots = [{"id": str(sh["id"]), "start": tsec(sh["start"]), "end": tsec(sh["end"]), "beat_fx": sh.get("beat_fx"),
+              "transition": sh.get("transition", "cut")} for sh in p.shots]
+    s0, e1 = shots[0]["start"], shots[-1]["end"]
+    print(f"[mv] watching {video.name} ...")
+    act, _ = CR.activity(video)
+    issues: list[dict] = []
+    music_curve = []
+    if p.sb.get("audio") and (p.root / p.sb["audio"]).exists():
+        m = SH.Music((p.root / p.sb["audio"]).resolve(), p.beats_audio, p.downbeats_audio, p.build / "audiofeat")
+        level = m.features(CR.FPS)["level"]
+        music_curve = level[int((p.song0 + s0) * CR.FPS): int((p.song0 + e1) * CR.FPS)]
+        issues += CR.energy_issues(shots, CR.shot_energy(shots, level, CR.FPS, p.song0), act, s0)
+    lines = p.lyric_lines()
+    issues += CR.dead_zones(act, s0, [sh["start"] for sh in shots[1:]], [float(ln["start"]) for ln in lines])
+    tc = p.sb.get("title_card") or {}
+    texts = [float(ln["start"]) for ln in lines] + ([s0 + float(tc.get("start", 0.4))] if tc else []) + \
+            [sh["start"] for sh, raw in zip(shots, p.shots) if raw.get("caption")]
+    issues += CR.hook_issues(shots, act, s0, min(texts) if texts else None)
+    sdir = p.build / a.mode / "shots"
+    sfile = {i: sdir / f"{i:03d}_{sh['id']}.mp4" for i, sh in enumerate(shots)}
+    seen_face = set()
+    for ln in lines:
+        t = (float(ln["start"]) + float(ln["end"])) / 2
+        if not s0 <= t < e1:
+            continue
+        i = next(k for k, sh in enumerate(shots) if sh["start"] <= t < sh["end"] or k == len(shots) - 1)
+        if not sfile[i].exists():
+            continue
+        final, plain = CR._frame(video, t - s0), CR._frame(sfile[i], t - shots[i]["start"])
+        if final is None or plain is None:
+            continue
+        r = CR.readability(final, plain)
+        if not r:
+            continue
+        sid = shots[i]["id"]
+        if r["ratio"] < 2.2 or r["busy"] > 0.22:
+            why = (f"contrast {r['ratio']:.1f}:1" if r["ratio"] < 2.2 else "") + \
+                  (" and " if r["ratio"] < 2.2 and r["busy"] > 0.22 else "") + ("a busy background" if r["busy"] > 0.22 else "")
+            issues.append({"kind": "readable", "shot": sid, "at": round(t, 2), "severity": 2 if r["ratio"] < 1.6 else 1,
+                           "what": f"lyric '{str(ln['text'])[:40]}' hard to read: {why}",
+                           "suggest": "darker / calmer picture behind the text, typo.outline / shadow, or move lyric_area",
+                           "fix": {"fx": ["bright:-0.12" if r["text_brighter"] else "bright:0.1"]}})
+        if sid not in seen_face:
+            for fc in CR.faces(plain):
+                if CR.overlap(r["box"], fc) > 0.25:
+                    seen_face.add(sid)
+                    issues.append({"kind": "face", "shot": sid, "at": round(t, 2), "severity": 2,
+                                   "what": "the lyrics cover a face",
+                                   "suggest": "move lyric_area away from the face, reframe with focus / a camera move, "
+                                              "or text behind the person (behind: true)"})
+                    break
+    for i in range(1, len(shots)):
+        if str(shots[i - 1]["transition"]).split(":")[0] not in ("cut", "", "none"):
+            continue
+        if not (sfile[i - 1].exists() and sfile[i].exists()):
+            continue
+        a_ = CR._frame(sfile[i - 1], max(0.0, shots[i - 1]["end"] - shots[i - 1]["start"] - 0.06), 192)
+        b_ = CR._frame(sfile[i], 0.04, 192)
+        if a_ is None or b_ is None:
+            continue
+        if CR.similar(a_, b_) > 0.93:
+            issues.append({"kind": "repeat", "shot": shots[i]["id"], "at": shots[i]["start"], "severity": 1,
+                           "what": f"{shots[i - 1]['id']} -> {shots[i]['id']} look almost the same (reads as a jump cut)",
+                           "suggest": "change the size / angle (wide -> close), another source, or a transition"})
+        elif CR.colour_jump(a_, b_) > 0.3:
+            issues.append({"kind": "colour", "shot": shots[i]["id"], "at": shots[i]["start"], "severity": 1,
+                           "what": f"hard brightness / colour jump {shots[i - 1]['id']} -> {shots[i]['id']}",
+                           "suggest": "color_match: 0.6 (one look for all footage), a grade, or a flash / dissolve here",
+                           "top_fix": {"color_match": 0.6} if p.sb.get("color_match") in (None, False) else None})
+    issues.sort(key=lambda x: (x.get("at", 0), -x["severity"]))
+    sc = CR.score(issues)
+    img = CR.timeline(p.root / "refs" / "critique.jpg", music_curve, act, s0, e1 - s0, issues, shots)
+    kinds = {}
+    for it in issues:
+        kinds[it["kind"]] = kinds.get(it["kind"], 0) + 1
+    md = [f"# Critique - {p.sb.get('title') or p.root.name}", "",
+          f"Score **{sc}/100** · {len(issues)} issue(s): " + (", ".join(f"{k} {n}" for k, n in kinds.items()) or "none"),
+          "", "![timeline](refs/critique.jpg)", ""]
+    for it in issues:
+        md.append(f"- **{fmt_t(it.get('at', 0))}** {it.get('shot', '')} [{it['kind']}] {it['what']} - {it['suggest']}"
+                  + (" *(auto-fix)*" if it.get("fix") or it.get("top_fix") else ""))
+    (p.root / "critique.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (p.root / "critique.yaml").write_text(yaml.safe_dump({"score": sc, "video": video.name, "issues": issues},
+                                                          allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    print(f"[mv] score {sc}/100 - {len(issues)} issue(s)" + (": " + ", ".join(f"{k} {n}" for k, n in kinds.items()) if kinds else ""))
+    for it in issues[: 12 if not a.verbose else None]:
+        print(f"  {fmt_t(it.get('at', 0))} {it.get('shot', ''):<5} [{it['kind']}] {it['what']}")
+    if a.fix:
+        ff = p.root / "fixes.yaml"
+        cur = (yaml.safe_load(ff.read_text(encoding="utf-8")) or {}) if ff.exists() else {}
+        shots_fx, top = dict(cur.get("shots") or {}), dict(cur.get("top") or {})
+        n = 0
+        for it in issues:
+            if it.get("fix") and it.get("shot"):
+                patch = dict(shots_fx.get(it["shot"]) or {})
+                for k, v in it["fix"].items():
+                    if k == "fx":
+                        patch["fx"] = list(dict.fromkeys(list(patch.get("fx") or []) + v))
+                    else:
+                        patch.setdefault(k, v)
+                shots_fx[it["shot"]] = patch
+                n += 1
+            for k, v in (it.get("top_fix") or {}).items():
+                top.setdefault(k, v)
+                n += 1
+        ff.write_text("# mv critique --fix: merged over storyboard.yaml at render time (delete this file to undo)\n"
+                      + yaml.safe_dump({"top": top, "shots": shots_fx}, allow_unicode=True, sort_keys=False, width=200),
+                      encoding="utf-8")
+        print(f"[mv] {n} fix(es) -> {ff}; re-render: mv render {p.root} --mode {a.mode}  (then mv critique again)")
+    for note in CR.FACE_NOTE:
+        print(f"[mv] note: {note}")
+    print(f"[mv] wrote {p.root / 'critique.md'} + {img}")
+
+
 def cmd_trends(a):
     """Trending edits to learn from: YouTube Shorts for the queries (most viewed; * = also among the newest), plus
     links you pass (TikTok, Reels ... - TikTok has no public search: open it or TikTok Creative Center and copy links).
@@ -2551,6 +2798,46 @@ def _library(p: "Project", only: list[str] | None, work: Path) -> list[dict]:
     return scenes
 
 
+def _energy_rerank(p: "Project", targets: list[dict], cands: dict, lib: list[dict], work: Path, weight: float):
+    """Footage chosen by energy as well as meaning: loud shots get moving scenes, quiet shots calm ones (ranks within
+    this song and this library). Adds `motion` / `fit` to the candidates and re-sorts them."""
+    import match as MT
+    import critique as CR
+    audio = p.sb.get("audio")
+    if not audio or not (p.root / audio).exists():
+        print("[mv] energy matching skipped: no audio in the storyboard")
+        return
+    m = SH.Music((p.root / audio).resolve(), p.beats_audio, p.downbeats_audio, p.build / "audiofeat")
+    level = m.features(CR.FPS)["level"]
+    shots = [{"id": str(sh["id"]), "start": tsec(sh["start"]), "end": tsec(sh["end"])} for sh in targets]
+    energy = CR.shot_energy(shots, level, CR.FPS, p.song0)
+    cache_f = work / "motion.json"
+    cache = json.loads(cache_f.read_text(encoding="utf-8")) if cache_f.exists() else {}
+    motion = {}
+    for sc in lib:
+        key = f"{sc['src']}@{sc['start']:.2f}"
+        if sc.get("image"):
+            continue
+        if key not in cache:
+            f = p.source_file(sc["src"])
+            off = p.source_offset(sc["src"])
+            cache[key] = MT.scene_motion(f, sc["start"] - off, min(sc["end"], sc["start"] + 30) - off) if f else 0.0
+        motion[key] = cache[key]
+    cache_f.write_text(json.dumps(cache), encoding="utf-8")
+    if len(motion) < 3:
+        return
+    er, mr = MT.energy_fit(energy, motion)
+    still = sorted(mr.values())[len(mr) // 3]          # a still with a camera move reads as calm-to-medium
+    for sh, e in zip(shots, er):
+        for c in cands[sh["id"]]:
+            r = mr.get(c["key"], still)
+            c["motion"] = round(motion.get(c["key"], 0.0), 4)
+            c["fit"] = round(1 - abs(e - r), 2)
+            c["score"] = round(c["score"] + weight * (c["fit"] - 0.5), 5)
+        cands[sh["id"]].sort(key=lambda c: c["score"], reverse=True)
+    print(f"[mv] energy matching: {len(motion)} scenes measured for motion, weight {weight}")
+
+
 def cmd_match(a):
     """Choose a scene + in-point for every shot with `layers: auto` (or {src: auto}) by its `look_for` description."""
     import match as MT
@@ -2611,6 +2898,8 @@ def cmd_match(a):
                         "thumb": Path(best[3]).resolve().relative_to(p.root.resolve()).as_posix()
                         if Path(best[3]).resolve().is_relative_to(p.root.resolve()) else str(best[3])})
         cands[str(sh["id"])] = sorted(out, key=lambda c: c["score"], reverse=True)[: max(a.top, 1) * 3]
+    if getattr(a, "energy", 0.03) > 0:
+        _energy_rerank(p, targets, cands, lib, work, getattr(a, "energy", 0.03))
     chosen = MT.assign(targets, cands, reuse=a.reuse)
     shots_out = {}
     for sh in targets:
@@ -3880,6 +4169,17 @@ def main():
     s.add_argument("--type", choices=["video", "image"], default="video")
     s.add_argument("--providers", help=",".join(SRC.PROVIDERS)); s.add_argument("--orient", choices=["portrait", "landscape"])
     s.add_argument("-n", type=int, default=8); s.set_defaults(fn=cmd_find)
+    s = sub.add_parser("variants", help="A/B versions from the rendered master: lengths x openings (+ loop) + covers")
+    s.add_argument("project"); s.add_argument("--mode", choices=list(MODES), default="final")
+    s.add_argument("--lengths", default="15,30,full", help="seconds and/or full, e.g. 15,30,full")
+    s.add_argument("--openings", default="asis,cold", help="asis (as edited) and/or cold (cold open on the peak)")
+    s.add_argument("--loop", action="store_true", help="also seamless-loop versions of the short ones")
+    s.set_defaults(fn=cmd_variants)
+    s = sub.add_parser("critique", help="watch the render like a director: issues + fixes (critique.md, fixes.yaml)")
+    s.add_argument("project"); s.add_argument("--mode", choices=list(MODES), default="proxy"); s.add_argument("--file")
+    s.add_argument("--fix", action="store_true", help="write the safe fixes to fixes.yaml")
+    s.add_argument("--clear", action="store_true", help="remove fixes.yaml"); s.add_argument("--verbose", action="store_true")
+    s.set_defaults(fn=cmd_critique)
     s = sub.add_parser("trends", help="trending edits to learn from (YouTube Shorts search + TikTok / Reels links)")
     s.add_argument("query", nargs="*"); s.add_argument("--project"); s.add_argument("-n", type=int, default=12)
     s.add_argument("--links", help="file or space-separated URLs (TikTok, Reels, Shorts ...) to include")
@@ -3897,6 +4197,8 @@ def main():
     s.add_argument("--model"); s.set_defaults(fn=cmd_scout)
     s = sub.add_parser("match", help="choose scenes from your footage for shots with `layers: auto`")
     s.add_argument("project"); s.add_argument("--sources", help="comma-separated source ids / prefixes to choose from")
+    s.add_argument("--energy", type=float, default=0.03,
+                   help="weight of the energy fit (moving scenes on loud shots, calm on quiet; 0 = meaning only)")
     s.add_argument("--top", type=int, default=4, help="candidates kept per shot"); s.add_argument("--reuse", action="store_true")
     s.add_argument("--sheets", action="store_true", help="one contact sheet of alternatives per shot")
     s.add_argument("--pick", help="switch a shot to another candidate, e.g. S03:2"); s.add_argument("--model")

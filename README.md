@@ -120,6 +120,10 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
   the vocal** on its face shape keys; extruded 3D titles and sung lyrics flying in
   word by word; the cover on a record sliding out and spinning; a night-city flight. Transparent renders composite a 3D
   dancer over footage (`blend: alpha`). Eevee for speed, Cycles (OptiX / CUDA / HIP / Metal) for `ultra`.
+- **Self-critique and A/B versions**: `mv critique` watches the render like a director - static shots on loud parts,
+  dead stretches, a weak 3-second hook, hard-to-read lyrics, text over faces, jump-cut look-alikes, colour jumps - and
+  writes safe fixes; `mv match` picks moving scenes for loud parts; `mv variants` cuts 15 / 30 s / full versions with
+  a cold open on the song's peak and seamless loops, each with a cover, to test what keeps viewers.
 - **Learn from trends**: `mv trends` finds trending edits (YouTube Shorts search, TikTok / Reels links) and
   `mv reference` measures how they are cut - shot length in beats, cuts on the beat, flash / zoom / whip transitions,
   beat pulses, velocity, text style, grade, hook - into a plan for your song. Only the edit is learned; references are

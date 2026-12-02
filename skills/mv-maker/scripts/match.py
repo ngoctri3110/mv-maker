@@ -149,6 +149,42 @@ def in_point(scene: dict, best_t: float, need: float) -> float:
     return round(max(0.0, t), 2)
 
 
+def scene_motion(video: Path, start: float, end: float) -> float:
+    """How much a scene moves: mean optical-flow magnitude (fraction of the width per frame) over ~1.2 s in its middle."""
+    import numpy as np
+    import cv2
+    import trend as TR
+    mid = (start + end) / 2
+    a = max(start, mid - 0.6)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.2f}", "-t", "1.2", "-i", str(video), "-vf", "fps=8,scale=96:-2",
+                        "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+    pr = TR.probe(video)
+    h = max(2, int(round(96 * pr["h"] / max(pr["w"], 1) / 2)) * 2)
+    g = np.frombuffer(r.stdout, np.uint8)
+    n = len(g) // (96 * h)
+    if n < 2:
+        return 0.0
+    g = g[: n * 96 * h].reshape(n, h, 96)
+    mags = []
+    for i in range(1, n):
+        fl = cv2.calcOpticalFlowFarneback(g[i - 1], g[i], None, 0.5, 3, 13, 3, 5, 1.1, 0)
+        mags.append(float(np.sqrt((fl ** 2).sum(axis=2)).mean() / 96))
+    return round(float(np.median(mags)), 5)
+
+
+def energy_fit(shot_energy: list[float], scene_motion: dict[str, float]) -> tuple[list[float], dict[str, float]]:
+    """Rank both (0..1 within this song / this library) so loud shots meet moving scenes and quiet ones calm scenes."""
+    def ranks(vals):
+        order = sorted(range(len(vals)), key=lambda i: vals[i])
+        out = [0.0] * len(vals)
+        for r, i in enumerate(order):
+            out[i] = r / max(len(vals) - 1, 1)
+        return out
+    keys = list(scene_motion)
+    mr = ranks([scene_motion[k] for k in keys])
+    return ranks(shot_energy), dict(zip(keys, mr))
+
+
 def assign(shots: list[dict], cands: dict[str, list[dict]], reuse: bool = False) -> dict[str, int]:
     """Global greedy: highest-scoring (shot, scene) pairs first; a scene is used once (unless reuse) and never in two
     neighbouring shots. cands[shot_id] = candidates sorted best-first, each with `key` (scene id) and `score`.

@@ -4,6 +4,17 @@
 
 ### Added
 
+- `mv critique`: watches the rendered edit - picture activity vs the song's energy per shot (static on loud, busy on
+  quiet), dead stretches, the 3-second hook, lyric readability (the burned-in text found by comparing the final frame
+  with the cached shot; glyph contrast counting outlines / boxes, busy backgrounds), lyrics over faces, look-alike
+  neighbours, colour jumps -> critique.md / .yaml, a score, `refs/critique.jpg` (energy vs activity timeline).
+  `--fix` writes safe fixes to `fixes.yaml`, merged over the storyboard at render time (`--clear` to undo).
+- `mv match` matches energy as well as meaning: scene motion (optical flow, cached) ranked against the shot's music
+  level; `--energy <weight>` (0.03, 0 = off).
+- `mv variants`: A/B versions cut from the master without re-rendering - lengths (bar-snapped windows from the first
+  chorus, or full) x openings (as is / a cold open on the loudest 2 bars of a chorus, then a white flash) x optional
+  seamless loop; a cover per version and `variants.md`. `reference/critique.md`.
+
 - Trend research: `mv trends` finds trending edits (YouTube Shorts search, most viewed / newest; TikTok, Reels links
   passed with `--links`), writes a numbered sheet and the hashtags they share. `mv reference` measures how references
   are cut - shot length in beats of their own music, cuts on / before the beat, flash / zoom / whip transitions, beat

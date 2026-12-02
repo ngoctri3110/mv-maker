@@ -29,7 +29,8 @@ Never download footage or render a final before the storyboard is approved.
 `fonts.md` (any Google Font, matching a poster's lettering) · `matching.md` (`look_for`, `mv scout`, `mv match`) ·
 `platforms.md` (platform specs + pre-production plan) · `setup.md` (machine check, final-render machine) ·
 `live-footage.md` (live clips: phrases, lip match, offsets; lessons from real MVs) · `shaders.md` (GPU backgrounds
-that move with the beat, own GLSL) · `trends.md` (find trending edits, learn
+that move with the beat, own GLSL) · `critique.md` (auto critique + fixes, energy
+matching, A/B variants) · `trends.md` (find trending edits, learn
 their cut rhythm / transitions / text / look) · `3d.md` (Blender 3D: dancer / cartoon / VRoid singer on stage, 3D lyrics, record, city; strong machines) ·
 `plan-template.yaml` · `storyboard-template.yaml`.
 
@@ -83,8 +84,8 @@ problems) and `mv render <p> --mode proxy` (animatic: missing footage = labelled
 animatic, summarise the reading, ⭐ per section, wow moments, how to choose alternatives. **Stop and wait for approval.**
 
 **5. Footage → GATE 2** (safest rights first; ranking needs `mv doctor --install match`):
-1. User's clips: `mv ingest <p> <folder>` → `mv match <p>` fills `layers: auto` shots → **look at**
-   `refs/match_all.jpg`, swap with `--pick S07:2`.
+1. User's clips: `mv ingest <p> <folder>` → `mv match <p>` fills `layers: auto` shots by meaning and energy (moving
+   scenes on loud parts; `--energy 0` = meaning only) → **look at** `refs/match_all.jpg`, swap with `--pick S07:2`.
 2. Stock / CC and online: `mv scout <p>` (every source with `search:`; ranks by `look_for`, finds the moment inside
    YouTube videos so only that section is downloaded) or `mv find ... --rank --deep 5`; **look at** `refs/cand_*.jpg`,
    `mv pick <p> <source> <slot>:<n>`. TikTok/Facebook/Instagram: rank links the user pasted (`--links`).
@@ -98,12 +99,16 @@ layers `{src: <id>, lipsync: true}`. Exact in-points by hand: `mv sheet <p> <id>
 Make it look like one film: footage presets match colour across sources (`color_match`); fix weak clips per layer -
 `focus: auto` (16:9 → 9:16 follows the subject), `fx: [stabilize, denoise]`, `upscale: true`; review's **Footage
 quality** lists over-enlarged sources. Finishing, transitions, velocity, `lyric_beat`, `behind`: `techniques.md`.
+Before showing a cut: `mv critique <p>` (energy vs picture per shot, dead stretches, the 3-second hook, lyric
+readability, faces under text, look-alike neighbours, colour jumps; `refs/critique.jpg`) → fix the real problems
+(`--fix` writes the safe ones to fixes.yaml) → re-render → critique again (`critique.md`).
 
 **7. Final + delivery** (`setup.md`): `mv deliver <p>` renders every platform version and the short cut (first chorus,
 cut points on bar lines with audio fades; `short_cut:` or `--cut` to choose), SRT captions, thumbnails (open
 `refs/thumb_candidates.jpg`; redo with `mv thumbnail <p> --at m:ss`), credits + a description draft (write the text in
 the user's language), and runs `mv qa` on every file (black / frozen frames, A/V sync, loudness, limits) →
-`out/deliver.md`. Fix every QA warning before handing over.
+`out/deliver.md`. Fix every QA warning before handing over. For short-form, offer `mv variants <p>` (A/B
+versions: 15 / 30 s / full x as-is / cold open on the peak, `--loop`) + `out/variants/variants.md` (what to compare).
 
 ## Rules
 - Times in storyboard = song time. `in:` = time in the ORIGINAL source video (even when only a `section` was downloaded).
