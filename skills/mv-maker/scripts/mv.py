@@ -115,6 +115,26 @@ DEFAULT_FEATHER = 0.2  # split_v/split_h get a soft seam unless the shot sets fe
 LAYOUTS = {"full", "split_v", "split_h", "split_3v", "pip", "fit_blur", "poster"}
 BEAT_FX = {"flash", "zoom", "shake"}
 CAPTION_ANIMS = {"fade", "pop", "rise", "flicker", "none"}
+
+
+def _box_expr(grow: bool) -> str:
+    """xfade custom expression (YUV planes, P runs 1 -> 0): one picture inside a centred box with a white edge.
+    boxout: the outgoing shot shrinks into the box and flies away over the next; boxin: the next shot grows out of it."""
+    # no st()/ld(): xfade runs slice threads that share one expression state - registers race and the frame turns to noise
+    e = "((1-P)*(1-P)*(3-2*(1-P)))"                                          # smoothstep progress 0 -> 1
+    s = f"(0.12+0.88*{e})" if grow else f"max(0.04,1-0.9*{e})"               # box scale
+    dx, dy, hw, hh, bw = "abs(X-W/2)", "abs(Y-H/2)", f"({s}*W/2)", f"({s}*H/2)", "(W*0.007)"
+    sx, sy = f"W/2+(X-W/2)/{s}", f"H/2+(Y-H/2)/{s}"
+    src = "b" if grow else "a"
+    pick = (f"if(eq(PLANE,0),{src}0({sx},{sy}),if(eq(PLANE,1),{src}1({sx},{sy}),"
+            f"if(eq(PLANE,2),{src}2({sx},{sy}),{src}3({sx},{sy}))))")
+    white = "if(eq(PLANE,0),235,if(lt(PLANE,3),128,255))"
+    rest = "A" if grow else "B"
+    return (f"if(lt({dx},{hw})*lt({dy},{hh}),{pick},"
+            f"if(lt({dx},{hw}+{bw})*lt({dy},{hh}+{bw}),{white},{rest}))")
+
+
+BOX_EXPR = {"boxout": _box_expr(False), "boxin": _box_expr(True)}
 PLACEHOLDER_COLORS = ["0x2b3a55", "0x553a2b", "0x2b553a", "0x4a2b55", "0x55502b", "0x2b5055"]
 
 
@@ -538,6 +558,8 @@ def parse_transition(v) -> tuple[str, str, float]:
         return ("fadeblack", "fadeblack", dur)
     if name == "dissolve":
         return ("xfade", "fade", dur)
+    if name in BOX_EXPR:  # the frame shrinks into a white-edged box / the next shot grows out of one
+        return ("xfade", name, float(d) if d else 0.45)
     if name in XFADE:
         return ("xfade", name, dur)
     die(f"unknown transition '{v}'")
@@ -598,6 +620,9 @@ def fx_filters(fx_list, label: str, w: int | None = None, h: int | None = None, 
                        f"y='(ih-oh)/2+ih*{0.008 * k:.4f}*sin(t*1.4+1.3)',scale={w}:{h}")
         elif name == "motionblur":
             out.append("tmix=frames=3:weights='1 2 1'")
+        elif name == "trail":  # ghost trail: the last n frames fade behind the moving subject (bikes, dancers)
+            k = max(3, min(12, int(a or 6)))
+            out.append(f"tmix=frames={k}:weights='{' '.join(str(round(1.6 ** i, 2)) for i in range(k))}'")
         elif name == "bloom":  # warm halation around highlights
             out.append(f"format=gbrp,split[{p}a][{p}b];[{p}b]gblur=sigma=22,colorchannelmixer=rr=1:gg=0.62:bb=0.42[{p}c];"
                        f"[{p}a][{p}c]blend=all_mode=screen:all_opacity={a or 0.32}")
@@ -1294,8 +1319,11 @@ class Renderer:
         elif layout == "fit_blur":  # whole source frame centred, its own blurred copy fills the rest
             lab = self.add_layer(args, graph, sid, 9, base[0], W, H, need, contain=True)
             bg = f"{labels[0]}bg"
-            graph.append(f"[{labels[0]}]scale={even(W / 6)}:{even(H / 6)},gblur=sigma=6,scale={W}:{H},"
-                         f"eq=brightness=-0.08:saturation=1.1,format=gbrp[{bg}]")
+            if str(sh.get("fit_bg", self.p.sb.get("fit_bg", "blur"))) == "black":   # cinema bars: the source's own aspect
+                graph.append(f"[{labels[0]}]scale={W}:{H},drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,format=gbrp[{bg}]")
+            else:
+                graph.append(f"[{labels[0]}]scale={even(W / 6)}:{even(H / 6)},gblur=sigma=6,scale={W}:{H},"
+                             f"eq=brightness=-0.08:saturation=1.1,format=gbrp[{bg}]")
             graph.append(f"[{bg}][{lab}]overlay=x=(W-w)/2:y=(H-h)/2:format=gbrp:shortest=1[stk]")
             cur = "stk"
         elif hf:  # soft seam: both halves overlap by 2*hf px and cross-fade through a gradient mask
@@ -1541,7 +1569,8 @@ class Renderer:
             nxt = f"v{i}"
             if kind == "xfade":
                 off = tsec(p.shots[i - 1]["end"]) - s0
-                graph.append(f"[{acc}][n{i}]xfade=transition={name}:duration={d}:offset={off:.3f}[{nxt}]")
+                tr = f"custom:expr='{BOX_EXPR[name]}'" if name in BOX_EXPR else name
+                graph.append(f"[{acc}][n{i}]xfade=transition={tr}:duration={d}:offset={off:.3f}[{nxt}]")
             else:
                 graph.append(f"[{acc}][n{i}]concat=n=2:v=1:a=0[{nxt}]")
             acc = nxt
@@ -1556,9 +1585,27 @@ class Renderer:
             a_args = ["-ss", f"{ss:.3f}", "-t", f"{total:.3f}", "-i", str(ap)]
             n_a = len(shot_files)
         acc, a_src = self.player_filters(acc, total, n_a, graph)
+        extra: list[str] = []  # inputs after the audio, so the audio keeps its index
+        for i, sh in enumerate(p.shots):  # carry: the previous shot's person, frozen, held over this one, then released
+            cr = sh.get("carry")
+            if not cr or i == 0:
+                continue
+            cr = cr if isinstance(cr, dict) else {"hold": float(cr) if cr is not True else 0.5}
+            hold, out_d = float(cr.get("hold", 0.5)), float(cr.get("release", 0.22))
+            cut = FG.subject_cutout(shot_files[i - 1], self.dir / "carry" / f"{i:03d}_{sh['id']}.png", self.W, self.H,
+                                    edge=str(cr.get("edge", "#FFFFFF")))
+            n_v = len(shot_files) + (1 if a_args else 0) + extra.count("-i")
+            extra += ["-loop", "1", "-t", f"{hold + out_d:.3f}", "-i", str(cut.relative_to(self.dir))]
+            a0 = tsec(sh["start"]) - s0
+            # release: the cut-out pops a little bigger and fades, the shot underneath keeps playing
+            graph.append(f"[{n_v}:v]format=rgba,fps={self.fps},"
+                         f"scale=w='iw*(1+0.18*clip((t-{hold:.3f})/{out_d:.3f},0,1))':h=-1:eval=frame,"
+                         f"fade=t=out:st={hold:.3f}:d={out_d:.3f}:alpha=1,setpts=PTS+{a0:.3f}/TB[cr{i}]")
+            graph.append(f"[{acc}][cr{i}]overlay=x='(W-w)/2':y='(H-h)/2':eval=frame:eof_action=pass:"
+                         f"enable='between(t,{a0:.3f},{a0 + hold + out_d:.3f})'[co{i}]")
+            acc = f"co{i}"
         graph.append(f"[{acc}]subtitles=captions.ass:fontsdir=fonts,trim=duration={total:.3f}[subd]")
         acc = "subd"
-        extra: list[str] = []  # inputs after the audio, so the audio keeps its index
         for i, sh in enumerate(p.shots):  # behind: true -> the person is cut out and laid back over the text
             if not sh.get("behind"):
                 continue

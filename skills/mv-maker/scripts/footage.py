@@ -297,6 +297,50 @@ def person_matte(video: Path, dst: Path, fps: int, w: int, h: int, threshold: fl
     return dst
 
 
+def subject_cutout(video: Path, dst: Path, w: int, h: int, edge: str = "#FFFFFF", at_end: bool = True,
+                   threshold: float = 0.5) -> Path:
+    """The person in the last (or first) frame of a rendered shot, cut out with MediaPipe onto a transparent
+    w x h PNG with a coloured edge - the frozen character carried over the next shot (`carry:`)."""
+    if dst.exists() and dst.stat().st_mtime >= video.stat().st_mtime:
+        return dst
+    import cv2
+    import numpy as np
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    grab = ["-sseof", "-0.08"] if at_end else []
+    r = subprocess.run(["ffmpeg", "-v", "error", *grab, "-i", str(video), "-frames:v", "1", "-vf", f"scale={w}:{h}",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
+    rgb = np.frombuffer(r.stdout[: w * h * 3], np.uint8).reshape(h, w, 3)
+    m = _segmenter()(rgb)
+    a = (np.clip((m - threshold) * 6 + 0.5, 0, 1) * 255).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats((a > 127).astype(np.uint8))
+    if n > 2:   # the hero only: the biggest blob (a coat on a rack or a passer-by would be cut out too)
+        big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        keep = cv2.dilate((lab == big).astype(np.uint8), np.ones((9, 9), np.uint8))
+        a = (a * keep).astype(np.uint8)
+    # whatever touches the hero (a coat on a rack, a dancer) joins his blob: keep a body-wide band around his face
+    fc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") \
+        if hasattr(cv2, "data") else None
+    faces = fc.detectMultiScale(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), 1.1, 5, minSize=(w // 30, w // 30)) \
+        if fc is not None and not fc.empty() else ()
+    if len(faces):
+        fx, fy, fw, fh = max(faces, key=lambda f: f[2] * f[3])
+        band = np.zeros_like(a)
+        x0, x1 = max(0, int(fx + fw / 2 - 2.0 * fw)), min(w, int(fx + fw / 2 + 2.0 * fw))
+        band[max(0, int(fy - 0.8 * fh)):, x0:x1] = 1
+        a = (a * band).astype(np.uint8)
+    a = cv2.GaussianBlur(a, (0, 0), max(1.0, w / 900))
+    k = max(3, w // 240) | 1                                     # edge ~0.4 % of the width
+    ring = cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k * 2 + 1, k * 2 + 1)))
+    col = tuple(int(edge.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = col
+    out[..., 3] = ring
+    fg = a[..., None].astype(np.float32) / 255
+    out[..., :3] = (rgb * fg + np.array(col, np.float32) * (1 - fg)).astype(np.uint8)
+    cv2.imwrite(str(dst), cv2.cvtColor(out, cv2.COLOR_RGBA2BGRA))
+    return dst
+
+
 def _segmenter():
     """MediaPipe selfie segmentation (legacy `solutions` API, bundled model) -> fn(rgb uint8 HxWx3) -> float mask."""
     try:

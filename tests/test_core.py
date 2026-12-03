@@ -45,6 +45,20 @@ class RendererContractTests(unittest.TestCase):
         self.assertEqual(mv.parse_transition("cut"), ("cut", "cut", 0.0))
         self.assertEqual(mv.parse_transition("dissolve:0.75"), ("xfade", "fade", 0.75))
         self.assertEqual(mv.parse_transition("flash"), ("flash", "flash", 0.25))
+        self.assertEqual(mv.parse_transition("boxout"), ("xfade", "boxout", 0.45))
+        self.assertEqual(mv.parse_transition("boxin:0.3"), ("xfade", "boxin", 0.3))
+
+    def test_box_expressions_keep_no_shared_state(self):
+        # xfade evaluates custom expressions on slice threads: st()/ld() registers race and turn frames to noise
+        for name, expr in mv.BOX_EXPR.items():
+            self.assertNotIn("st(", expr, name)
+            self.assertNotIn("ld(", expr, name)
+            self.assertEqual(expr.count("("), expr.count(")"), name)
+
+    def test_trail_fx_is_a_weighted_tmix(self):
+        f = mv.fx_filters(["trail:4"], "t")
+        self.assertEqual(f, ["tmix=frames=4:weights='1.0 1.6 2.56 4.1'"])
+        self.assertIn("frames=3", mv.fx_filters(["trail:1"], "t")[0])     # clamped to 3..12
 
     def test_project_validation_accepts_contiguous_storyboard(self):
         with tempfile.TemporaryDirectory() as tmp:
