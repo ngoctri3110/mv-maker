@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import re
+from urllib.parse import quote_plus
 import subprocess
 import sys
 from collections import Counter
@@ -507,8 +508,16 @@ def search_shorts(query: str, n: int = 12, runner=None) -> list[dict]:
     the date-sorted search also returned. TikTok cannot be searched this way - pass TikTok links instead."""
     runner = runner or _ytdlp_flat
     seen: dict = {}
-    for mode, q in (("views", f"ytsearch{n * 2}:{query} #shorts"), ("fresh", f"ytsearchdate{n}:{query} #shorts")):
-        for e in runner(q):
+    # yt-dlp 2026.11 dropped the `ytsearchdate` prefix: the date-sorted search is the results page with sp=CAI= (upload date)
+    fresh = "https://www.youtube.com/results?search_query=" + quote_plus(f"{query} #shorts") + "&sp=CAI%3D"
+    for mode, q in (("views", f"ytsearch{n * 2}:{query} #shorts"), ("fresh", fresh)):
+        try:
+            entries = runner(q)
+        except RuntimeError:
+            if mode == "views":
+                raise
+            entries = []                               # the date-sorted list is a bonus, never a reason to fail
+        for e in entries:
             vid = e.get("id")
             if not vid:
                 continue
@@ -526,7 +535,7 @@ def search_shorts(query: str, n: int = 12, runner=None) -> list[dict]:
 
 
 def _ytdlp_flat(q: str) -> list[dict]:
-    r = subprocess.run([sys.executable, "-m", "yt_dlp", "--flat-playlist", "--no-warnings", "-J", q],
+    r = subprocess.run([sys.executable, "-m", "yt_dlp", "--flat-playlist", "--no-warnings", "--playlist-end", "60", "-J", q],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or "").strip()[-300:])

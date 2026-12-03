@@ -115,7 +115,7 @@ class TrendTests(unittest.TestCase):
 
     def test_search_shorts_ranks_by_views_and_marks_fresh(self):
         def fake(q):
-            if q.startswith("ytsearchdate"):
+            if "sp=CAI" in q:                     # the date-sorted results page (yt-dlp dropped ytsearchdate)
                 return [{"id": "B", "title": "new #vpop", "view_count": 50, "duration": 20}]
             return [{"id": "A", "title": "hit #vpop #edit", "view_count": 9000, "duration": 15},
                     {"id": "B", "title": "new #vpop", "view_count": 50, "duration": 20},

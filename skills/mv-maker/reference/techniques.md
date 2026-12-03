@@ -33,6 +33,8 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 | R-SLOWMO | Slow motion | Frozen moment, bridge, the key line | `speed: 0.5` (50/60 fps sources look best) | ✅ |
 | R-SPEED-RAMP | Speed ramp | A "whoosh" into a line, then slow | layer `ramp: [[0,1],[1.2,3],[2.2,0.4]]` (shot time, speed; interpolated) | ✅ |
 | R-FREEZE | Freeze frame + text | Emphasise one line / one look | layer `freeze: [at, hold]` + a caption | ✅ |
+| R-CARRY | Character freeze carry-over | The hero freezes, cut out with a white edge, while the world changes behind him, then he is released - edits, hype intros | shot `carry: 0.5` (MediaPipe) | ✅ |
+| R-TRAIL | Ghost trail | Speed and dance: echoes of the last frames trail the subject | `fx: [trail:6]` | ✅ |
 | R-SMOOTH-SLOW | Optical-flow slow motion | Silky slow-mo from 24/30 fps footage | layer `speed: 0.4, smooth: true` (CPU heavy) | ✅ |
 | R-HANDHELD | Handheld drift | Intimate, documentary, lo-fi | `fx: [handheld]` (`handheld:0.5` subtler) | ✅ |
 | R-MOTION-BLUR | Motion blur | Smooth fast movement, ramps, whips | `fx: [motionblur]` | ✅ |
@@ -55,6 +57,7 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 | X-ZOOM | Zoom-through | Punch into the next scene | `zoom:0.4` | ✅ |
 | X-ZOOMBLUR | Zoom-blur punch | Energy cut on a beat, drops | `zoomblur:0.3` | ✅ |
 | X-SPIN | Spin | Playful / dance / montage cuts on the beat | `spin:0.3` | ✅ |
+| X-BOX | Box zoom | Frame-in-frame energy: the shot shrinks into a card and flies off / the next one grows out of a card - montage, drops | `boxout:0.45`, `boxin:0.45` | ✅ |
 | X-BURN | Film burn | Memory, warmth, chapter change, ballads | `burn:0.5` | ✅ |
 | X-STROBE | One-frame flash | Snare hits, rap punchlines | `strobe` | ✅ |
 | X-MATCH-CUT | Match cut | Match shape/motion across two shots (hand pushes a door → door opens in another era) - cinematic | choose `in:` with `mv sheet`, `cut` | ✅ |
