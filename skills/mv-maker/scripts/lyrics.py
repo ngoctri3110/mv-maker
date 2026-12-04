@@ -22,7 +22,9 @@ FONT_PACK = {
     "Pacifico": ["pacifico/Pacifico-Regular.ttf"],
 }
 LYRIC_STYLES = {"subtitle", "karaoke", "word", "typewriter", "stack", "neon", "scroll",
-                "grunge", "paper", "marker", "stagger"}
+                "grunge", "paper", "marker", "stagger", "glide", "slam"}
+SLAM_BGS = {"white", "black", "none", "knockout"}
+ADLIB_MODES = {"same", "small", "slam"}
 
 
 def font_files(family: str) -> list[Path]:
@@ -179,7 +181,16 @@ class AssWriter:
             st("tc_artist", font, self.base * 0.034, white, white, black, shadow, bold, 1, 0, max(1, bord // 2), shad,
                round(self.base * 0.006, 1)),
             st("tc_title", display_font, self.base * 0.07, white, white, black, shadow, 0, 1, 0, bord, shad, sp),
+            # glide: words drift in from a blur as sung; the word being sung keeps the accent colour
+            st("glide", font, b * 0.085, white, white, "&H00000000", ass_color("#000000", 0x90), bold, 5, 0,
+               max(1, bord // 2), max(1, shad), sp),
+            # slam: one giant tall word filling the frame (its size is set per line); ad-libs: small display caps
+            st("slam", display_font, H * 0.6, "&H00101010", "&H00101010", "&H00000000", "&H00000000", 0, 5, 0, 0, 0, 0),
+            st("adlib", display_font, b * 0.065, white, white, black, shadow, 0, 5, 0, bord, shad, round(self.base * 0.004, 1)),
         ]
+        self.adlib = "same"          # set by the renderer: storyboard `lyric_adlib`
+        self.slam_bg = "white"       # storyboard `slam_bg`
+        self.knock: list[tuple[float, float, str]] = []   # knockout slams: (start, end, event text) for the mask pass
 
     @staticmethod
     def _style(name, font, size, prim, sec, outl, back, bold, align, marg_v, bord, shad, spacing=0,
@@ -268,6 +279,8 @@ class AssWriter:
         if style == "scroll":
             return (self.sx0, int(H * 0.52), self.sx1, H - self.mv) if self.vertical else \
                    (self.sx0, int(H * 0.60), self.sx1, min(int(H * 0.94), H - self.mv))
+        if style == "glide":           # mid-frame, next to the subject, as fan lyric edits place it
+            return (self.sx0, int(H * 0.44), self.sx1, int(H * 0.62))
         return (self.sx0, H - self.mv - int(H * 0.12), self.sx1, H - self.mv)
 
     def lyrics(self, lines: list[dict], style_for, area=None, align=None, highlight="line",
@@ -292,8 +305,19 @@ class AssWriter:
             if st == "none":       # hidden line: it only bounds the previous line's display window
                 continue
             ar = area or self.default_area(st)
+            txt = str(ln["text"]).strip()
+            if self.adlib != "same" and txt.startswith("(") and txt.endswith(")") and st not in ("scroll", "slam"):
+                if self.adlib == "slam":       # ad-lib / backing vocal as a full-frame slam card
+                    self._slam(dict(ln, text=txt[1:-1]))
+                else:
+                    self._adlib(dict(ln, text=txt[1:-1]), ar)
+                continue
             if st == "scroll":
                 scroll_idx.append(i)
+            elif st == "glide":
+                self._glide(ln, ar)
+            elif st == "slam":
+                self._slam(ln)
             elif st == "karaoke":
                 self._karaoke(ln, ar)
             elif st == "word":
@@ -376,6 +400,91 @@ class AssWriter:
                 ms = int((s - t0) * 1000)
                 parts.append(f"{{\\alpha&HFF&\\t({ms},{ms + 180},\\alpha&H00&)}}{_esc(w)} ")
         self.add(t0, ln["_end"], "lyric", "".join(parts).rstrip(), ml=ml, mr=mr)
+
+    def _glide(self, ln, ar):
+        """Words drift in from a blur at their sung time; the word being sung is in the accent colour and turns white
+        when the next one starts. A long line breaks once, near its middle (two balanced rows)."""
+        pos, ml, mr = self._pos(ar)
+        t0 = ln["_start"]
+        acc, white = ass_color(self.accent), ass_color(self.typo.get("color", "#FFFFFF"))
+        wt = word_times(ln)
+        brk = -1
+        if len(str(ln["text"])) > 26 and len(wt) > 3:
+            half, run = len(str(ln["text"])) / 2, 0
+            for k, (w, _, _) in enumerate(wt):
+                run += len(w) + 1
+                if run >= half:
+                    brk = k
+                    break
+        parts = [f"{{{pos}\\fad(0,220)\\q2}}"]
+        for k, (w, s, e) in enumerate(wt):
+            ms = int(max(0.0, s - t0) * 1000)
+            nms = int(max(0.0, (wt[k + 1][1] if k + 1 < len(wt) else e) - t0) * 1000)
+            parts.append(f"{{\\alpha&HFF&\\blur{max(4, self.H // 120)}\\fscx92\\fscy92\\1c{acc}"
+                         f"\\t({ms},{ms + 220},\\alpha&H00&\\blur0\\fscx100\\fscy100)"
+                         f"\\t({max(ms + 230, nms)},{max(ms + 230, nms) + 160},\\1c{white})}}{_esc(w)}")
+            parts.append("\\N" if k == brk else " ")
+        self.add(t0, ln["_end"], "glide", "".join(parts).rstrip(), ml=ml, mr=mr)
+
+    def _slam(self, ln):
+        """A full-frame card: the line in giant tall letters (display font squeezed to the frame width) on white /
+        black, or knocked out of a white card so the footage plays inside the letters (slam_bg: knockout). A word
+        with a held sound ("Drrrahhhh") stretches across the frame while it is sung."""
+        W, H = self.W, self.H
+        text = str(ln["text"]).strip().upper()
+        s, e = float(ln["start"]), float(ln["end"])
+        a, b = s - 0.03, max(e + 0.06, s + 0.4)
+        fs = H * 0.78                               # tall letters: the width is squeezed to the frame below
+        rows = [text]
+        if len(text) > 14 and " " in text:          # two rows for a long line, so letters stay readable
+            words = text.split()
+            cut = min(range(1, len(words)), key=lambda k: abs(len(" ".join(words[:k])) - len(" ".join(words[k:]))))
+            rows = [" ".join(words[:cut]), " ".join(words[cut:])]
+            fs = H * 0.44
+        k = 100
+        try:
+            import fonts as FT
+            wpx = max(FT.text_width(self.display, r, fs) or 0 for r in rows)
+            if wpx:
+                k = max(18, min(260, int(100 * W * 0.94 / wpx)))
+        except Exception:
+            pass
+        held = re.search(r"(\w)\1{3,}", text) is not None    # a held vowel / consonant: stretch while sung
+        anim = (f"\\fscx{max(18, k // 3)}\\t(0,{int((b - a) * 1000)},\\fscx{k})" if held
+                else f"\\fscx{k}\\fscy118\\t(0,90,\\fscy100)")
+        body = "\\N".join(_esc(r) for r in rows)
+        txt = f"{{\\an5\\pos({W // 2},{H // 2})\\fs{int(fs)}{anim}}}{body}"
+        mode = self.slam_bg if self.slam_bg in SLAM_BGS else "white"
+        if mode == "knockout":                      # rendered by the mask pass, nothing in the normal layer
+            self.knock.append((a, b, "{\\1c&HFFFFFF&\\3c&HFFFFFF&}" + txt))
+            return
+        if mode in ("white", "black"):
+            col = "&HFFFFFF&" if mode == "white" else "&H101010&"
+            card = f"{{\\an7\\pos(0,0)\\p1\\bord0\\shad0\\1c{col}}}m 0 0 l {W} 0 {W} {H} 0 {H}{{\\p0}}"
+            self.add(a, b, "slam", card, layer=3)
+        ink = "&H101010&" if mode == "white" else "&HFFFFFF&"
+        bord = "" if mode != "none" else f"\\bord{max(2, H // 300)}\\3c&H000000&"
+        self.add(a, b, "slam", txt.replace("{\\an5", f"{{\\1c{ink}{bord}\\an5", 1), layer=4)
+
+    def _adlib(self, ln, ar):
+        """Backing vocal / ad-lib in brackets: small display caps above the lyric area, popping in."""
+        x0, y0, x1, y1 = ar
+        y = max(int(self.H * 0.1), y0 - int(self.H * 0.06))
+        tag = f"{{\\an5\\pos({(x0 + x1) // 2},{y})\\fad(60,160)\\fscx80\\fscy80\\t(0,140,\\fscx100\\fscy100)}}"
+        self.add(float(ln["start"]) - 0.03, max(float(ln["end"]) + 0.2, float(ln["start"]) + 0.6), "adlib",
+                 tag + _esc(str(ln["text"]).upper()))
+
+    def write_knockout(self, path: Path) -> list[tuple[float, float]]:
+        """White knockout text on black for the mask pass; -> the windows (timeline seconds) it covers."""
+        if not self.knock:
+            return []
+        keep = self.events
+        self.events = []
+        for a, b, txt in self.knock:
+            self.add(a, b, "slam", txt, layer=0)
+        self.write(path)
+        self.events = keep
+        return [(max(0.0, a - self.s0), b - self.s0) for a, b, _ in self.knock]
 
     def _neon(self, ln, ar):
         pos, ml, mr = self._pos(ar)

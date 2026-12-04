@@ -106,6 +106,10 @@ Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the c
 | K-PAPER | Paper cut-out strips | Indie, folk, cute | `lyric_style: paper` |
 | K-MARKER | Highlighter as sung | Sing-along, emphatic lines | `lyric_style: marker` |
 | K-STAGGER | Kinetic key-word layout | Kinetic-typography lyric videos | `lyric_style: stagger` (+ `emph:`) |
+| K-GLIDE | Blur-in words, sung word tinted | Fan lyric edits over footage, rap verses | `lyric_style: glide` |
+| K-SLAM | Full-frame slam card | Hook word / ad-lib on the beat, a held sound stretching across | `lyric_style: slam`, `slam_bg: white|black|none` |
+| K-KNOCKOUT | Footage inside giant letters | The title or hook word as a window onto the video | `lyric_style: slam` + `slam_bg: knockout` |
+| K-ADLIB | Bracketed ad-libs styled apart | Backing vocals / ad-libs read as a second voice | `lyric_adlib: small` or `slam` |
 | K-TEMPLATE | Lyric-video template | Whole lyric video from a look in one step | `mv auto --template lv-...` |
 | K-BEAT | Lyrics on the beat | Lyrics pulse or glow with the music | `lyric_beat: pulse` / `glow` |
 | K-BEHIND | Text behind the person | Title / hook line passing behind the singer - a signature shot | shot `behind: true` |

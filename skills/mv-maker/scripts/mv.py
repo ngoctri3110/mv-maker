@@ -5,7 +5,7 @@ Run through the launcher next to SKILL.md: `mv` (macOS/Linux/Git-Bash) or `mv.cm
 
 Subcommands:
   doctor   [--quick] [--install ids] machine check + benchmark -> machine.json + install recommendations
-  demo     [story|blur|lyric-poster|lyric-styles|pro|genre-mv|lyric-kinetic|lyric-template|shaders|3d|all]
+  demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|shaders|3d|all]
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
   analyze  <project> [--lyrics]      tempo / beats / sections (+ whisper lyric timing)
@@ -469,6 +469,10 @@ class Project:
         return 0.0
 
     def validate(self):
+        if str(self.sb.get("slam_bg", "white")) not in LY.SLAM_BGS:
+            die(f"slam_bg must be one of {sorted(LY.SLAM_BGS)}")
+        if str(self.sb.get("lyric_adlib", "same")) not in LY.ADLIB_MODES:
+            die(f"lyric_adlib must be one of {sorted(LY.ADLIB_MODES)}")
         if self.sb.get("platforms"):
             try:
                 PL.expand(self.sb["platforms"])
@@ -1465,6 +1469,8 @@ class Renderer:
             area = geom["lyr"]
         # `lyric_style: none` on a shot keeps the lines that start in it off the picture (srt export still has them);
         # all lines go in so a shown line still ends where the next (hidden) line begins
+        aw.adlib = str(sb.get("lyric_adlib", "same"))
+        aw.slam_bg = str(sb.get("slam_bg", "white"))
         aw.lyrics(self.p.lyric_lines(), style_for, area, geom["align"] if geom else None,
                   sb.get("lyric_highlight", "line"), sb.get("lyric_anim", default_anim),
                   lead=float(sb.get("lyric_lead", 0.15)))
@@ -1497,6 +1503,8 @@ class Renderer:
                     aw.add(a, b, "partist", f"{{\\an8\\pos({tx},{ty})\\fad(300,300)}}{pc['artist']}")
         path = self.dir / "captions.ass"
         aw.write(path)
+        # slam_bg: knockout -> a second ASS with the letters only; assemble cuts them out of a white card
+        self._knock = aw.write_knockout(self.dir / "knockout.ass")
         return path
 
     def player_filters(self, cur: str, total: float, n_audio: int | None, graph: list[str]) -> tuple[str, str | None]:
@@ -1604,6 +1612,15 @@ class Renderer:
             graph.append(f"[{acc}][cr{i}]overlay=x='(W-w)/2':y='(H-h)/2':eval=frame:eof_action=pass:"
                          f"enable='between(t,{a0:.3f},{a0 + hold + out_d:.3f})'[co{i}]")
             acc = f"co{i}"
+        if getattr(self, "_knock", None):   # knockout slams: footage inside giant letters on a white card (RGB masks)
+            on = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in self._knock)
+            graph.append(f"color=c=black:s={self.W}x{self.H}:r={self.fps}:d={total:.3f},"
+                         f"subtitles=knockout.ass:fontsdir=fonts,format=gbrp[kmask]")
+            graph.append(f"color=c=white:s={self.W}x{self.H}:r={self.fps}:d={total:.3f},format=gbrp[kcard]")
+            graph.append(f"[{acc}]format=gbrp,split[kb0][kb1]")
+            graph.append("[kcard][kb0][kmask]maskedmerge[kmix]")
+            graph.append(f"[kb1][kmix]overlay=enable='{on}':shortest=1,format=yuv420p[kout]")
+            acc = "kout"
         graph.append(f"[{acc}]subtitles=captions.ass:fontsdir=fonts,trim=duration={total:.3f}[subd]")
         acc = "subd"
         for i, sh in enumerate(p.shots):  # behind: true -> the person is cut out and laid back over the text
@@ -1832,7 +1849,7 @@ def whisper_words(audio: Path, model: str, lang: str):
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "pro", "genre-mv", "lyric-kinetic", "lyric-template", "shaders", "3d"]
+DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "lyric-edit", "pro", "genre-mv", "lyric-kinetic", "lyric-template", "shaders", "3d"]
 DEMO_ASSETS = {"singer_live": "bars", "A": "bars", "fans_light": "fractal", "B": "fractal",
                "memory_overlay": "photo", "C": "photo", "poster": "poster", "perf": "perf", "story": "fractal",
                "detail": "photo"}
@@ -3193,7 +3210,9 @@ def edit_warnings(p: "Project", sliver: float = 0.3) -> list[str]:
             if f is None or f.suffix.lower() in IMAGE_EXT:
                 continue
             t0 = tsec(ly["in"])
-            t1 = t0 + d * float(ly.get("speed", 1.0))
+            fr = ly.get("freeze")             # a held frame plays only up to the freeze point
+            played = min(d, float(fr[0])) if isinstance(fr, (list, tuple)) and fr else d
+            t1 = t0 + max(0.05, played) * float(ly.get("speed", 1.0))
             for (u0, u1, sid) in used.get(ly["src"], []):
                 ov = min(t1, u1) - max(t0, u0)
                 if ov > 0.4:

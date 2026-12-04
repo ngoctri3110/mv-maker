@@ -29,6 +29,8 @@ then keep it consistent per section. Propose 2 options to the user (see SKILL.md
 | `paper` | Each row on a tilted paper strip (cut-out label) popping in; longest row on an accent strip | Indie, folk, cute pop, kids, scrapbook mood | `typo.paper` / `typo.paper_text` colours; works on light and dark backgrounds |
 | `marker` | Words get a thick highlighter stroke (accent) and dark ink as they are sung | Sing-along, study/lo-fi, emphatic lines | Best on darker backgrounds; `typo.marker_ink` |
 | `stagger` | Kinetic layout: the key word huge in the display font, the rest small; lines alternate left / right / centre and slide in | Kinetic-typography lyric videos, pop, hip-hop, hooks | Key word = `emph:` on the lyric line, else the longest word |
+| `glide` | Mid-frame words drift in from a blur as sung; the word being sung keeps the accent colour, then turns white; a long line breaks once into two balanced rows | Fan lyric edits on footage (TikTok), rap and verses over busy pictures | Text sits mid-frame next to the subject; keep `lyric_lead` small (0.05) |
+| `slam` | One giant tall word / line filling the frame on a white card (`slam_bg`), popping in; a held sound ("Drrrahhhh", "Ooooh") stretches across the frame while sung; `slam_bg: knockout` plays the footage inside the letters | Hook words, ad-libs, drops - 1-2 beats each, a few per video | Short lines only (1-3 words); pair with `lyric_adlib: slam` for bracketed ad-libs |
 
 Mix rules: one style per section; verse calm (`subtitle`/`typewriter`) → chorus loud (`karaoke`/`stack`);
 never more than 3 styles in one MV. Captions (`caption:`) remain for titles/credits/notes.
