@@ -1,0 +1,23 @@
+# Lyric-edit look (fan lyric edits on TikTok): glide verses, full-frame slam cards with the footage knocked out of
+# the letters, a held sound stretching across the frame, ad-libs in brackets as small display caps.
+# The demo lyrics are Vietnamese to show diacritics.
+title: "Demo: lyric edit (glide, slam, knockout, ad-lib)"
+slug: lyric-edit
+lang: en
+audio: audio/song.mp3
+format: "16:9"
+accent: "#7FE3D9"
+lyrics_file: lyrics.yaml
+lyric_lead: 0.05
+lyric_adlib: small
+slam_bg: knockout
+sources:
+  A: {note: "Background video A"}
+  B: {note: "Background video B"}
+shots:
+  - {id: E1, start: 0, end: 8, lyric_style: glide, caption: "1 · glide", caption_style: credit, layers: [{src: A, in: 0, fx: [bright:-0.2]}], transition: zoomblur:0.2}
+  - {id: E2, start: 8, end: 10, lyric_style: glide, caption: "2 · ad-lib (brackets)", caption_style: credit, layers: [{src: B, in: 0, fx: [bright:-0.2]}], transition: flash:0.1}
+  - {id: E3, start: 10, end: 12, lyric_style: slam, caption: "3 · slam, knockout", caption_style: credit, layers: [{src: A, in: 10}], transition: flash:0.1}
+  - {id: E4, start: 12, end: 16, lyric_style: glide, layers: [{src: B, in: 4, fx: [bright:-0.2]}], transition: zoomblur:0.2}
+  - {id: E5, start: 16, end: 20, lyric_style: slam, caption: "4 · slam, held sound stretches", caption_style: credit, layers: [{src: B, in: 12}], transition: flash:0.1}
+  - {id: E6, start: 20, end: 24, lyric_style: glide, layers: [{src: A, in: 20, fx: [bright:-0.2]}]}

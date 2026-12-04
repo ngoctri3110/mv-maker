@@ -38,6 +38,41 @@ class LyricsTests(unittest.TestCase):
         self.assertEqual(aligned[0]["end"], 2.0)
         self.assertEqual(aligned[0]["words"][1], ["chao", 1.4, 2.0])
 
+    def _writer(self):
+        return lyrics.AssWriter(1920, 1080, "Arial", "Arial", "#7FE3D9", 0.0, 30.0, {})
+
+    def _line(self, text, s, e):
+        return {"text": text, "start": s, "end": e, "words": [[w, s + i * 0.3, s + i * 0.3 + 0.3]
+                                                               for i, w in enumerate(text.split())]}
+
+    def test_glide_blurs_words_in_and_tints_the_sung_word(self):
+        aw = self._writer()
+        aw.lyrics([self._line("Turn up the sound right now", 1.0, 3.0)], lambda t: "glide", lead=0.05)
+        ev = [e for e in aw.events if ",glide," in e]
+        self.assertEqual(len(ev), 1)
+        self.assertIn("\\blur", ev[0])
+        self.assertIn("\\1c&H00D9E37F", ev[0])          # accent (#7FE3D9, ASS BGR) on the word being sung
+
+    def test_slam_card_knockout_and_held_sound(self):
+        aw = self._writer()
+        aw.lyrics([self._line("Look at me now", 1.0, 2.0)], lambda t: "slam")
+        self.assertEqual(sum(1 for e in aw.events if ",slam," in e), 2)        # white card + letters
+        aw = self._writer()
+        aw.slam_bg = "knockout"
+        aw.lyrics([self._line("Drrrahhhhh", 1.0, 2.5)], lambda t: "slam")
+        self.assertEqual([e for e in aw.events if ",slam," in e], [])          # letters only in the mask pass
+        with tempfile.TemporaryDirectory() as tmp:
+            win = aw.write_knockout(Path(tmp) / "k.ass")
+            self.assertEqual(len(win), 1)
+            self.assertIn("\\t(0,", (Path(tmp) / "k.ass").read_text(encoding="utf-8-sig"))   # stretches while held
+
+    def test_bracketed_adlibs_get_their_own_style(self):
+        aw = self._writer()
+        aw.adlib = "small"
+        aw.lyrics([self._line("(Look at me now)", 1.0, 2.0)], lambda t: "glide")
+        self.assertTrue(any(",adlib," in e and "LOOK AT ME NOW" in e for e in aw.events))
+        self.assertFalse(any(",glide," in e for e in aw.events))
+
 
 class RendererContractTests(unittest.TestCase):
     def test_time_and_transition_parsers(self):

@@ -15,8 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install test dependency
-        run: python -m pip install --disable-pip-version-check PyYAML
+      - name: Install test dependencies
+        # numpy + FFmpeg: the critique / trend / 3D tests build synthetic media and measure frames
+        run: python -m pip install --disable-pip-version-check PyYAML numpy
+      - name: Install FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
       - name: Compile Python sources
         run: python -m compileall -q skills/mv-maker/scripts
       - name: Run core tests
