@@ -106,7 +106,7 @@ readability, faces under text, look-alike neighbours, colour jumps; `refs/critiq
 **7. Final + delivery** (`setup.md`): `mv deliver <p>` renders every platform version and the short cut (first chorus,
 cut points on bar lines with audio fades; `short_cut:` or `--cut` to choose), SRT captions, thumbnails (open
 `refs/thumb_candidates.jpg`; redo with `mv thumbnail <p> --at m:ss`), credits + a description draft (write the text in
-the user's language), and runs `mv qa` on every file (black / frozen frames, A/V sync, loudness, limits) →
+the user's language), and runs `mv qa` on every file (black / frozen frames, sound vs song, cuts vs plan, shake on stills, loudness, limits) →
 `out/deliver.md`. Fix every QA warning before handing over. For short-form, offer `mv variants <p>` (A/B
 versions: 15 / 30 s / full x as-is / cold open on the peak, `--loop`) + `out/variants/variants.md` (what to compare).
 
