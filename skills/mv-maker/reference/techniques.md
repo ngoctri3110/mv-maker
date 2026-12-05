@@ -33,7 +33,7 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 | R-SLOWMO | Slow motion | Frozen moment, bridge, the key line | `speed: 0.5` (50/60 fps sources look best) | ✅ |
 | R-SPEED-RAMP | Speed ramp | A "whoosh" into a line, then slow | layer `ramp: [[0,1],[1.2,3],[2.2,0.4]]` (shot time, speed; interpolated) | ✅ |
 | R-FREEZE | Freeze frame + text | Emphasise one line / one look | layer `freeze: [at, hold]` + a caption | ✅ |
-| R-CARRY | Character freeze carry-over | The hero freezes, cut out with a white edge, while the world changes behind him, then he is released - edits, hype intros | shot `carry: 0.5` (MediaPipe) | ✅ |
+| R-CARRY | Character freeze carry-over | The hero freezes, cut out with a white edge, while the world changes behind him, then he is released - edits, hype intros | shot `carry: 0.5` (rembg, else MediaPipe) | ✅ |
 | R-TRAIL | Ghost trail | Speed and dance: echoes of the last frames trail the subject | `fx: [trail:6]` | ✅ |
 | R-SMOOTH-SLOW | Optical-flow slow motion | Silky slow-mo from 24/30 fps footage | layer `speed: 0.4, smooth: true` (CPU heavy) | ✅ |
 | R-HANDHELD | Handheld drift | Intimate, documentary, lo-fi | `fx: [handheld]` (`handheld:0.5` subtler) | ✅ |
