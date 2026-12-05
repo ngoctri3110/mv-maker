@@ -81,7 +81,7 @@ Images are allowed as sources (stills; combine with `zoom` for Ken Burns).
 | `velocity` | velocity edit: `true` or `{slow: 0.35, fast: 2.2, every: 1}` - slow motion on each beat, fast between (needs `mv analyze`) |
 | `camera` | shot-level virtual camera on the whole composition (same moves as the layer `camera`) - e.g. a slow push on a full poster with `layout: fit_blur` |
 | `behind` | `true` = text / lyrics pass BEHIND the person in this shot (MediaPipe matte; `mv doctor --install segment`) |
-| `carry` | character freeze: the person in the LAST frame of the previous shot is cut out (MediaPipe), held frozen with a white edge over the start of this shot, then released (pops bigger + fades). `0.5` = hold seconds, or `{hold, release: 0.22, edge: "#FFFFFF"}` |
+| `carry` | character freeze: the person in the LAST frame of the previous shot is cut out (rembg BiRefNet when `mv doctor --install cutout` was run - clean hair / hands - else MediaPipe; `MV_SEGMENT=mediapipe` forces MediaPipe), held frozen with a white edge over the start of this shot, then released (pops bigger + fades). `0.5` = hold seconds, or `{hold, release: 0.22, edge: "#FFFFFF"}` |
 | `layout` | `full` · `split_v` (top/bottom) · `split_h` (left/right) · `split_3v` (3 rows) · `pip` · `fit_blur` (whole source frame centred on its own blurred copy) · `poster` (cover card + blurred cover bg + player UI + lyric panel) |
 | `fit_bg` | `fit_blur` background: `blur` (default) or `black` = cinema bars, the source keeps its own aspect (a 2.39:1 MV in 16:9); also top-level for every shot |
 | `lyric_style` | per-shot override of the lyric style for lines starting inside this shot; `none` = those lines stay off the picture (`mv srt` / `deliver` captions still include them) |

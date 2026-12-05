@@ -532,9 +532,9 @@ def _rgb(c: str) -> tuple[float, float, float]:
 
 
 def _render_gl(src, cols, w, h, fps, frames, t0, music, ss, mb, speed, react, seed, cost, out: Path):
+    ctx = context()   # first: without ModernGL this raises Unavailable (-> FFmpeg fallback), not ImportError
     import moderngl
     import numpy as np
-    ctx = context()
     try:
         prog = ctx.program(vertex_shader=VERT, fragment_shader=HEADER + src)
     except moderngl.Error as e:

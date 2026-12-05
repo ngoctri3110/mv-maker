@@ -299,8 +299,9 @@ def person_matte(video: Path, dst: Path, fps: int, w: int, h: int, threshold: fl
 
 def subject_cutout(video: Path, dst: Path, w: int, h: int, edge: str = "#FFFFFF", at_end: bool = True,
                    threshold: float = 0.5) -> Path:
-    """The person in the last (or first) frame of a rendered shot, cut out with MediaPipe onto a transparent
-    w x h PNG with a coloured edge - the frozen character carried over the next shot (`carry:`)."""
+    """The person in the last (or first) frame of a rendered shot, cut out onto a transparent w x h PNG with a
+    coloured edge - the frozen character carried over the next shot (`carry:`). rembg (BiRefNet portrait) when its
+    model is installed - clean hair and hands - else MediaPipe."""
     if dst.exists() and dst.stat().st_mtime >= video.stat().st_mtime:
         return dst
     import cv2
@@ -310,7 +311,7 @@ def subject_cutout(video: Path, dst: Path, w: int, h: int, edge: str = "#FFFFFF"
     r = subprocess.run(["ffmpeg", "-v", "error", *grab, "-i", str(video), "-frames:v", "1", "-vf", f"scale={w}:{h}",
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True)
     rgb = np.frombuffer(r.stdout[: w * h * 3], np.uint8).reshape(h, w, 3)
-    m = _segmenter()(rgb)
+    m = cutout_segmenter()(rgb)
     a = (np.clip((m - threshold) * 6 + 0.5, 0, 1) * 255).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats((a > 127).astype(np.uint8))
     if n > 2:   # the hero only: the biggest blob (a coat on a rack or a passer-by would be cut out too)
@@ -353,6 +354,69 @@ def _segmenter():
                            "(mv doctor --install segment)")
     model = sol.SelfieSegmentation(model_selection=1)
     return lambda rgb: model.process(rgb).segmentation_mask
+
+
+# rembg: a sharper matte for ONE frame (`carry:` cut-outs). Not used for `behind:` - per-frame masks with no temporal
+# smoothing flicker at the edges, and BiRefNet takes seconds per frame on a CPU. Models live in the skill's tools/
+# folder and are only fetched by `mv doctor --install cutout`, never in the middle of a render.
+REMBG_MODEL = "birefnet-portrait"     # MIT weights, ~930 MB; MV_REMBG_MODEL=u2net_human_seg (~170 MB) for a lighter one
+
+
+def rembg_model() -> str:
+    return os.environ.get("MV_REMBG_MODEL") or REMBG_MODEL
+
+
+def _rembg_home(skill_dir: Path | None = None) -> None:
+    """Point rembg at SKILL_DIR/tools/rembg unless the user already chose a home (U2NET_HOME / REMBG_HOME)."""
+    if not (os.environ.get("U2NET_HOME") or os.environ.get("REMBG_HOME")):
+        os.environ["U2NET_HOME"] = str((skill_dir or Path(__file__).resolve().parent.parent) / "tools" / "rembg")
+
+
+def rembg_ready(skill_dir: Path | None = None, model: str | None = None) -> bool:
+    """rembg importable AND its model already on disk (so using it can never trigger a download)."""
+    import importlib.util
+    if importlib.util.find_spec("rembg") is None:
+        return False
+    _rembg_home(skill_dir)
+    try:
+        from rembg.sessions import sessions_class
+    except Exception:
+        return False
+    name = model or rembg_model()
+    cls = next((c for c in sessions_class if c.name() == name), None)
+    return cls is not None and cls.resolve_existing(f"{name}.onnx") is not None
+
+
+def install_rembg_model(skill_dir: Path | None = None, model: str | None = None) -> None:
+    _rembg_home(skill_dir)
+    from rembg.bg import download_models
+    download_models((model or rembg_model(),))
+
+
+_REMBG: dict = {}
+
+
+def _rembg_segmenter(model: str | None = None):
+    """rembg person mask -> fn(rgb uint8 HxWx3) -> float mask 0..1 (same contract as _segmenter)."""
+    import numpy as np
+    from rembg import new_session, remove
+    name = model or rembg_model()
+    if name not in _REMBG:
+        _REMBG[name] = new_session(name)
+    sess = _REMBG[name]
+    return lambda rgb: np.asarray(remove(rgb, session=sess, only_mask=True), np.float32).reshape(rgb.shape[:2]) / 255.0
+
+
+def cutout_segmenter():
+    """The best installed segmenter for a single frame: rembg when its model is on disk, else MediaPipe.
+    MV_SEGMENT=mediapipe forces the old one."""
+    if os.environ.get("MV_SEGMENT", "").lower() != "mediapipe" and rembg_ready():
+        return _rembg_segmenter()
+    try:
+        return _segmenter()
+    except RuntimeError as e:
+        raise RuntimeError(f"`carry:` needs a person segmenter: mv doctor --install cutout (rembg) or segment "
+                           f"(MediaPipe) - {e}") from e
 
 
 # ----------------------------------------------------------------------------------------------- stills: details + depth

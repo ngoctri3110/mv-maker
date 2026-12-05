@@ -4,6 +4,10 @@
 
 ### Added
 
+- `carry:` cut-outs use rembg (BiRefNet portrait, MIT weights) when `mv doctor --install cutout` has put it
+  and its model in the skill's `tools/` folder - sharper hair and hands than MediaPipe, and `carry:` now works on
+  Python 3.13+. Never downloads during a render; `MV_REMBG_MODEL` picks another model, `MV_SEGMENT=mediapipe` the
+  old one. `behind:` stays on MediaPipe (per-frame rembg masks flicker).
 - `mv critique`: watches the rendered edit - picture activity vs the song's energy per shot (static on loud, busy on
   quiet), dead stretches, the 3-second hook, lyric readability (the burned-in text found by comparing the final frame
   with the cached shot; glyph contrast counting outlines / boxes, busy backgrounds), lyrics over faces, look-alike
@@ -52,6 +56,8 @@
 
 ### Fixed
 
+- GPU shader backgrounds without ModernGL installed: the render crashed on `import moderngl` instead of falling back
+  to the FFmpeg background (the context check now runs first).
 - `song_start` other than 0: beats and lyric timing (both timed on the audio file) are now shifted to the storyboard
   timeline, so beat cuts, `beat_fx`, velocity edits, `lyric_beat`, the edit check and lyrics stay in sync.
 - A hung FFmpeg no longer stalls a render: a command whose output file stops growing for 5 minutes

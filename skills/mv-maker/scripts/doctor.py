@@ -248,6 +248,12 @@ def build(run_bench: bool = True) -> dict:
     if not py["segment"] and sys.version_info < (3, 13):
         rec("segment", "optional", "Text behind the person (`behind: true` on a shot): MediaPipe person segmentation, "
             "~40 MB, CPU is fine.", auto="pip install mediapipe==0.10.14")
+    if sys.version_info >= (3, 11) and not FG.rembg_ready(SKILL_DIR):
+        rec("cutout", "optional", "Cleaner person cut-outs for `carry:` (character freeze): rembg with the BiRefNet portrait "
+            f"model ({FG.rembg_model()}, MIT weights, ~930 MB into the skill's tools/ folder; set MV_REMBG_MODEL="
+            "u2net_human_seg for a ~170 MB one). Hair and hands keep their edges where MediaPipe smears them; "
+            "also works on Python 3.13+ where MediaPipe does not. ~10-20 s per cut-out on a CPU (cached).",
+            auto="pip install rembg[cpu] + download the model")
     if not py["match"]:
         size = "~3 GB (PyTorch CUDA) + model 1.5-4.5 GB" if has_nvidia else "~0.8 GB (PyTorch CPU) + model ~1.5 GB"
         rec("match", "recommended", "Semantic footage matching (SigLIP 2, free, local): rank online candidates and find the "
@@ -387,6 +393,9 @@ def install(ids: list[str]) -> None:
         # transformers 5 returns ModelOutput from get_image_features (SigLIP breaks): stay on 4.x
         cmds["match-libs"] = pip + ["transformers>=4.49,<5", "pillow", "sentencepiece", "protobuf"]
         ids = [i for i in ids if i != "match"] + ["match", "match-libs"]
+    cutout = "cutout" in ids
+    if cutout:   # rembg (its CPU onnxruntime is the one faster-whisper already uses), then the model, at the end
+        cmds["cutout"] = pip + ["rembg[cpu]"]
     for i in ids:
         if i == "fonts":
             LY.download_fonts()
@@ -396,3 +405,12 @@ def install(ids: list[str]) -> None:
                 print(f"[mv] {i} failed")
         else:
             print(f"[mv] '{i}' is a system-level change - run its manual step from `mv doctor` (with the user's OK)")
+    if cutout:
+        import importlib
+        import footage as FG  # same folder
+        importlib.invalidate_caches()
+        try:
+            FG.install_rembg_model(SKILL_DIR)
+            print(f"[mv] rembg model {FG.rembg_model()} ready - `carry:` cut-outs now use it")
+        except Exception as e:   # pip failed above, or the download did
+            print(f"[mv] cutout model failed: {e}")
