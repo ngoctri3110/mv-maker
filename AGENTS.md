@@ -21,7 +21,8 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
   (ModernGL GPU shader backgrounds + the per-frame music drivers: beat pulse, beat clock, band energies), `scripts/blender.py`
   (finds / installs Blender, renders `blender:` 3D sources per shot; the scene builder that runs inside Blender is
   `blender/scenes.py` - bpy only, keep it working on Blender 4.2-4.5 LTS), `scripts/assist.py` (proof sheet, `mv context` digest, plan.yaml expansion),
-  `scripts/match.py` (SigLIP 2 footage matching), `scripts/platforms.py` (platform specs/checks), `scripts/deliver.py` (QA, SRT, thumbnails, short cuts), `scripts/style.py` (audio style hints / genre model), `scripts/footage.py` (colour match, tracking, stabilise,
+  `scripts/match.py` (SigLIP 2 footage matching), `scripts/platforms.py` (platform specs/checks), `scripts/deliver.py` (QA, SRT, thumbnails, short cuts), `scripts/style.py` (audio style hints / genre model), `scripts/faces.py` (face detection: YuNet
+  from `models/`, Haar fallback, frontal check from landmarks), `scripts/footage.py` (colour match, tracking, stabilise,
   upscale, person matte), `scripts/live.py` (vocal stems, phrase starts, offsets between uploads, lip matching of live
   clips), `scripts/ctc.py` (whole-song CTC forced alignment of known lyrics), `scripts/editcheck.py`
   (genre edit check, data in `reference/genres.yaml`), `scripts/doctor.py` (machine check; never installs without `--install`) and
