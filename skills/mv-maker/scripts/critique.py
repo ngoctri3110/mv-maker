@@ -191,15 +191,11 @@ FACE_NOTE: list[str] = []
 
 
 def faces(img) -> list[tuple[int, int, int, int]]:
-    """Face boxes (x, y, w, h): OpenCV's Haar cascade when the build has it, else MediaPipe (mv doctor --install
-    segment), else none (the face check is then skipped and noted)."""
-    import cv2
-    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
-        c = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if not c.empty():
-            g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
-            return [tuple(int(v) for v in f) for f in
-                    c.detectMultiScale(g, 1.12, 6, minSize=(max(24, g.shape[1] // 14),) * 2)]
+    """Face boxes (x, y, w, h) in an RGB frame: faces.py (YuNet, else Haar) when OpenCV has a detector, else MediaPipe
+    (mv doctor --install segment), else none (the face check is then skipped and noted)."""
+    import faces as F
+    if F.backend():
+        return [f.box for f in F.detect(img, rgb=True, min_size=max(24, img.shape[1] // 14))]
     try:
         import mediapipe as mp
         with mp.solutions.face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.5) as fd:

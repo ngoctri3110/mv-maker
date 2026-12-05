@@ -309,7 +309,7 @@ def is_direct(url: str, provider: str | None) -> bool:
 
 # ----------------------------------------------------------------------------------------------- own footage
 def score_scenes(video: Path, max_scenes: int = 40) -> list[dict]:
-    """Scene cuts + per-scene quality: sharpness (Laplacian), motion, brightness, faces (Haar). Higher score = better."""
+    """Scene cuts + per-scene quality: sharpness (Laplacian), motion, brightness, faces (faces.py). Higher score = better."""
     import cv2
     from scenedetect import AdaptiveDetector, detect
     scenes = [(s.get_seconds(), e.get_seconds()) for s, e in detect(str(video), AdaptiveDetector())]
@@ -318,9 +318,7 @@ def score_scenes(video: Path, max_scenes: int = 40) -> list[dict]:
     if not scenes:
         step = 4.0
         scenes = [(t, min(dur, t + step)) for t in [i * step for i in range(int(dur // step) + 1)] if min(dur, t + step) - t > 0.8]
-    face = None  # Haar face detector exists in OpenCV 4 only; without it the face term is simply 0
-    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
-        face = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    import faces as F   # YuNet, else Haar; without a detector the face term is simply 0
     out = []
     for s, e in scenes[:max_scenes]:
         if e - s < 0.6:
@@ -340,8 +338,7 @@ def score_scenes(video: Path, max_scenes: int = 40) -> list[dict]:
             if prev is not None:
                 motion.append(float(cv2.absdiff(g, prev).mean()))
             prev = g
-            if face is not None:
-                faces = max(faces, len(face.detectMultiScale(g, 1.2, 5, minSize=(40, 40))))
+            faces = max(faces, len(F.detect(g, min_size=40)))
         if not vals:
             continue
         sharp = sum(v[0] for v in vals) / len(vals)

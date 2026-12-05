@@ -129,11 +129,9 @@ def frame_score(img_path: Path) -> float:
     b, gr, r = [im[:, :, k].astype(float) for k in range(3)]
     rg, yb = abs(r - gr), abs(0.5 * (r + gr) - b)
     colour = min(1.0, ((rg.std() ** 2 + yb.std() ** 2) ** 0.5 + 0.3 * (rg.mean() ** 2 + yb.mean() ** 2) ** 0.5) / 90)
-    faces = 0
-    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
-        c = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if not c.empty():
-            faces = len(c.detectMultiScale(cv2.resize(g, (320, int(320 * g.shape[0] / g.shape[1]))), 1.15, 5, minSize=(24, 24)))
+    import faces as F
+    sm = cv2.resize(im, (480, max(2, int(480 * im.shape[0] / im.shape[1]))))
+    faces = sum(1.0 if f.frontal else 0.5 for f in F.detect(sm, min_size=24))   # a face looking at you stops the scroll
     return round(0.35 * sharp + 0.2 * expo + 0.15 * contrast + 0.15 * colour + 0.15 * min(1, faces), 4)
 
 

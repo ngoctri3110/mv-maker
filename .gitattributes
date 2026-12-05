@@ -6,3 +6,4 @@ skills/mv-maker/mv text eol=lf
 *.ps1 text eol=crlf
 *.jpg binary
 *.png binary
+*.onnx binary

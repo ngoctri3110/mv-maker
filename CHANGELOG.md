@@ -19,6 +19,15 @@
 - lyrics.yaml `style:` per line (over the shot's `lyric_style`); `glint` reads `emph:`.
 - `lyric_mirror.smear` - horizontal blur of the reflection (wet road).
 
+### Changed
+
+- Face detection moved to `scripts/faces.py`: OpenCV's YuNet (230 KB ONNX in `skills/mv-maker/models`, MIT) instead
+  of the Haar cascades, which stay as the fallback. Finds small, tilted and side-on faces (8 vs 2 on sampled frames
+  of a real MV, ~3x faster) and gives landmarks, so a face looking at the camera wins: the reframe tracker follows the
+  singer rather than a bigger turned-away head, and thumbnail scoring counts a turned face as half. Used by reframe,
+  `mv critique` (lyrics over a face), thumbnail scoring, scene scoring, detail push-ins and cut-outs. `mv doctor`
+  reports which detector runs.
+
 ### Fixed
 
 - `mv align --ctc` with the English model: letters are looked up in upper case (the model's vocabulary), weak-line
