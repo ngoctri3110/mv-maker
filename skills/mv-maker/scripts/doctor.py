@@ -317,9 +317,12 @@ def print_report(d: dict) -> None:
         import shader as SH  # same folder
         g = SH.probe()
         print(f"Shaders   {'GPU ' + g['renderer'] if g['ok'] else 'NOT AVAILABLE - ' + g['why']}")
+    if py["modules"].get("cv2"):
+        import faces as FC  # same folder
+        print(f"Faces     {({'yunet': 'YuNet (landmarks, turned faces)', 'haar': 'Haar cascade only (OpenCV < 4.5.4 or model file missing)'}).get(FC.backend(), 'no detector in this OpenCV build')}")
     import blender as BL  # same folder
     b = BL.find(SKILL_DIR)
-    print(f"Blender   {(BL.version(b) or '?') + ' · ' + str(b) if b else 'not installed (optional: 3D scenes)'}"
+    print(f"Blender  {(BL.version(b) or '?') + ' · ' + str(b) if b else 'not installed (optional: 3D scenes)'}"
           + (f" · VRM Add-on {BL.VRM_ADDON[0]}" if b and BL.has_vrm(SKILL_DIR) else ""))
     print(f"Profile   tier={pr['tier']} · render encoder={pr['encoder']} · jobs={pr['jobs']} · whisper={pr['whisper_model']}"
           + (f" · ~{pr['est_final_minutes_per_4min_song']} min per 4-min 1080p final" if pr.get("est_final_minutes_per_4min_song") else ""))

@@ -119,15 +119,11 @@ def lut_filter(spec: str, lut_dir: Path, root: Path) -> tuple[str, Path]:
 # ----------------------------------------------------------------------------------------------- 2. subject tracking
 def track_subject(f: Path, start: float, dur: float, step: float = 0.25) -> list[tuple[float, float, float]]:
     """Subject centre over time -> [(t_from_start, x, y)] in 0..1, smoothed. Faces first (frontal + profile), else the
-    centre of motion, else the frame centre. Used to slide a 9:16 crop window through 16:9 footage."""
+    centre of motion, else the frame centre. Used to slide a 9:16 crop window through 16:9 footage. A face looking at
+    the camera beats a bigger one turned away (the singer, not the dancer's cheek in the foreground)."""
     import cv2
+    import faces as F
     cap = cv2.VideoCapture(str(f))
-    cascades = []
-    if hasattr(cv2, "data") and hasattr(cv2, "CascadeClassifier"):  # some OpenCV builds lack Haar: motion only
-        for n in ("haarcascade_frontalface_default.xml", "haarcascade_profileface.xml"):
-            c = cv2.CascadeClassifier(cv2.data.haarcascades + n)
-            if not c.empty():
-                cascades.append(c)
     pts, prev = [], None
     t = 0.0
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -143,14 +139,11 @@ def track_subject(f: Path, start: float, dur: float, step: float = 0.25) -> list
         sm = cv2.resize(fr, (320, max(2, int(320 * h0 / w0))))
         g = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY)
         H, W = g.shape
-        best = None
-        for c in cascades:
-            for (x, y, w, h) in c.detectMultiScale(g, 1.15, 4, minSize=(18, 18)):
-                if best is None or w * h > best[2] * best[3]:
-                    best = (x, y, w, h)
-        if best is not None:
-            x, y, w, h = best
-            pts.append((t, (x + w / 2) / W, (y + h / 2) / H, 1.0))
+        fs = F.detect(sm, min_size=12, profile=True)
+        if fs:
+            best = max(fs, key=lambda fc: fc.area * (1.0 if fc.frontal else 0.4))
+            cx, cy = best.centre
+            pts.append((t, cx / W, cy / H, 1.0))
         elif prev is not None:
             d = cv2.absdiff(g, prev)
             _, m = cv2.threshold(cv2.GaussianBlur(d, (9, 9), 0), 18, 255, cv2.THRESH_BINARY)
@@ -319,12 +312,10 @@ def subject_cutout(video: Path, dst: Path, w: int, h: int, edge: str = "#FFFFFF"
         keep = cv2.dilate((lab == big).astype(np.uint8), np.ones((9, 9), np.uint8))
         a = (a * keep).astype(np.uint8)
     # whatever touches the hero (a coat on a rack, a dancer) joins his blob: keep a body-wide band around his face
-    fc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml") \
-        if hasattr(cv2, "data") else None
-    faces = fc.detectMultiScale(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), 1.1, 5, minSize=(w // 30, w // 30)) \
-        if fc is not None and not fc.empty() else ()
-    if len(faces):
-        fx, fy, fw, fh = max(faces, key=lambda f: f[2] * f[3])
+    import faces as F
+    faces = F.detect(rgb, rgb=True, min_size=w // 30)
+    if faces:
+        fx, fy, fw, fh = faces[0].box
         band = np.zeros_like(a)
         x0, x1 = max(0, int(fx + fw / 2 - 2.0 * fw)), min(w, int(fx + fw / 2 + 2.0 * fw))
         band[max(0, int(fy - 0.8 * fh)):, x0:x1] = 1
@@ -434,11 +425,10 @@ def detail_points(img: Path, n: int = 5) -> list[tuple[float, float, float, str]
     g = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY)
     H, W = g.shape
     out = []
-    if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
-        c = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if not c.empty():
-            for (x, y, fw, fh) in sorted(c.detectMultiScale(g, 1.1, 5, minSize=(20, 20)), key=lambda r: -r[2] * r[3])[:2]:
-                out.append(((x + fw / 2) / W, (y + fh / 2) / H, round(min(3.0, max(1.6, 0.35 * W / fw)), 1), "face"))
+    import faces as F
+    for fc in F.detect(sm, min_size=20)[:2]:
+        cx, cy = fc.centre
+        out.append((cx / W, cy / H, round(min(3.0, max(1.6, 0.35 * W / fc.w)), 1), "face"))
     lap = np.abs(cv2.Laplacian(g, cv2.CV_64F))
     lab = cv2.cvtColor(sm, cv2.COLOR_BGR2LAB).astype(np.float64)
     sal = lap / (lap.mean() + 1e-6) + np.linalg.norm(lab - lab.reshape(-1, 3).mean(0), axis=2) / 40
