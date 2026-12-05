@@ -146,8 +146,8 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
 - **Fast iteration**: per-shot caching, proxy renders (540p), final render with x264, NVENC, QuickSync, AMF or VideoToolbox.
 - **Ready to publish in one command**: `mv deliver` renders each platform version and a short cut that starts and ends
   on a bar with audio fades, writes SRT captions, picks the best frame for a YouTube thumbnail / vertical cover with the
-  title in the MV's font, drafts the description with credits, and checks every file (black or frozen frames, A/V sync,
-  loudness and true peak, duration vs platform limits).
+  title in the MV's font, drafts the description with credits, and checks every file (black or frozen frames, sound against the
+  song and cuts against the plan, shake the render added to still shots, loudness and true peak, duration vs platform limits).
 - **Token-lean for the agent**: a 2k-token SKILL.md, `mv context` digests instead of whole reference files, a short
   `plan.yaml` expanded into every shot, `mv proof` (the whole edit in one image), `mv status` after a context reset and
   terse command output - roughly 60-70 % fewer tokens per MV at the same quality.

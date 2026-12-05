@@ -45,9 +45,11 @@ def probe(video: Path) -> dict:
 
 
 def scan(video: Path) -> str:
-    """One decode pass: black frames, frozen frames, EBU R128 loudness + true peak (log text to parse)."""
+    """One decode pass: black frames, frozen frames, scene changes (scdet, for the cut check in qacheck.py),
+    EBU R128 loudness + true peak (log text to parse)."""
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video),
-                        "-vf", "blackdetect=d=0.25:pix_th=0.10,freezedetect=n=0.003:d=0.8",
+                        "-vf", "blackdetect=d=0.25:pix_th=0.10,freezedetect=n=0.003:d=0.8,"
+                               "scdet=t=8,metadata=print:key=lavfi.scd.time",
                         "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     return r.stderr

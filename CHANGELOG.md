@@ -4,6 +4,17 @@
 
 ### Added
 
+- `mv qa` / `mv deliver` measure sync and render-made shake (`scripts/qacheck.py`):
+  - sound against the song: windows of the output's audio cross-correlated with the song where the storyboard says
+    they come from; a median offset or a spread over 40 ms fails;
+  - picture cuts against the plan: boundaries where the picture source really changes (an in-sync MV playing
+    through a boundary is no cut) are found with `scdet` within 3 frames; a median offset over 1.5 frames, or one
+    that grows 2+ frames along the file, fails;
+  - shake on still shots (camera move / Ken Burns), measured on the built shot files without lyrics: zoompan
+    rounding or a jerky camera path. Video footage is not judged - on a real MV the director's cranes, whips and
+    strobes read as shake.
+  - Idea from zhouxiaoka/autoclip's QA (MIT), no code copied.
+
 - Template `lv-mirror` (themes `candy`, `night`), modelled on TikTok mirror lyric edits:
   - `lyric_style: shine` - letters fade in one after another as sung over a glow layer (only alpha is animated per
     letter, NFC-normalised so Vietnamese marks stay on their letter).

@@ -87,6 +87,7 @@ import footage as FG  # noqa: E402
 import shader as SH  # noqa: E402
 import blender as BL  # noqa: E402
 import deliver as DL  # noqa: E402
+import qacheck as QC  # noqa: E402
 import threading  # noqa: E402
 
 RT.apply_runtime_env()  # FFmpeg chosen with `mv doctor --use-ffmpeg` (this process only)
@@ -1846,6 +1847,8 @@ class Renderer:
                "-/filter_complex", "assemble.filter", "-map", "[vout]", *a_map, *enc,
                "-r", str(self.fps), "-color_range", "tv", "-movflags", "+faststart", "-t", f"{total:.3f}", str(out)]
         run(cmd, cwd=self.dir)
+        if p.sb.get("_cut_range"):
+            _save_cut_range(p, str(p.sb["slug"]), p.sb["_cut_range"])
         return out
 
     def encoder_args(self) -> list[str]:
@@ -3450,10 +3453,33 @@ def _intended(p: "Project", offset: float):
     return ok
 
 
+CUTS_FILE = "cuts.json"
+
+
+def _save_cut_range(p: "Project", key: str, rng) -> None:
+    """build/cuts.json: exact song range of each cut render, by its slug (<slug>_cutA-B)."""
+    f = p.build / CUTS_FILE
+    cur = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    cur[key] = [float(rng[0]), float(rng[1])]
+    p.build.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(cur, indent=1), encoding="utf-8")
+
+
+def _cut_range(p: "Project", name: str) -> tuple[float, float] | None:
+    """Song range of a cut render from its file name: the exact one mv render recorded, else the whole seconds in
+    the name (older renders)."""
+    m = re.search(r"^(.*_cut(\d+)-(\d+))_", name)
+    if not m:
+        return None
+    f = p.build / CUTS_FILE
+    rec = (json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}).get(m.group(1))
+    return (float(rec[0]), float(rec[1])) if rec else (float(m.group(2)), float(m.group(3)))
+
+
 def _qa_file(p: "Project", f: Path) -> list[str]:
-    m = re.search(r"_cut(\d+)-(\d+)_", f.name)
-    offset = float(m.group(1)) - tsec(p.shots[0]["start"]) if m else 0.0
-    expect = (float(m.group(2)) - float(m.group(1))) if m else tsec(p.shots[-1]["end"]) - tsec(p.shots[0]["start"])
+    m = _cut_range(p, f.name)
+    offset = m[0] - tsec(p.shots[0]["start"]) if m else 0.0
+    expect = (m[1] - m[0]) if m else tsec(p.shots[-1]["end"]) - tsec(p.shots[0]["start"])
     aspect = re.search(r"_(\d+x\d+)\.mp4$", f.name)
     fmt = aspect.group(1).replace("x", ":") if aspect else str(p.sb.get("format", "9:16"))
     max_sec = None
@@ -3461,14 +3487,85 @@ def _qa_file(p: "Project", f: Path) -> list[str]:
         data = PL.load()
         lims = [data[k]["max_sec"] for k in PL.expand(p.sb["platforms"]) if data[k]["format"] == fmt]
         max_sec = min(lims) if lims else None
-    res = DL.parse_scan(DL.scan(f))
-    w = DL.qa_report(DL.probe(f), res, expect, _shot_at(p, offset), _intended(p, offset), max_sec)
-    if m and abs(expect - round(expect)) > 0.6:
-        pass
+    log = DL.scan(f)
+    res = DL.parse_scan(log)
+    info = DL.probe(f)
+    w = DL.qa_report(info, res, expect, _shot_at(p, offset), _intended(p, offset), max_sec)
+    w += _qa_sync(p, f, info, offset, expect, QC.parse_scenes(log))
     print(f"[mv] {f.name}: {res['lufs']} LUFS, true peak {res['true_peak']} dBFS - "
           + (f"{len(w)} issue(s)" if w else "OK"))
     for x in w:
         print(f"  ⚠ {x}")
+    return w
+
+
+def _qa_sync(p: "Project", f: Path, info: dict, offset: float, total: float, scenes: list[float]) -> list[str]:
+    """Sound against the song, picture cuts against the plan, render-made shake on still shots (qacheck.py).
+    Only for files mv render wrote (<slug>[_cutA-B]_<mode>_<WxH>.mp4): one contiguous stretch of the storyboard."""
+    w = []
+    named = re.search(r"_(proxy|final)_(\d+)x(\d+)\.mp4$", f.name)
+    if not named or f.parent.resolve() != p.out.resolve():
+        print("[mv]   sync / jitter: skipped (not a storyboard render - variants join or loop several stretches)")
+        return w
+    v = next((s for s in info.get("streams") or [] if s.get("codec_type") == "video"), {})
+    num, _, den = str(v.get("r_frame_rate") or "30/1").partition("/")
+    fps = float(num) / float(den or 1)
+    s0 = tsec(p.shots[0]["start"])
+    audio = p.root / str(p.sb.get("audio") or "")
+    if p.sb.get("audio") and audio.is_file() and any(s.get("codec_type") == "audio" for s in info.get("streams") or []):
+        ss = tsec(p.sb.get("song_start", 0)) + s0 + offset
+        pre = min(1.0, ss)
+        # the song is decoded from 0 and sliced here, not seeked: an -ss that lands off on a VBR mp3 would move the
+        # render and this reference the same way and the check would read 0
+        song = _pcm(audio, dur=ss + total + 1.0)[int((ss - pre) * 8000):]
+        offs = QC.window_offsets(_flux(song), _flux(_pcm(f)), int(round(pre * QC.FPS_FLUX)))
+        good = [o for _, o, pk in offs if pk >= 0.3]
+        print(f"[mv]   sound vs song: {len(good)}/{len(offs)} windows matched"
+              + (f", median {sorted(good)[len(good) // 2]:+.0f} ms" if good else ""))
+        w += [x for x in [QC.judge_audio(offs)] if x]
+    cl = str(p.sb.get("cut_lead") or "").strip()     # mv render moves picture cuts this much early
+    lead = (float(cl[:-1]) / fps if cl.endswith("f") else float(cl)) if cl else 0.0
+    planned = QC.visible_cuts(p.shots, s0, offset, lead, fps, parse_transition, tsec)
+    planned = [t for t in planned if 0.3 < t < total - 0.3]
+    pairs = QC.cut_offsets(scenes, planned, fps)
+    print(f"[mv]   picture cuts: {len(pairs)}/{len(planned)} source changes found"
+          + (f", median {sorted(o for _, o in pairs)[len(pairs) // 2]:+.1f} frames" if pairs else "")
+          + (f" (cut_lead {lead * 1000:.0f} ms)" if lead else ""))
+    w += [x for x in [QC.judge_cuts(pairs, len(planned))] if x]
+    # render-made shake: still-based shots, measured on the built shot files (no lyrics / overlays)
+    mode, ow, oh = named.group(1), int(named.group(2)), int(named.group(3))
+    lo, hi = s0 + offset, s0 + offset + total
+
+    def still(sid) -> bool:
+        if not sid or p.gen_spec(sid) or p.blender_opts(sid):
+            return False
+        fl = p.source_file(sid)
+        return fl is not None and fl.suffix.lower() in IMAGE_EXT
+
+    todo = [(i, sh) for i, sh in enumerate(p.shots)
+            if lo - 0.01 <= tsec(sh["start"]) and tsec(sh["end"]) <= hi + 0.01 and QC.still_shot(sh, still)]
+    checked = 0
+    for i, sh in todo:
+        sf = p.build / mode / "shots" / f"{i:03d}_{sh['id']}.mp4"
+        if not sf.exists():
+            continue
+        try:
+            sfps, sw, shh, dx, dy, rr = QC.shifts(sf)
+        except ImportError:
+            print("[mv]   jitter: skipped (needs numpy + OpenCV)")
+            break
+        if abs(sw / max(shh, 1) - ow / oh) > 0.02:
+            continue                                     # shots of another format: render this one again to check
+        checked += 1
+        # transitions drawn into the shot file: the previous one at its head, its own at its tail (+ xfade overlap)
+        pk, _, pd = parse_transition(p.shots[i - 1].get("transition", "cut")) if i else ("cut", "", 0.0)
+        kind, _, d = parse_transition(sh.get("transition", "cut"))
+        head = 0.15 + (pd if pk != "cut" else 0.0)
+        tail = 0.15 + (d * (2 if kind == "xfade" else 1) if kind != "cut" else 0.0)
+        w += [x for x in [QC.judge_shake(QC.shake_px(dx, dy, rr, sfps, head, tail), str(sh["id"]))] if x]
+    if todo:
+        print(f"[mv]   jitter: {checked}/{len(todo)} still shot(s) checked"
+              + ("" if checked else f" (no {mode} shot files of this format in {p.build / mode / 'shots'})"))
     return w
 
 
@@ -3604,7 +3701,8 @@ def cmd_deliver(a):
         made.append(srt)
     for c in cuts:
         m = re.search(r"_cut(\d+)-(\d+)_", c.name)
-        s2 = _write_srt(p, float(m.group(1)), float(m.group(2)), f"{slug}_cut{m.group(1)}-{m.group(2)}.srt") if m else None
+        rng = _cut_range(p, c.name)
+        s2 = _write_srt(p, rng[0], rng[1], f"{slug}_cut{m.group(1)}-{m.group(2)}.srt") if m and rng else None
         if s2 and s2 not in made:
             made.append(s2)
     cred = write_credits(p)
@@ -3684,10 +3782,11 @@ def cmd_genres(a):
               f"cut on {g.get('cut_on')} · presets: {', '.join(g.get('presets') or [])}")
 
 
-def _pcm(f: Path, sr: int = 8000):
+def _pcm(f: Path, sr: int = 8000, start: float | None = None, dur: float | None = None):
     import numpy as np
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
-                       capture_output=True)
+    cut = (["-ss", f"{start:.3f}"] if start else []) + (["-t", f"{dur:.3f}"] if dur else [])
+    r = subprocess.run(["ffmpeg", "-v", "error", *cut, "-i", str(f), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le",
+                        "-"], capture_output=True)
     if r.returncode != 0 or not r.stdout:
         die(f"no audio track in {f.name} (lip-sync matching needs the clip's own sound)")
     return np.frombuffer(r.stdout, dtype=np.float32)
@@ -4301,6 +4400,7 @@ def apply_cut(p: "Project", cut: str, snap: bool = True) -> tuple[float, float]:
     p.shots[:] = keep
     p._resolve_lipsync()
     p.sb["slug"] = f"{p.sb.get('slug') or p.root.name}_cut{int(a0)}-{int(b0)}"
+    p.sb["_cut_range"] = [round(a0, 3), round(b0, 3)]   # the name keeps whole seconds; bar snapping does not
     if a0 > 0.05:
         p.sb["audio_fade_in"] = max(float(p.sb.get("audio_fade_in") or 0), 0.25)
     if b0 < song_end - 0.05:
