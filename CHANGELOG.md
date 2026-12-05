@@ -4,6 +4,27 @@
 
 ### Added
 
+- Template `lv-mirror` (themes `candy`, `night`), modelled on TikTok mirror lyric edits:
+  - `lyric_style: shine` - letters fade in one after another as sung over a glow layer (only alpha is animated per
+    letter, NFC-normalised so Vietnamese marks stay on their letter).
+  - `lyric_flip` - the picture changes colour with every lyric line (gradient map or flat colour, cycled); the
+    lyric colour switches with it (accent on light backgrounds).
+  - `lyric_mirror` - the frame above a waterline reflected below it in rippling water (RGB `displace`), struck
+    harder on chorus beats.
+  - `mv demo lyric-mirror`.
+- Word-placed lyric styles `streak` (words overtake into place with speed lines), `rise` (staircase, last word
+  bounces in the accent), `glint` (star flare on the key word), `strike` (comma phrases slam in one by one, each hit
+  flips the picture colour and ripples the mirror water). Laid out with libass metrics (`fonts.ass_text_width`: libass
+  fits ascent + descent into the font size, so PIL widths run ~1.6x wide on tall fonts like Saira).
+- lyrics.yaml `style:` per line (over the shot's `lyric_style`); `glint` reads `emph:`.
+- `lyric_mirror.smear` - horizontal blur of the reflection (wet road).
+
+### Fixed
+
+- `mv align --ctc` with the English model: letters are looked up in upper case (the model's vocabulary), weak-line
+  report no longer crashes on unaligned lines, written words keep their spelling ("we'll", "feelin'"), and words the
+  model has no letters for ("đê") keep their place, sharing the gap between their timed neighbours instead of being
+  dropped from the line.
 - `carry:` cut-outs use rembg (BiRefNet portrait, MIT weights) when `mv doctor --install cutout` has put it
   and its model in the skill's `tools/` folder - sharper hair and hands than MediaPipe, and `carry:` now works on
   Python 3.13+. Never downloads during a render; `MV_REMBG_MODEL` picks another model, `MV_SEGMENT=mediapipe` the

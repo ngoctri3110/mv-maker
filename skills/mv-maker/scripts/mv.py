@@ -5,7 +5,7 @@ Run through the launcher next to SKILL.md: `mv` (macOS/Linux/Git-Bash) or `mv.cm
 
 Subcommands:
   doctor   [--quick] [--install ids] machine check + benchmark -> machine.json + install recommendations
-  demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|shaders|3d|all]
+  demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|lyric-mirror|shaders|3d|all]
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
   analyze  <project> [--lyrics]      tempo / beats / sections (+ whisper lyric timing)
@@ -473,6 +473,14 @@ class Project:
             die(f"slam_bg must be one of {sorted(LY.SLAM_BGS)}")
         if str(self.sb.get("lyric_adlib", "same")) not in LY.ADLIB_MODES:
             die(f"lyric_adlib must be one of {sorted(LY.ADLIB_MODES)}")
+        if self.sb.get("lyric_mirror"):
+            m = self.sb["lyric_mirror"] if isinstance(self.sb["lyric_mirror"], dict) else {}
+            ar = self.sb.get("lyric_area")
+            if ar and float(ar[3]) > float(m.get("axis", 0.58)):
+                print(f"[mv] WARN lyric_area reaches below the lyric_mirror waterline ({m.get('axis', 0.58)}): "
+                      "the reflection covers that part of the lyrics - keep lyric_area above it")
+        if self.sb.get("lyric_flip"):
+            parse_flip(self.sb["lyric_flip"], self.sb.get("palette"), self.sb.get("accent"))   # dies on a bad colour
         if self.sb.get("platforms"):
             try:
                 PL.expand(self.sb["platforms"])
@@ -533,6 +541,103 @@ class Project:
             tr = parse_transition(sh.get("transition", "cut"))
             if tr[0] == "xfade" and tr[2] >= (e - s):
                 die(f"{sid}: transition longer than the shot")
+
+
+def _lum(hexstr: str) -> float:
+    h = hexstr.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def parse_flip(spec, palette=None, accent=None) -> list[dict]:
+    """storyboard `lyric_flip` -> [{kind: none|map|solid, cols: [...], text: hex|None}], cycled per lyric line.
+    Entries: "none" (picture as is) · "#hex" / "$2" (gradient map black -> colour -> white over the picture) ·
+    ["#a", "#b"(, "#c")] (gradient map through those colours) · {solid: c} (flat colour) · any of these as a dict
+    with `text:` (that line's lyric colour; light backgrounds get the accent colour by default)."""
+    pal = list(palette or [])
+
+    def col(c) -> str:
+        c = str(c).strip()
+        if c.startswith("$"):
+            k = c[1:]
+            if k == "a":
+                return accent or "#FFD24D"
+            if k.isdigit() and 0 < int(k) <= len(pal):
+                return pal[int(k) - 1]
+            die(f"lyric_flip colour '{c}': palette has {len(pal)} colours")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+            die(f"lyric_flip colour '{c}' must be #RRGGBB or $1/$2/$3/$a")
+        return c
+
+    out = []
+    for e in spec if isinstance(spec, list) else [spec]:
+        d = dict(e) if isinstance(e, dict) else {"map": e}
+        text = col(d["text"]) if d.get("text") else None
+        if d.get("solid"):
+            ent = {"kind": "solid", "cols": [col(d["solid"])]}
+        elif d.get("map") in (None, "none", False):
+            ent = {"kind": "none", "cols": []}
+        elif isinstance(d["map"], list):
+            if not 2 <= len(d["map"]) <= 3:
+                die("lyric_flip: a gradient map has 2 or 3 colours")
+            ent = {"kind": "map", "cols": [col(c) for c in d["map"]]}
+        else:
+            ent = {"kind": "map", "cols": ["#000000", col(d["map"]), "#FFFFFF"]}
+        if text is None and ent["kind"] != "none":   # light background -> the lyric switches to the accent colour
+            light = ent["cols"][0] if ent["kind"] == "solid" else ent["cols"][len(ent["cols"]) // 2]
+            if _lum(light) > 0.6:
+                text = accent or "#FFD24D"
+        ent["text"] = text
+        out.append(ent)
+    return out
+
+
+def flip_windows(shown: list[tuple[float, float, int]], n: int, t_end: float) -> dict[int, list[tuple[float, float]]]:
+    """Each shown line's flip entry holds from the line's start until the next shown line starts (the last until
+    the end) -> {entry index: [(start, end), ...]} in song seconds."""
+    shown = sorted(shown)
+    wins: dict[int, list[tuple[float, float]]] = {i: [] for i in range(n)}
+    for k, (a, _, fi) in enumerate(shown):
+        b = shown[k + 1][0] if k + 1 < len(shown) else t_end
+        if b > a:
+            wins[fi].append((a, b))
+    return wins
+
+
+def flip_filter(ent: dict) -> str:
+    """One flip entry -> an RGB filter chain over the whole picture."""
+    if ent["kind"] == "solid":
+        return f"format=gbrp,drawbox=x=0:y=0:w=iw:h=ih:color=0x{ent['cols'][0].lstrip('#')}:t=fill"
+    cs = [[int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)] for c in ent["cols"]]
+    ch = []
+    for i in range(3):
+        if len(cs) == 2:
+            a, b = cs[0][i], cs[1][i]
+            ch.append(f"{a}+{b - a}*val/255")
+        else:
+            a, b, c = cs[0][i], cs[1][i], cs[2][i]
+            ch.append(f"if(lt(val,128),{a}+{b - a}*val/128,{b}+{c - b}*(val-128)/127)")
+    gray = "colorchannelmixer=.3:.59:.11:0:.3:.59:.11:0:.3:.59:.11"
+    return f"format=gbrp,{gray},lutrgb=r='{ch[0]}':g='{ch[1]}':b='{ch[2]}'"
+
+
+def mirror_cfg(sb: dict, W: int, H: int) -> dict | None:
+    """storyboard `lyric_mirror` -> {axis (px), ripple, beat, dim, smear} or None."""
+    m = sb.get("lyric_mirror")
+    if not m:
+        return None
+    m = m if isinstance(m, dict) else {}
+    axis = float(m.get("axis", 0.58))
+    if not 0.5 <= axis <= 0.9:
+        die("lyric_mirror.axis must be between 0.5 and 0.9 (share of the height where the water starts)")
+    beat = str(m.get("beat", "chorus"))
+    if beat not in ("chorus", "all", "none"):
+        die("lyric_mirror.beat must be chorus, all or none")
+    smear = float(m.get("smear", 0))
+    if not 0 <= smear <= 40:
+        die("lyric_mirror.smear must be between 0 and 40 (horizontal blur of the reflection, px at 1080p)")
+    return {"axis": int(H * axis) // 2 * 2, "ripple": float(m.get("ripple", 1.0)), "beat": beat,
+            "dim": float(m.get("dim", 0.7)), "smear": round(smear * H / 1080, 2)}
 
 
 def parse_transition(v) -> tuple[str, str, float]:
@@ -1443,6 +1548,8 @@ class Renderer:
                       f"font. Pick a font covering the lyric language (mv fonts list --lang ...).")
         safe = PL.safe_zone(sb["platforms"], str(sb.get("format", "9:16"))) if sb.get("platforms") else None
         aw = LY.AssWriter(W, H, font, display, sb.get("accent", "#FFD24D"), s0, t_end, typo, tfont, afont, safe)
+        mc = mirror_cfg(sb, self.W, self.H)
+        aw.water_y = mc["axis"] if mc else None       # strike rings spread on the waterline; credits move up
 
         default_anim = sb.get("caption_anim", "fade")
         for sh in self.p.shots:
@@ -1471,6 +1578,7 @@ class Renderer:
         # all lines go in so a shown line still ends where the next (hidden) line begins
         aw.adlib = str(sb.get("lyric_adlib", "same"))
         aw.slam_bg = str(sb.get("slam_bg", "white"))
+        aw.flips = parse_flip(sb.get("lyric_flip"), sb.get("palette"), sb.get("accent")) if sb.get("lyric_flip") else []
         aw.lyrics(self.p.lyric_lines(), style_for, area, geom["align"] if geom else None,
                   sb.get("lyric_highlight", "line"), sb.get("lyric_anim", default_anim),
                   lead=float(sb.get("lyric_lead", 0.15)))
@@ -1505,7 +1613,81 @@ class Renderer:
         aw.write(path)
         # slam_bg: knockout -> a second ASS with the letters only; assemble cuts them out of a white card
         self._knock = aw.write_knockout(self.dir / "knockout.ass")
+        self._flip = flip_windows(aw.shown, len(aw.flips), t_end) if aw.flips else {}
+        self._flip_entries = aw.flips
+        self._strikes = list(aw.strikes)
         return path
+
+    def flip_filters(self, acc: str, s0: float, graph: list[str]) -> str:
+        """lyric_flip: tint the picture under each lyric line (gradient map / solid colour), switching with the line."""
+        for k, (fl, wins) in enumerate(self._flip.items()):
+            ent = self._flip_entries[fl]
+            if ent["kind"] == "none" or not wins:
+                continue
+            on = "+".join(f"between(t,{a - s0:.3f},{b - s0 - 0.001:.3f})" for a, b in wins)
+            graph.append(f"[{acc}]split[fa{k}][fb{k}]")
+            graph.append(f"[fb{k}]{flip_filter(ent)}[ft{k}]")
+            graph.append(f"[fa{k}][ft{k}]overlay=enable='{on}'[fo{k}]")
+            acc = f"fo{k}"
+        return acc
+
+    def mirror_assets(self, mc: dict) -> list[Path]:
+        """Still maps for lyric_mirror (made once with FFmpeg, cached): a ripple pattern that scrolls (horizontal
+        offsets, periodic in y), a calm and a strong amplitude ramp (stronger further from the waterline) and a
+        darkening fade. -> [wave, calm, strong, fade]"""
+        W, H, hh = self.W, self.H, self.H - mc["axis"]
+        lam, amp = max(8, H // 36), max(3.0, H / 55 * mc["ripple"])
+        key = hashlib.sha1(json.dumps([W, H, mc]).encode()).hexdigest()[:10]
+        d = self.dir / "mirror"
+        d.mkdir(exist_ok=True)
+        ff = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i"]
+        specs = {
+            "wave": (f"nullsrc=s={W}x{hh + lam},format=gray",
+                     f"geq=lum='128+{amp:.2f}*sin(2*PI*Y/{lam}+1.3*sin(2*PI*X/{max(1, W // 3)}))'"),
+            "calm": (f"nullsrc=s={W}x{hh},format=gray", "geq=lum='120*(0.3+0.7*Y/H)'"),
+            "strong": (f"nullsrc=s={W}x{hh},format=gray", "geq=lum='255*(0.3+0.7*Y/H)'"),
+            "fade": (f"color=black:s={W}x{hh},format=rgba",
+                     f"geq=r=0:g=0:b=0:a='255*{min(1.0, max(0.0, mc['dim'])):.3f}*pow(Y/H,1.2)'"),
+        }
+        out = []
+        for name, (src, vf) in specs.items():
+            f = d / f"{name}_{key}.png"
+            if not f.exists():
+                run(ff + [src, "-vf", vf, "-frames:v", "1", str(f)])
+            out.append(f)
+        return out
+
+    def mirror_filters(self, acc: str, mc: dict, n_v: int, total: float, s0: float, graph: list[str]) -> str:
+        """Inputs n_v.. = wave, calm, strong, fade. displace runs in RGB (gbrp) so colour moves with the luma."""
+        W, H, ax = self.W, self.H, mc["axis"]
+        hh, lam = H - ax, max(8, H // 36)
+        speed = round(lam * 1.6, 2)   # ripples drift ~1.6 periods a second
+        graph.append(f"[{acc}]format=gbrp,split[mA][mB]")
+        blur = f"gblur=sigma={mc['smear']}:sigmaV=0.8" if mc.get("smear") else "gblur=sigma=0.8"   # smear: wet road
+        graph.append(f"[mB]crop={W}:{hh}:0:{ax - hh},vflip,{blur}[mR]")
+        graph.append(f"[{n_v}:v]format=gbrp,crop={W}:{hh}:0:'mod(t*{speed},{lam})'[mW]")
+        graph.append(f"[{n_v + 1}:v]format=gbrp[mCa]")
+        graph.append(f"[{n_v + 2}:v]format=gbrp[mSt]")
+        beats = []
+        if mc["beat"] != "none" and self.p.beats:
+            for sh in self.p.shots:
+                if mc["beat"] == "all" or EC.canon(str(sh.get("section", "")).lower()) == "chorus":
+                    a, b = tsec(sh["start"]), tsec(sh["end"])
+                    beats += [x - s0 for x in self.p.beats if a <= x < b]
+        beats = sorted(set(round(x, 3) for x in beats + [x - s0 for x in getattr(self, "_strikes", [])]))  # strike hits
+        if beats:   # on a beat the water is struck: the strong ramp for a quarter second
+            on = "+".join(f"between(t,{x:.3f},{x + 0.25:.3f})" for x in beats[:400])
+            graph.append(f"[mCa][mSt]overlay=enable='{on}'[mK]")
+        else:
+            graph.append("[mCa]null[mK]")
+            graph.append("[mSt]nullsink")
+        graph.append(f"color=c=0x808080:s={W}x{hh}:r={self.fps}:d={total:.3f},format=gbrp,split[mG1][mG2]")
+        graph.append("[mG1][mW][mK]maskedmerge[mX]")
+        graph.append("[mR][mX][mG2]displace=edge=mirror[mD]")
+        graph.append(f"[{n_v + 3}:v]format=rgba[mF]")
+        graph.append("[mD][mF]overlay=format=gbrp[mL]")
+        graph.append(f"[mA][mL]overlay=x=0:y={ax}:format=gbrp:eof_action=pass[mOut]")
+        return "mOut"
 
     def player_filters(self, cur: str, total: float, n_audio: int | None, graph: list[str]) -> tuple[str, str | None]:
         """Visualizer + progress bar + time labels for poster lyric videos. Returns (video label, audio label)."""
@@ -1621,6 +1803,8 @@ class Renderer:
             graph.append("[kcard][kb0][kmask]maskedmerge[kmix]")
             graph.append(f"[kb1][kmix]overlay=enable='{on}':shortest=1,format=yuv420p[kout]")
             acc = "kout"
+        if getattr(self, "_flip", None):   # lyric_flip: the picture under each line takes that line's colour
+            acc = self.flip_filters(acc, s0, graph)
         graph.append(f"[{acc}]subtitles=captions.ass:fontsdir=fonts,trim=duration={total:.3f}[subd]")
         acc = "subd"
         for i, sh in enumerate(p.shots):  # behind: true -> the person is cut out and laid back over the text
@@ -1633,6 +1817,13 @@ class Renderer:
             graph.append(f"[{n_v}:v][{n_v + 1}:v]alphamerge,setpts=PTS+{a0:.3f}/TB[bh{i}]")
             graph.append(f"[{acc}][bh{i}]overlay=eof_action=pass:enable='between(t,{a0:.3f},{tsec(sh['end']) - s0:.3f})'[bo{i}]")
             acc = f"bo{i}"
+        mc = mirror_cfg(p.sb, self.W, self.H)
+        if mc:   # lyric_mirror: the frame above the waterline, flipped, rippling below it (picture + lyrics)
+            n_v = len(shot_files) + (1 if a_args else 0) + extra.count("-i")
+            files = self.mirror_assets(mc)
+            for f in files:
+                extra += ["-loop", "1", "-framerate", str(self.fps), "-t", f"{total:.3f}", "-i", f"mirror/{f.name}"]
+            acc = self.mirror_filters(acc, mc, n_v, total, s0, graph)
         # limited (TV) range: a JPEG still as the first layer otherwise marks the whole file full-range yuvj420p
         graph.append(f"[{acc}]scale=out_range=tv,format=yuv420p,setparams=range=tv[vout]")
         if n_a is not None:
@@ -1849,7 +2040,7 @@ def whisper_words(audio: Path, model: str, lang: str):
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "lyric-edit", "pro", "genre-mv", "lyric-kinetic", "lyric-template", "shaders", "3d"]
+DEMOS = ["story", "blur", "lyric-poster", "lyric-styles", "lyric-edit", "pro", "genre-mv", "lyric-kinetic", "lyric-template", "lyric-mirror", "shaders", "3d"]
 DEMO_ASSETS = {"singer_live": "bars", "A": "bars", "fans_light": "fractal", "B": "fractal",
                "memory_overlay": "photo", "C": "photo", "poster": "poster", "perf": "perf", "story": "fractal",
                "detail": "photo"}
@@ -1918,7 +2109,7 @@ def cmd_demo(a):
                 if kind:
                     ext = ".png" if kind in ("photo", "poster") else ".mp4"
                     make_demo_asset(kind, root / "sources" / f"{sid}{ext}")
-            if name != "lyric-template" and (sb.get("genre") or sb.get("lyric_beat") or name in ("shaders", "3d") or any(sh.get("beat_fx") or sh.get("velocity") for sh in sb.get("shots") or [])):
+            if name != "lyric-template" and (sb.get("genre") or sb.get("lyric_beat") or name in ("shaders", "3d", "lyric-mirror") or any(sh.get("beat_fx") or sh.get("velocity") for sh in sb.get("shots") or [])):
                 cmd_analyze(argparse.Namespace(project=str(root), audio=None, lyrics=False, model="medium",
                                                language="vi", sections=None))
             if "perf" in (sb.get("sources") or {}):
@@ -2063,7 +2254,7 @@ def cmd_align(a):
         for n in CTC.fix_repeats(out, conf):
             print(f"[mv] {n}")
         for i, l in enumerate(out):
-            if conf.get(i, 0) < CTC.WEAK:
+            if conf.get(i, float("-inf")) < CTC.WEAK:  # no letter the model knows -> not aligned at all
                 l["match"] = 0.0                       # listed below as weakly matched
     elif segs:
         out, ratio = LY.align_lines(lines, segs)
@@ -2089,7 +2280,8 @@ def cmd_align(a):
               + " (--verbose lists every line)")
     for l in show:
         m = f"  (match {l['match']:.0%})" if "match" in l else ""
-        print(f"     {fmt_t(l['start'])} - {fmt_t(l['end'])}  {l['text']}{m}")
+        span = f"{fmt_t(l['start'])} - {fmt_t(l['end'])}" if "start" in l else "  not aligned  "
+        print(f"     {span}  {l['text']}{m}")
     for l in out:
         l.pop("match", None)
     dst = root / "lyrics.yaml"

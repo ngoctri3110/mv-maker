@@ -1,0 +1,13 @@
+# lv-mirror lyric template: letters shine in as sung, the scene changes colour with every line (lyric_flip) and
+# everything is reflected in rippling water (lyric_mirror) that is struck on the chorus beats. Landscape, like the
+# TikTok lyric edits it is modelled on. Demo lyrics are Vietnamese to show diacritics.
+title: "Demo: mirror lyrics"
+slug: lyric-mirror
+lang: en
+audio: audio/song.mp3
+format: "16:9"
+preset: lv-mirror
+lyrics_file: lyrics.yaml
+shots:
+  - {id: M1, start: 0, end: 12, section: verse}
+  - {id: M2, start: 12, end: 24, section: chorus}

@@ -111,6 +111,8 @@ Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the c
 | K-KNOCKOUT | Footage inside giant letters | The title or hook word as a window onto the video | `lyric_style: slam` + `slam_bg: knockout` |
 | K-ADLIB | Bracketed ad-libs styled apart | Backing vocals / ad-libs read as a second voice | `lyric_adlib: small` or `slam` |
 | K-TEMPLATE | Lyric-video template | Whole lyric video from a look in one step | `mv auto --template lv-...` |
+| K-WORDFX | One effect per line, chosen by meaning | `streak` for speed, `rise` for climbing, `glint` for star words, `strike` for drops / chants, `shine` for the rest - over the MV in sync, a wet-road `lyric_mirror` with `smear` | lyrics.yaml `style:` per line + `lyric_flip` + `lyric_mirror: {smear: 10}` |
+| K-MIRROR | Mirror lyrics | Letters shining in, every line a new colour, the frame reflected in rippling water that is struck on the beat | template `lv-mirror`, or `lyric_style: shine` + `lyric_flip` + `lyric_mirror` |
 | K-BEAT | Lyrics on the beat | Lyrics pulse or glow with the music | `lyric_beat: pulse` / `glow` |
 | K-BEHIND | Text behind the person | Title / hook line passing behind the singer - a signature shot | shot `behind: true` |
 | K-SPECTRUM | Audio spectrum / wave | Lyric videos, visualizers | `visualizer: {type: bars}` |

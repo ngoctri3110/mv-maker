@@ -35,13 +35,15 @@ shots below; edit single shots afterwards.
 | `captions` | [] | fine-timed lines `{start, end, text, style, anim}` (song time) |
 | `caption_anim` | fade | default caption animation: `fade` · `rise` · `pop` · `flicker` (neon switching on) · `none` |
 | `lyrics_file` | | `lyrics.yaml` from `mv align` (lines with per-word timing) |
-| `lyric_style` | subtitle (scroll for poster) | `subtitle` · `karaoke` · `word` · `typewriter` · `stack` · `neon` · `scroll` · `grunge` · `paper` · `marker` · `stagger` · `glide` · `slam` (see lyrics.md) |
+| `lyric_style` | subtitle (scroll for poster) | `subtitle` · `karaoke` · `word` · `typewriter` · `stack` · `neon` · `scroll` · `grunge` · `paper` · `marker` · `stagger` · `glide` · `slam` · `shine` · `streak` · `rise` · `glint` · `strike` (see lyrics.md) |
 | `lyric_lead` | 0.15 | seconds a lyric line appears before it is sung (0.25-0.4 for sing-along lyric videos) |
 | `lyric_highlight` | line | scroll only: `line` or `karaoke` (fill current line word by word) |
 | `lyric_anim` | = caption_anim | subtitle style animation |
 | `lyric_adlib` | same | lines written fully in brackets `(…)` (ad-libs, backing vocals): `same` = like any line · `small` = small display caps above the lyrics · `slam` = a full-frame slam card |
 | `slam_bg` | white | `slam` cards: `white` / `black` card behind the letters · `none` = letters over the footage · `knockout` = the footage plays inside the letters cut out of a white card |
 | `lyric_area` | auto | `[x0, y0, x1, y1]` fractions of the frame where lyrics live |
+| `lyric_flip` | | the picture changes colour with every lyric line - a list of entries cycled line by line: `none` (picture as is) · `"#hex"` / `"$2"` (gradient map black -> colour -> white over the picture) · `["#a", "#b"]` or 3 colours (gradient map through them) · `{solid: "#hex"}` (flat colour). Any entry may be a dict with `text: "#hex"` = that line's lyric colour (`shine` style); light backgrounds get the `accent` colour by default. Each colour holds until the next line starts. e.g. `[none, "$2"]`, `[{solid: "$1"}, {solid: "$3"}]` |
+| `lyric_mirror` | | water reflection: the frame above the waterline (picture + lyrics) flipped below it and rippling. `true` or `{axis: 0.58, ripple: 1.0, beat: chorus, dim: 0.7}` - `axis` = where the water starts (share of the height; keep `lyric_area` above it), `ripple` = wave strength, `beat` = `chorus` / `all` / `none` (beats that strike the water: stronger waves for a quarter second), `dim` = darkness at the bottom, `smear` = horizontal blur of the reflection in px at 1080p (0-40; ~10 = a wet road under headlights). `strike` lyric hits also strike the water |
 | `font` / `display_font` | Be Vietnam Pro / Anton | lyric font / big kinetic (stack) font. Font spec: `"Family"`, `"Family:800"`, `"Family:900i"`, `"Family:900i@125"` - any Google Font, downloaded on demand (see fonts.md) |
 | `typo` | | lettering: `{upper, color, outline_color, outline, shadow, shadow_color, spacing, slant, bold, size}` (see fonts.md); `size` scales every lyric style (1.3 = 30 % bigger); `paper` / `paper_text` colour the paper style, `marker_ink` the marker style's inked words |
 | `accent` | #FFD24D | accent colour: karaoke fill, neon glow, stack highlight, progress bar |
@@ -144,7 +146,7 @@ Film finishing: `filmgrain[:n]` (luma grain) · `halation[:x]` · `flare[:x]` (a
 xfade/dissolve shots get an automatic tail so music sync is kept.
 
 ## lyrics.yaml line extras
-`emph: "word"` - the key word of the line for `stagger` (default: the longest word). `section` - from `[Chorus]`
+`style: <lyric style>` - this line's lyric style, over the shot's `lyric_style` (one effect per line: `streak` on "fast car", `strike` on "bass drop"). `emph: "word"` - the key word of the line for `stagger` (default: the longest word) and `glint` (default: the last word). `section` - from `[Chorus]`
 headers in lyrics.txt; `mv auto` uses it to start new scenes.
 
 ## Render options

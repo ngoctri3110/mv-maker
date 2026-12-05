@@ -62,9 +62,10 @@ def align(vocals: Path, lines: list[dict], lang: str = "vi", model: str | None =
     toks, owner = [], []
     for li, ln in enumerate(lines):
         for wi, w in enumerate(_norm(ln["text"])):
-            for ch in w:
-                if ch in vocab:
-                    toks.append(vocab[ch]); owner.append((li, wi))
+            for ch in w:   # the English model's vocabulary is upper case, the Vietnamese one lower case
+                c = ch if ch in vocab else ch.upper()
+                if c in vocab:
+                    toks.append(vocab[c]); owner.append((li, wi))
             toks.append(sep); owner.append(None)
     ali, scores = AF.forced_align(logp.unsqueeze(0), torch.tensor([toks], dtype=torch.int32), blank=blank)
     ali, scores = ali[0].numpy(), scores[0].numpy()
@@ -91,15 +92,46 @@ def align(vocals: Path, lines: list[dict], lang: str = "vi", model: str | None =
 
     out, conf = [], {}
     for li, ln in enumerate(lines):
-        raw, ws = str(ln["text"]).split(), _norm(ln["text"])
-        keys = [(li, wi) for wi in range(len(ws)) if (li, wi) in words]
+        keys = [(li, wi) for wi in range(len(_norm(ln["text"]))) if (li, wi) in words]
         if not keys:
             out.append(dict(ln)); continue
-        names = raw if len(raw) == len(ws) else ws
-        wl = [[names[wi], round(words[(li, wi)][0], 3), round(words[(li, wi)][1], 3)] for li_, wi in keys]
+        # each written word keeps its spelling ("we’ll", "feelin'") and spans the pieces it normalises to
+        wl, wi = [], 0
+        for r in str(ln["text"]).split():
+            ks = [(li, i) for i in range(wi, wi + len(_norm(r))) if (li, i) in words]
+            wi += len(_norm(r))
+            wl.append([r, round(min(words[k][0] for k in ks), 3), round(max(words[k][1] for k in ks), 3)] if ks
+                      else [r, None, None])
+        _fill_gaps(wl)
         conf[li] = sum(s for k in keys for s in words[k][2]) / max(1, sum(len(words[k][2]) for k in keys))
         out.append(dict(ln, start=wl[0][1], end=wl[-1][2], words=wl))
     return out, conf
+
+
+def _fill_gaps(wl: list[list]) -> None:
+    """Written words the model has no letters for ("đê" with the English model) keep their place in the line: they
+    share the gap between their timed neighbours (or follow / precede the line's timed words). In place."""
+    n = len(wl)
+    i = 0
+    while i < n:
+        if wl[i][1] is not None:
+            i += 1
+            continue
+        j = i
+        while j < n and wl[j][1] is None:
+            j += 1
+        prev = wl[i - 1][2] if i > 0 else None
+        nxt = wl[j][1] if j < n else None
+        if prev is None and nxt is None:
+            return
+        a = prev if prev is not None else nxt - 0.3 * (j - i)
+        b = nxt if nxt is not None else prev + 0.3 * (j - i)
+        if b - a < 0.06 * (j - i):          # no room between the neighbours: stand just after the previous word
+            b = a + 0.06 * (j - i)
+        step = (b - a) / (j - i)
+        for k in range(i, j):
+            wl[k][1], wl[k][2] = round(a + (k - i) * step, 3), round(a + (k - i + 1) * step, 3)
+        i = j
 
 
 def fix_repeats(lines: list[dict], conf: dict, weak: float = WEAK) -> list[str]:
