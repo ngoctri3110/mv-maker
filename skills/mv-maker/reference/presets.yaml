@@ -207,6 +207,18 @@ lv-retro:
   themes:
     amber: {palette: ["#0a0600", "#ffb000", "#ff6a00"], accent: "#FFB000"}
 
+lv-mirror:
+  kind: lyric-template
+  description: "Mirror lyrics: big glowing letters shining in as sung over a still scene that changes colour with every line, everything reflected in rippling water that is struck on chorus beats - TikTok lyric edits, pop, R&B, dance"
+  palette: ["#0b0b10", "#B3121B", "#d9d4cc"]
+  defaults: {lyric_style: shine, font: "Sigmar", display_font: "Sigmar", accent: "#E8122B", lyric_lead: 0.1,
+             typo: {upper: true}, lyric_flip: ["none", "$2"], lyric_mirror: {beat: chorus}}
+  scenes: ["smoke:$1,$3"]
+  shot: {fx: ["vignette"]}
+  themes:
+    candy: {palette: ["#E8122B", "#E8122B", "#F6F2F0"], accent: "#E8122B", lyric_flip: [{solid: "$1"}, {solid: "$3"}]}
+    night: {palette: ["#05070d", "#1f4fff", "#b8c6e8"], accent: "#8FB3FF", lyric_flip: ["none", "$2"]}
+
 lv-pulse:
   kind: lyric-template
   description: "GPU shader worlds that move with the song: neon tunnel, spectrum ring, liquid ink, chrome blobs, shockwaves on every beat - EDM, hyperpop, club, rap, synth-pop (ModernGL; FFmpeg fallback without it)"

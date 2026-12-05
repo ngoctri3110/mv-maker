@@ -22,7 +22,8 @@ FONT_PACK = {
     "Pacifico": ["pacifico/Pacifico-Regular.ttf"],
 }
 LYRIC_STYLES = {"subtitle", "karaoke", "word", "typewriter", "stack", "neon", "scroll",
-                "grunge", "paper", "marker", "stagger", "glide", "slam"}
+                "grunge", "paper", "marker", "stagger", "glide", "slam", "shine", "streak", "rise", "glint", "strike"}
+WORD_STYLES = {"shine", "streak", "rise", "glint", "strike"}   # per-letter / per-word lyric edits (lv-mirror family)
 SLAM_BGS = {"white", "black", "none", "knockout"}
 ADLIB_MODES = {"same", "small", "slam"}
 
@@ -187,7 +188,19 @@ class AssWriter:
             # slam: one giant tall word filling the frame (its size is set per line); ad-libs: small display caps
             st("slam", display_font, H * 0.6, "&H00101010", "&H00101010", "&H00000000", "&H00000000", 0, 5, 0, 0, 0, 0),
             st("adlib", display_font, b * 0.065, white, white, black, shadow, 0, 5, 0, bord, shad, round(self.base * 0.004, 1)),
+            # shine: letters fade in one after another as sung, over a soft glow layer (no outline / shadow)
+            st("shine", font, b * 0.088, white, white, white, "&H00000000", bold, 5, 0, 0, 0, sp),
+            # strike: one big hit word / phrase in the display font; fxdraw: vector shapes (speed lines, glints, rings)
+            st("strike", display_font, b * 0.15, white, white, white, "&H00000000", 0, 5, 0, 0, 0, sp),
+            st("fxdraw", font, 20, white, white, white, "&H00000000", 0, 7, 0, 0, 0, 0),
         ]
+        # lyric_flip: entries cycled per shown line ({text: "#hex"} overrides the lyric colour of that line);
+        # `shown` records the display window and flip entry of every line actually drawn (the renderer tints the
+        # background from it, so text colour and background always switch together)
+        self.flips: list[dict] = []
+        self.shown: list[tuple[float, float, int]] = []
+        self.water_y: int | None = None             # lyric_mirror waterline (px): `strike` rings spread on it
+        self.strikes: list[float] = []               # `strike` hits (song s): the renderer strikes the water there
         self.adlib = "same"          # set by the renderer: storyboard `lyric_adlib`
         self.slam_bg = "white"       # storyboard `slam_bg`
         self.knock: list[tuple[float, float, str]] = []   # knockout slams: (start, end, event text) for the mask pass
@@ -268,6 +281,8 @@ class AssWriter:
             tag = "{" + at + "\\alpha&H00&\\blur1.5\\fad(0,300)" + "".join(f"\\t({t},{t + 1},\\alpha&H{a}&)" for t, a in steps) + "}"
         elif anim != "none":
             tag = "{\\fad(180,180)}"
+        if style == "credit" and self.water_y:   # the bottom is lyric_mirror water (drawn over the captions): go up top
+            tag = "{\\an7\\pos(" + str(int(W * 0.08)) + "," + str(int(H * 0.035)) + ")" + (tag[1:] if tag else "}")
         m = int(W * 0.08)
         self.add(start, end, style, tag + _esc(text), ml=m, mr=m)
 
@@ -281,6 +296,8 @@ class AssWriter:
                    (self.sx0, int(H * 0.60), self.sx1, min(int(H * 0.94), H - self.mv))
         if style == "glide":           # mid-frame, next to the subject, as fan lyric edits place it
             return (self.sx0, int(H * 0.44), self.sx1, int(H * 0.62))
+        if style in WORD_STYLES:       # above the middle: room below for a `lyric_mirror` reflection
+            return (self.sx0, int(H * 0.34), self.sx1, int(H * 0.52))
         return (self.sx0, H - self.mv - int(H * 0.12), self.sx1, H - self.mv)
 
     def lyrics(self, lines: list[dict], style_for, area=None, align=None, highlight="line",
@@ -301,7 +318,7 @@ class AssWriter:
             ln["_start"] = s - lead
         scroll_idx = []
         for i, ln in enumerate(lines):
-            st = style_for(float(ln["start"]))
+            st = ln.get("style") or style_for(float(ln["start"]))   # lyrics.yaml `style:` wins over the shot's
             if st == "none":       # hidden line: it only bounds the previous line's display window
                 continue
             ar = area or self.default_area(st)
@@ -312,8 +329,20 @@ class AssWriter:
                 else:
                     self._adlib(dict(ln, text=txt[1:-1]), ar)
                 continue
+            if st == "strike":     # records one flip window per hit itself
+                self._strike(ln, ar)
+                continue
+            self._line_color = self._flip_next(float(ln["_start"]), float(ln["_end"]))
             if st == "scroll":
                 scroll_idx.append(i)
+            elif st == "shine":
+                self._shine(ln, ar)
+            elif st == "streak":
+                self._streak(ln, ar)
+            elif st == "rise":
+                self._rise(ln, ar)
+            elif st == "glint":
+                self._glint(ln, ar)
             elif st == "glide":
                 self._glide(ln, ar)
             elif st == "slam":
@@ -425,6 +454,245 @@ class AssWriter:
                          f"\\t({max(ms + 230, nms)},{max(ms + 230, nms) + 160},\\1c{white})}}{_esc(w)}")
             parts.append("\\N" if k == brk else " ")
         self.add(t0, ln["_end"], "glide", "".join(parts).rstrip(), ml=ml, mr=mr)
+
+    def _shine(self, ln, ar):
+        """Letters fade in one after another across each word's sung time - a soft gradient runs through the word
+        being sung - over a blurred copy (the glow). Only \\alpha is animated per letter (cheap for libass); a long
+        line breaks once into two balanced rows; the line is scaled down to fit the lyric area."""
+        import unicodedata
+        pos, ml, mr = self._pos(ar)
+        t0 = ln["_start"]
+        wt = [(unicodedata.normalize("NFC", w), s, e) for w, s, e in word_times(ln)]
+        text = " ".join(w for w, _, _ in wt)
+        rows = [list(range(len(wt)))]
+        if len(text) > (16 if self.vertical else 22) and len(wt) > 2:   # break once, near the middle
+            half, run = len(text) / 2, 0
+            for k, (w, _, _) in enumerate(wt):
+                run += len(w) + 1
+                if run >= half and k < len(wt) - 1:
+                    rows = [list(range(k + 1)), list(range(k + 1, len(wt)))]
+                    break
+        fit = ""
+        try:
+            import fonts as FT
+            x0, _, x1, _ = ar
+            fs = self.lb * 0.088
+            wpx = max(FT.text_width(self.font, " ".join(wt[k][0] for k in r), fs) or 0 for r in rows)
+            if wpx and wpx > (x1 - x0) * 0.96:
+                k = int(100 * (x1 - x0) * 0.96 / wpx)
+                fit = f"\\fscx{k}\\fscy{k}"
+        except Exception:
+            pass
+        col = ass_color(self._line_color) if getattr(self, "_line_color", None) else ""
+        c = f"\\1c{col}\\3c{col}" if col else ""
+        last = {r[-1] for r in rows[:-1]}
+        fade = 260                                     # ms each letter takes to appear: ~3 letters in progress
+
+        def body(target: str) -> str:
+            out = []
+            for k, (w, s, e) in enumerate(wt):
+                step = min(0.09, max(0.025, (e - s) / max(1, len(w))))
+                for j, ch in enumerate(w):
+                    ms = int(max(0.0, s - t0 + j * step) * 1000)
+                    out.append(f"{{\\alpha&HFF&\\t({ms},{ms + fade},\\alpha&H{target}&)}}{_esc(ch)}")
+                out.append("\\N" if k in last else " ")
+            return "".join(out).rstrip()
+
+        glow = max(4, self.H // 90)
+        self.add(t0, ln["_end"], "shine", f"{{{pos}\\q2\\fad(0,200){fit}{c}\\bord{max(2, self.H // 360)}\\blur{glow}}}"
+                 + body("70"), layer=0, ml=ml, mr=mr)
+        self.add(t0, ln["_end"], "shine", f"{{{pos}\\q2\\fad(0,200){fit}{c}\\blur0.8}}" + body("00"),
+                 layer=1, ml=ml, mr=mr)
+
+    # ------------------------------------------------------------------ word-placed edits: streak / rise / glint / strike
+    def _flip_next(self, a: float, b: float) -> str | None:
+        """Record a shown window [a, b) with the next lyric_flip entry; -> that entry's lyric colour (or None)."""
+        fi = len(self.shown) % len(self.flips) if self.flips else 0
+        self.shown.append((a, b, fi))
+        return self.flips[fi].get("text") if self.flips else None
+
+    def _wpx(self, text: str, fs: float, font: str | None = None) -> float:
+        try:
+            import fonts as FT
+            w = FT.ass_text_width(font or self.font, text, fs)
+        except Exception:
+            w = None
+        return w or fs * 0.5 * len(text)
+
+    def _words(self, ln) -> list[tuple[str, float, float]]:
+        import unicodedata
+        return [(unicodedata.normalize("NFC", w), s, e) for w, s, e in word_times(ln)]
+
+    def _place(self, words: list[str], fs: float, ar, font: str | None = None) -> tuple[list[tuple[int, int]], float]:
+        """Word centres for a line laid out in one row - or two balanced rows when long - centred in `ar`;
+        -> ([(x, y)] per word, scale that makes the widest row fit)."""
+        x0, y0, x1, y1 = ar
+        text = " ".join(words)
+        rows = [list(range(len(words)))]
+        if len(text) > (16 if self.vertical else 22) and len(words) > 2:
+            half, run = len(text) / 2, 0
+            for k, w in enumerate(words):
+                run += len(w) + 1
+                if run >= half and k < len(words) - 1:
+                    rows = [list(range(k + 1)), list(range(k + 1, len(words)))]
+                    break
+        wpx = [self._wpx(w, fs, font) for w in words]
+        sp = self._wpx("a a", fs, font) - self._wpx("aa", fs, font) or fs * 0.28
+        widths = [sum(wpx[i] for i in r) + sp * (len(r) - 1) for r in rows]
+        k = min(1.0, (x1 - x0) * 0.96 / max(widths)) if max(widths) else 1.0
+        lh = fs * 1.08 * k
+        cy = (y0 + y1) / 2 - lh * (len(rows) - 1) / 2
+        pos: list[tuple[int, int]] = [(0, 0)] * len(words)
+        for ri, r in enumerate(rows):
+            x = (x0 + x1) / 2 - widths[ri] * k / 2
+            for i in r:
+                pos[i] = (int(x + wpx[i] * k / 2), int(cy + ri * lh))
+                x += (wpx[i] + sp) * k
+        return pos, k
+
+    def _letters(self, w: str, s: float, e: float, t0: float, target: str = "00", fade: int = 260) -> str:
+        step = min(0.09, max(0.025, (e - s) / max(1, len(w))))
+        return "".join(f"{{\\alpha&HFF&\\t({int(max(0.0, s - t0 + j * step) * 1000)},"
+                       f"{int(max(0.0, s - t0 + j * step) * 1000) + fade},\\alpha&H{target}&)}}{_esc(ch)}"
+                       for j, ch in enumerate(w))
+
+    def _col(self, hexstr: str | None) -> str:
+        return f"\\1c{ass_color(hexstr)}\\3c{ass_color(hexstr)}" if hexstr else ""
+
+    def _streak(self, ln, ar):
+        """Each word overtakes into place at its sung time: it shoots in from the right stretched and blurred, with
+        speed lines trailing behind it that fade as it settles - for 'fast car', 'ride', 'pick up the pace'."""
+        t0, t1 = ln["_start"], ln["_end"]
+        wt = self._words(ln)
+        fs = self.lb * 0.088
+        pos, k = self._place([w for w, _, _ in wt], fs, ar)
+        c, dx = self._col(self._line_color), int(self.W * 0.22)
+        sc = int(100 * k)
+        for (w, s, e), (x, y) in zip(wt, pos):
+            ms = int(max(0.0, s - t0) * 1000)
+            head = (f"\\an5\\move({x + dx},{y},{x},{y},{ms},{ms + 190})\\fscx{int(sc * 1.7)}\\fscy{sc}"
+                    f"\\t({ms},{ms + 190},\\fscx{sc})\\alpha&HFF&\\t({ms},{ms + 50},\\alpha&H00&)\\fad(0,200){c}")
+            self.add(t0, t1, "shine", f"{{{head}\\bord{max(2, self.H // 360)}\\blur{max(6, self.H // 80)}"
+                     f"\\t({ms},{ms + 240},\\blur{max(4, self.H // 140)})\\alpha&HFF&\\t({ms},{ms + 50},\\alpha&H70&)}}"
+                     + _esc(w), layer=0)
+            self.add(t0, t1, "shine", f"{{{head}\\blur10\\t({ms},{ms + 220},\\blur0.8)}}" + _esc(w), layer=1)
+            right = x + int(self._wpx(w, fs) * k / 2) + int(fs * 0.12)
+            for j, (dy, ln_w) in enumerate(((-0.22, 0.10), (0.02, 0.16), (0.24, 0.08))):   # speed lines
+                L, h = int(self.W * ln_w), max(2, int(fs * 0.05))
+                yy = int(y + dy * fs)
+                self.add(t0, min(t1, s + 0.6), "fxdraw",
+                         f"{{\\an4\\move({right + dx},{yy},{right + int(fs * 0.1)},{yy},{ms},{ms + 190})\\p1\\blur2{c}"
+                         f"\\alpha&HFF&\\t({ms},{ms + 1},\\alpha&H50&)\\t({ms + 100},{ms + 320},\\alpha&HFF&)"
+                         f"\\fscx100\\t({ms},{ms + 320},\\fscx20)}}m 0 0 l {L} 0 l {L} {h} l 0 {h}{{\\p0}}", layer=2)
+
+    def _rise(self, ln, ar):
+        """The line climbs a staircase: each word stands higher than the one before and rises into place as sung;
+        the last word lands in the accent colour with a bounce - 'raise the bar', 'turn it louder'."""
+        t0, t1 = ln["_start"], ln["_end"]
+        wt = self._words(ln)
+        fs = self.lb * 0.088
+        x0, y0, x1, y1 = ar
+        pos, k = self._place_row([w for w, _, _ in wt], fs, ar)     # one row: the staircase is the shape
+        step = fs * 0.34 * k
+        cy = (y0 + y1) / 2
+        n = len(wt)
+        c = self._col(self._line_color)
+        acc = self._col(self.accent)
+        sc = int(100 * k)
+        for i, ((w, s, e), (x, _)) in enumerate(zip(wt, pos)):
+            y = int(cy + (n - 1) / 2 * step - i * step)
+            x += int(fs * 0.18 * k * (1 if i == n - 1 else -1)) if n > 1 else 0   # room for the last word's bounce
+            ms = int(max(0.0, s - t0) * 1000)
+            last = i == n - 1
+            bounce = (f"\\fscx{int(sc * 1.35)}\\fscy{int(sc * 1.35)}\\t({ms},{ms + 280},\\fscx{sc}\\fscy{sc})"
+                      if last else f"\\fscx{sc}\\fscy{sc}")
+            head = (f"\\an5\\move({x},{y + int(fs * 0.7)},{x},{y},{ms},{ms + 230})\\fad(0,200){acc if last else c}"
+                    f"\\alpha&HFF&{bounce}")
+            self.add(t0, t1, "shine", f"{{{head}\\bord{max(2, self.H // 360)}\\blur{max(6, self.H // 80)}"
+                     f"\\t({ms},{ms + 120},\\alpha&H70&)}}" + _esc(w), layer=0)
+            self.add(t0, t1, "shine", f"{{{head}\\blur0.8\\t({ms},{ms + 120},\\alpha&H00&)}}" + _esc(w), layer=1)
+
+    def _place_row(self, words, fs, ar):
+        x0, y0, x1, y1 = ar
+        wpx = [self._wpx(w, fs) for w in words]
+        sp = self._wpx("a a", fs) - self._wpx("aa", fs) or fs * 0.28
+        total = sum(wpx) + sp * (len(words) - 1)
+        k = min(1.0, (x1 - x0) * 0.96 / total) if total else 1.0
+        x, out = (x0 + x1) / 2 - total * k / 2, []
+        for w in wpx:
+            out.append((int(x + w * k / 2), (y0 + y1) // 2))
+            x += (w + sp) * k
+        return out, k
+
+    def _star(self, x: int, y: int, t0: float, at: float, t1: float, r: int, layer: int = 3):
+        """A four-point glint at (x, y) that flares and turns at `at`."""
+        q = int(r * 0.16)
+        path = f"m 0 {-r} l {q} {-q} l {r} 0 l {q} {q} l 0 {r} l {-q} {q} l {-r} 0 l {-q} {-q}"
+        ms = int(max(0.0, at - t0) * 1000)
+        for lay, blur, a in ((layer, max(4, r // 5), "60"), (layer + 1, 1, "00")):
+            self.add(t0, t1, "fxdraw", f"{{\\an5\\pos({x},{y})\\p1\\blur{blur}\\1c&H00FFFFFF&\\alpha&H{a}&"
+                     f"\\fscx0\\fscy0\\t({ms},{ms + 160},\\fscx120\\fscy120\\frz45)"
+                     f"\\t({ms + 160},{ms + 520},\\fscx0\\fscy0\\frz90)}}{path}{{\\p0}}", layer=lay)
+
+    def _glint(self, ln, ar):
+        """Shine letters, the key word (`emph`, else the last) in the accent colour (gold), and a star glint that
+        flares on its last letter as it is sung - 'superstar'."""
+        t0, t1 = ln["_start"], ln["_end"]
+        wt = self._words(ln)
+        fs = self.lb * 0.088
+        pos, k = self._place([w for w, _, _ in wt], fs, ar)
+        def nw(x):
+            return "".join(ch for ch in str(x).casefold() if ch.isalnum())
+        key = next((i for i, (w, _, _) in enumerate(wt) if ln.get("emph") and nw(w) == nw(ln["emph"])), len(wt) - 1)
+        c, acc, sc = self._col(self._line_color), self._col(self.accent), int(100 * k)
+        for i, ((w, s, e), (x, y)) in enumerate(zip(wt, pos)):
+            cc = acc if i == key else c
+            head = f"\\an5\\pos({x},{y})\\fscx{sc}\\fscy{sc}\\fad(0,200){cc}"
+            self.add(t0, t1, "shine", f"{{{head}\\bord{max(2, self.H // 360)}\\blur{max(6, self.H // 80)}}}"
+                     + self._letters(w, s, e, t0, "70"), layer=0)
+            self.add(t0, t1, "shine", f"{{{head}\\blur0.8}}" + self._letters(w, s, e, t0), layer=1)
+        w, s, e = wt[key]
+        x, y = pos[key]
+        half = int(self._wpx(w, fs) * k / 2)
+        self._star(x + half - int(fs * 0.12), y - int(fs * 0.36), t0, max(s, e - 0.12), t1, int(fs * 0.55))
+
+    def _strike(self, ln, ar):
+        """Hit words: each comma phrase slams in big and alone in the display font, the picture under it takes the
+        next lyric_flip colour, and a ring spreads on the water (`lyric_mirror`) - 'Tới đê', 'bass drop'."""
+        wt = self._words(ln)
+        groups, cur = [], []
+        for w in wt:
+            cur.append(w)
+            if w[0].endswith((",", "!", ";")):
+                groups.append(cur)
+                cur = []
+        if cur:
+            groups.append(cur)
+        x0, y0, x1, y1 = ar
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        fs = self.lb * 0.15
+        for gi, g in enumerate(groups):
+            a = g[0][1] - 0.03
+            b = groups[gi + 1][0][1] - 0.03 if gi + 1 < len(groups) else ln["_end"]
+            col = self._flip_next(a, b)
+            text = " ".join(w.rstrip(",!;") for w, _, _ in g)
+            wpx = self._wpx(text, fs, self.display)
+            sc = int(100 * min(1.0, (x1 - x0) * 0.96 / wpx)) if wpx else 100
+            c = self._col(col)
+            pop = f"\\an5\\q2\\pos({cx},{cy})\\fscx{int(sc * 1.4)}\\fscy{int(sc * 1.4)}\\t(0,140,\\fscx{sc}\\fscy{sc})\\fad(0,90){c}"
+            self.add(a, b, "strike", f"{{{pop}\\bord{max(3, self.H // 300)}\\blur{max(8, self.H // 60)}\\alpha&H60&}}"
+                     + _esc(text), layer=0)
+            self.add(a, b, "strike", f"{{{pop}\\blur0.8}}" + _esc(text), layer=1)
+            self.strikes.append(g[0][1])
+            ry = self.water_y if self.water_y else int(cy + fs * 0.8)
+            r = int(self.W * 0.12)
+            q = int(r * 0.24)        # a flat ellipse: a ripple seen on the water
+            m, mq = int(r * 0.552), int(q * 0.552)
+            ring = (f"m 0 {-q} b {m} {-q} {r} {-mq} {r} 0 b {r} {mq} {m} {q} 0 {q} "
+                    f"b {-m} {q} {-r} {mq} {-r} 0 b {-r} {-mq} {-m} {-q} 0 {-q}")
+            self.add(a, min(b, a + 0.9), "fxdraw",
+                     f"{{\\an5\\pos({cx},{ry})\\p1\\1a&HFF&\\bord{max(3, self.H // 220)}\\blur3\\3c&H00FFFFFF&"
+                     f"\\fscx25\\fscy25\\t(0,700,\\fscx240\\fscy240\\3a&HFF&)}}{ring}{{\\p0}}", layer=2)
 
     def _slam(self, ln):
         """A full-frame card: the line in giant tall letters (display font squeezed to the frame width) on white /

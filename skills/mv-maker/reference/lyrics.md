@@ -30,6 +30,11 @@ then keep it consistent per section. Propose 2 options to the user (see SKILL.md
 | `marker` | Words get a thick highlighter stroke (accent) and dark ink as they are sung | Sing-along, study/lo-fi, emphatic lines | Best on darker backgrounds; `typo.marker_ink` |
 | `stagger` | Kinetic layout: the key word huge in the display font, the rest small; lines alternate left / right / centre and slide in | Kinetic-typography lyric videos, pop, hip-hop, hooks | Key word = `emph:` on the lyric line, else the longest word |
 | `glide` | Mid-frame words drift in from a blur as sung; the word being sung keeps the accent colour, then turns white; a long line breaks once into two balanced rows | Fan lyric edits on footage (TikTok), rap and verses over busy pictures | Text sits mid-frame next to the subject; keep `lyric_lead` small (0.05) |
+| `streak` | Each word overtakes into place at its sung time - shooting in from the right stretched and blurred, speed lines trailing - then settles sharp | speed / car / dance lines, "fast car", "pick up the pace" | One line at a time; `lyric_flip` colours it |
+| `rise` | A staircase: each word stands higher than the one before and rises into place as sung; the last word lands in the accent colour with a bounce | climbing lines - "raise the bar", "turn it louder" | Short lines (one row, scaled to fit) |
+| `glint` | `shine` letters, the key word (`emph`, else the last) in the accent colour and a four-point star flaring on its last letter as it is sung | "superstar", "diamond", "shine" | Gold accent; dark scenes |
+| `strike` | Hit words: each comma phrase slams in big and alone in the display font, the picture takes the next `lyric_flip` colour per hit and a ring spreads on the `lyric_mirror` water | drops, chants - "bass drop", "Tới đê, tới đê" | Use on few lines; put it in lyrics.yaml `style:` |
+| `shine` | Big letters fade in one after another as sung, a soft gradient running through the word, over a glow; a long line breaks once into two balanced rows | TikTok lyric edits, text-led videos over a still scene, pop / R&B / dance | Pair with `lyric_flip` and `lyric_mirror` (template `lv-mirror`); chunky retro fonts (Sigmar, Paytone One) |
 | `slam` | One giant tall word / line filling the frame on a white card (`slam_bg`), popping in; a held sound ("Drrrahhhh", "Ooooh") stretches across the frame while sung; `slam_bg: knockout` plays the footage inside the letters | Hook words, ad-libs, drops - 1-2 beats each, a few per video | Short lines only (1-3 words); pair with `lyric_adlib: slam` for bracketed ad-libs |
 
 Mix rules: one style per section; verse calm (`subtitle`/`typewriter`) → chorus loud (`karaoke`/`stack`);
@@ -61,6 +66,7 @@ from the cover (`palette:` from `mv palette cover.jpg`, `accent:`), change fonts
 | `lv-minimal` | flat colour blocks swapping on the bar, big uppercase type | pop, indie, brand-style |
 | `lv-cinematic` | serif lyrics rising, fog, cinema bars, centred title | ballad, soundtrack, epic |
 | `lv-retro` | CRT scanlines, terminal typing, VHS bleed | synthwave, 8-bit, 80s/90s |
+| `lv-mirror` | shine lyrics, the scene changes colour every line (`lyric_flip`), water reflection struck on chorus beats (`lyric_mirror`); themes `candy` (red / white), `night` | pop, R&B, dance, TikTok lyric edits |
 | `lv-pulse` | GPU shader worlds on the beat (tunnel, spectrum ring, liquid, shockwave, chrome, warp), neon / stack lyrics | EDM, hyperpop, club, rap, synth-pop |
 Match the template to the song's energy and the artwork (as Videobolt-style template sites do): punk → grunge,
 acoustic → cozy/paper, club → glow or pulse, ballad → cinematic. Each template has `themes:` (ready colour variants).

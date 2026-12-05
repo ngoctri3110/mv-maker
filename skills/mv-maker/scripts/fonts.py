@@ -206,6 +206,32 @@ def text_width(font_name_or_path, text: str, size: float) -> float | None:
         return None
 
 
+_ASS_K: dict = {}
+
+
+def ass_text_width(font_name_or_path, text: str, size: float) -> float | None:
+    """Width in px of `text` as libass draws it at ASS font size `size`: libass fits the font's whole Windows
+    ascent + descent (OS/2 usWinAscent + usWinDescent) into `size`, not its em, so tall fonts come out narrower
+    than text_width() says (Saira: ~0.8x)."""
+    if font_name_or_path not in _ASS_K:
+        k = 1.0
+        try:
+            from fontTools.ttLib import TTFont
+            p = Path(font_name_or_path)
+            if not p.exists():
+                p = next((GF_DIR / e["file"] for e in _index().values() if e["name"] == font_name_or_path), None)
+            if p:
+                f = TTFont(str(p), lazy=True)
+                os2, upm = f["OS/2"], f["head"].unitsPerEm
+                h = os2.usWinAscent + os2.usWinDescent
+                k = upm / h if h else 1.0
+        except Exception:
+            pass
+        _ASS_K[font_name_or_path] = k
+    w = text_width(font_name_or_path, text, size)
+    return None if w is None else w * _ASS_K[font_name_or_path]
+
+
 def missing_glyphs(font_name_or_path, text: str) -> list[str]:
     from fontTools.ttLib import TTFont
     p = Path(font_name_or_path)
