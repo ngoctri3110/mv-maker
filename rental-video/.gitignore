@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+listings/*/build/
+listings/*/out/
+listings/*/img/
+# background music is not shipped (source/licence unknown): put your own 48 kHz WAV here
+assets/audio/music.wav

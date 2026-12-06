@@ -1,0 +1,108 @@
+---
+name: video-phong-tro
+description: "Làm video dọc 9:16 (TikTok/Reels/Shorts) giới thiệu phòng trọ, nhà, căn hộ cho thuê kiểu bản đồ minh họa: bản đồ OSM thật zoom vào địa chỉ, các mốc gần đó, ảnh phòng có chú thích nội thất, bảng chi phí, giọng đọc VieNeu và phụ đề karaoke. Dùng khi người dùng gửi ảnh phòng + địa chỉ/kịch bản và muốn clip giới thiệu nhà/phòng cho thuê, video đăng tin, hoặc nhắc tới listing-video / phong-tro-govap."
+---
+
+# Video giới thiệu phòng cho thuê (bản đồ + ảnh + giọng VieNeu)
+
+`BASE = D:/2027/ytbclaude/listing-video`. Gọi `python D:/2027/ytbclaude/listing-video/make.py <lệnh> <slug>` từ bất kỳ đâu.
+Không cần `cd` hay `PYTHONUTF8`. Dưới đây `make.py` là viết tắt của đường dẫn đầy đủ đó.
+
+Mỗi căn là một thư mục `listings/<slug>/` gồm `listing.json` và `img/*.jpg`. Lệnh `python make.py` lo hết phần còn lại:
+lấy dữ liệu OSM, tạo giọng, canh thời gian, dựng hình, chuẩn hóa âm lượng. Video ra tại `listings/<slug>/out/<slug>.mp4`.
+
+Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`. Đọc file này trước khi viết căn mới.
+
+## Tiết kiệm token (quan trọng)
+
+- **Không đọc** `src/*.tsx`, `build/osm_raw.json` hay `build/props.json`. Mọi thứ của một căn nằm trong `listing.json`. Lỗi cấu hình được `make.py build` in ra thành từng dòng `PROBLEM: ...`.
+- Chỉ cần đọc: `listing.json` mẫu, kết quả lệnh `osm` và `build`, và **một ảnh** `build/sheet.jpg` (khoảng 12 khung hình, số trên mỗi ô là số khung hình). Không trích từng khung hình, không xem cả video.
+- Ảnh phòng: xem mỗi ảnh một lần để gán vai trò (phòng ngủ, WC, ban công...) và lấy tọa độ chú thích.
+- Quy trình này chạy tốt trên model rẻ (Sonnet/Haiku). Chỉ cần model mạnh khi phải **thêm loại cảnh mới**, tức là sửa `src/Video.tsx`.
+
+## Quy trình
+
+1. **Thu thập** (hỏi gộp một lần):
+   - địa chỉ (số nhà và tên đường);
+   - ảnh phòng;
+   - kịch bản, hoặc danh sách: nội thất, tiện ích, chi phí, lời kêu gọi.
+   - Không bịa giá thuê hay số điện thoại. Không có thì không đưa vào video.
+2. `make.py new <slug>`: tạo `listing.json` có sẵn cấu trúc đoạn của mẫu, mọi chữ riêng của căn là `"TODO"`.
+   - Lệnh build từ chối chạy khi còn `TODO`, nên không lọt địa chỉ hay giá của căn Gò Vấp.
+   - Bỏ đoạn nào không cần.
+   - Chép ảnh vào `listings/<slug>/img/` và đặt tên ngắn: `1.jpg`, `2.jpg`...
+3. `make.py locate <slug>`: tìm `place.address` trong OSM rồi in tọa độ. Chép vào `place.pin`. Không thấy thì hỏi người dùng tọa độ (Google Maps, nhấn giữ). Không dùng dịch vụ geocode khác.
+4. `make.py osm <slug>`: tải OSM quanh ghim (một lần, có cache) và in ra:
+   - các phường quanh đó (dấu `*` là phường chứa ghim);
+   - số đoạn của con đường;
+   - các mốc ứng viên theo loại, kèm khoảng cách.
+   Chọn `areaWards` và `pois` **từ danh sách in ra**.
+5. Viết `listing.json`. Mỗi câu thoại là một `line`. `text` là phụ đề, giữ nguyên chữ người dùng. `tts` là cách đọc: số viết thành chữ, thêm dấu phẩy để ngắt hơi.
+6. `make.py go <slug>`: tạo giọng, rồi build (kiểm tra lỗi), rồi `build/sheet.jpg`. Sửa hết `PROBLEM` rồi xem sheet.
+   - `sheet` và `render` luôn build lại trước, nên sau khi `retake` hay sửa `listing.json` cứ chạy tiếp.
+7. `make.py check <slug>`: Whisper large-v3 nghe lại từng câu và in những từ nghe lệch.
+   - Giọng miền Nam đọc "gi" thành "d" và lệch thanh; Whisper cũng nghe sai. Một hai từ lệch thì báo người dùng tự nghe.
+   - Chỉ khi điểm dưới 0.85 mới chạy `make.py retake <slug> <số câu> 4`, tối đa một lượt.
+8. `make.py render <slug>`: khoảng 3 phút cho video 70 giây, tự chuẩn hóa về -14 LUFS / -1.5 dBTP. Gửi file cho người dùng.
+9. **Bản 3D** (không bắt buộc, khi người dùng muốn clip diorama): `make.py area3d <slug>` dựng bản đồ giấy màu nước của khu vực thật.
+   - Trên bản đồ có tòa nhà của phòng (cửa sổ phòng sáng, thang máy kính, máy nước nóng năng lượng mặt trời nếu tin có).
+   - Mỗi mốc trong `place.pois` có một mô hình nhỏ và đường chấm vẽ từ phòng tới. Kết bằng thẻ chi phí lấy từ đoạn `costs`/`end`.
+   - Lệnh chỉ cần `osm`, không cần giọng. Xem **một ảnh** `build/area3d_sheet.jpg`.
+   - `make.py area3d <slug> --render` ghi `out/<slug>-3d.mp4`, khoảng 30–35 s, 1 phút render, rồi tự kiểm tra từng khung và chuẩn hóa âm lượng.
+10. **Lồng 3D vào video chính**: thêm một section `{"kind": "area3d", ...}` (kicker, title, lines, chips).
+   - `build` tự render cảnh 3D nhanh (nhà -> 3-4 tiện ích gần nhất -> toàn cảnh) đúng độ dài giọng của section vào `build/public/area3d.mp4`, không tiếng; chỉ render lại khi cảnh đổi.
+   - Ghi `place.approx: true` khi địa chỉ chỉ là khu vực (nhãn ghi "khoảng X km"). `area3d.homeTitle` đặt tên trên nhà.
+   - Section `end` cần 2 dòng: dòng đầu hiện ảnh, dòng cuối hiện bản đồ + CTA.
+11. **Bản đồ khối TP.HCM (so sánh quãng đường)**: section `{"kind": "city3d", "mode": "far"|"near", "beats": {...}}` + khối `city` ở cấp listing:
+   `{"from": {"label": "Chỗ ở hiện tại", "district": "Quận 12"}, "nearLabel": "...", "dests": [{"title", "at": [lat, lon] hoặc "district", "model": center|tower|office, "side": -1|0|1}]}` (tối đa 3 nơi).
+   - `far`: ghim chỗ ở xa, đường đỏ + km đường đi (OSRM, cache `build/city_routes.json`) tới từng nơi; beats `work`/`play`/`center` (cụm từ trong lời đọc), `search` (dấu ?), `price` (quận trung tâm mọc cao = giá trên trời). Có thể thêm `stamp`.
+   - `near`: ghim phòng giới thiệu, đường xanh, thẻ ghi km mới cạnh km cũ gạch đi, rồi lao xuống ghim; beats `pin`, `routes`. Đặt ngay trước section `area3d`.
+   - Ranh giới quận: `assets/city/hcm_districts.json` (ranh cũ, OSM historic; tạo lại bằng `python scripts/fetch_city.py`). Thủ Đức chưa có.
+   - Dòng `PROBLEM: ... frames look blank` nghĩa là có khung trắng: chạy lại render.
+
+## listing.json
+
+- `voice`: tên giọng VieNeu (mặc định "Ngọc Huyền").
+- `place`:
+  - `pin` [lat, lon], `address` {number, street};
+  - `pinLabel`: nhãn trên ghim;
+  - `areaName`, `areaWards`: các phường mới hợp thành quận cũ, tên đúng như lệnh `osm` in ra;
+  - `wardLabel`: sau sáp nhập 2025 viết tên phường mới, phường cũ để trong ngoặc, ví dụ "P. An Nhơn (P.5 cũ)";
+  - `near` {match, label, icon}: mốc sát bên, không bắt buộc;
+  - `pois` [{match | kind, icon, label, chip}]: nên dùng `match` = một phần tên OSM. `kind` một mình sẽ lấy mốc gần nhất cùng loại, có thể sai nhãn.
+  - Sau khi build, xem dòng `poi 'nhãn' = OSM 'tên'` để chắc nhãn đúng chỗ.
+- `area3d` (không bắt buộc, chỉ cho bản 3D):
+  - `title`: tối đa 15 ký tự, mặc định "Đi đâu cũng gần";
+  - `kicker`;
+  - `floors`: số tầng, 2..9, mặc định 5;
+  - `features`: tối đa 3 thẻ ngắn cắm quanh tòa nhà. Mặc định tự lấy từ icon elevator, finger, sun, scooter, washer, clock, line;
+  - `homeTitle`, `homeTag`.
+  - Mô hình 3D có sẵn cho icon/kind: mall, supermarket, market, school, plane/airport, hospital, park, station, court. Loại khác dùng một tòa nhà chung.
+  - Mốc quá gần nhau được tự dời ra trên bản đồ (in dòng `moved ... m`). Số km trên nhãn vẫn là khoảng cách thật.
+- `camera` (không bắt buộc): ghi đè `area`, `close`, `poi`, `cta` bằng {x, y, z}. Mặc định camera tự canh khung.
+- `sections`: mỗi đoạn có `kind`, `kicker` (chữ hoa ngắn), `title` (24 ký tự trở xuống), `tone`, `lines`, `chips` [{icon, text, at}].
+
+| kind | dùng cho | trường riêng |
+|---|---|---|
+| `hook` | mở đầu, quạt ảnh | `photos` (tối đa 5, ảnh cuối nằm trên cùng), `stamp` {text, at} |
+| `area` | bản đồ quận, tên các phường | (không có) |
+| `photo` | một ảnh lớn | `photo`, `pos` ("x% y%"), `zoom`, `stamps` [{text, color, at, x, y, rot}], `callouts` [{icon, text, x, y, at}] với x, y là tỉ lệ 0..1 trên ảnh gốc (build báo nếu điểm rơi ra ngoài phần ảnh bị cắt), `card: "solar"` |
+| `location` | ghim, con đường, phường, các mốc | không cần gì thêm, tự lấy từ `place`; chip tự sinh nếu để trống |
+| `tiles` | thẻ tiện ích | `layout` "rows" (tối đa 4 thẻ) hoặc "grid" (2 cột), `items` [{icon, text, at, tone}] |
+| `costs` | bảng giá | `rows` [{icon, name, price, unit, at}], `badge` {icon, text, at} |
+| `end` | kêu gọi liên hệ | `photo`, `pos`, `cta` {icon, title, sub, address} |
+
+- `at` là **cụm từ trong câu thoại của chính đoạn đó**, ví dụ "máy lạnh": phần tử bật lên đúng lúc giọng đọc tới cụm đó. Cũng có thể ghi `[câu, tỉ lệ]` hoặc một số 0..1.
+- `tone` / `color`: accent, accentDeep, hot, green, blue, purple, pink, ink.
+- Icon có sẵn: ac, fridge, wardrobe, bed, sun, solar, elevator, finger, clock, washer, line, bolt, drop, service, scooter, home, mall, school, market, plane, court, check, sparkle, chat, pin. Cần icon khác thì vẽ thêm vào `src/Icons.tsx` (SVG khung 100x100).
+
+## Luật
+
+- Giữ dòng "© OpenStreetMap contributors" (tự có). Khoảng cách là đường chim bay, có ghi chú trên hình.
+- Không dùng OSRM hay dịch vụ chỉ đường: tránh gửi tọa độ căn nhà ra ngoài.
+- Không lấy logo, thương hiệu hay hình 3D của kênh trong clip mẫu.
+- Chữ trên hình lấy từ lời người dùng. Không thêm thông tin không có trong kịch bản.
+- Bản 3D: trang là `area3d/template.html` (Three.js, chạy bằng HyperFrames), bố cục và thời gian nằm ở `scripts/area3d.py`.
+  - Thêm mô hình mới: viết một hàm `makeX()` trong template, rồi thêm vào `MODEL` trong area3d.py.
+  - Render luôn chạy 1 worker: chạy nhiều worker sẽ ra khung trắng.
+- Thêm loại cảnh hay hiệu ứng mới: sửa `src/Video.tsx` và `make.py`, rồi chạy lại `listings/govap-416-dqh` (`go` rồi xem sheet) để chắc mẫu cũ không hỏng.

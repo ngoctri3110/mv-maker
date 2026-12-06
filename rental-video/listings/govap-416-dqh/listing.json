@@ -1,0 +1,158 @@
+{
+  "voice": "Ngọc Huyền",
+  "place": {
+    "address": {"number": "416", "street": "Dương Quảng Hàm"},
+    "pin": [10.8338409, 106.6848937],
+    "pinLabel": "416 Dương Quảng Hàm",
+    "areaName": "Gò Vấp",
+    "areaWards": ["An Nhơn", "Hạnh Thông", "Gò Vấp", "An Hội Đông", "Thông Tây Hội", "An Hội Tây"],
+    "wardLabel": "P. An Nhơn (P.5 cũ)",
+    "near": {"match": "Tòa án Nhân dân Khu vực 7", "label": "Cạnh Tòa án ND Khu vực 7", "icon": "court"},
+    "pois": [
+      {"match": "Vincom Plaza Gò Vấp", "icon": "mall", "label": "Vincom", "chip": "Vincom"},
+      {"match": "Chợ Gò Vấp", "icon": "market", "label": "Chợ Gò Vấp", "chip": "Chợ"},
+      {"match": "Đại học Công nghiệp", "icon": "school", "label": "ĐH Công nghiệp", "chip": "IUH"},
+      {"match": "Tân Sơn Nhất", "icon": "plane", "label": "Sân bay TSN", "chip": "Sân bay"}
+    ]
+  },
+  "sections": [
+    {
+      "kind": "hook", "kicker": "PHÒNG TRỌ GÒ VẤP", "title": "Tìm phòng mãi chưa ưng?",
+      "lines": [
+        {"text": "Bạn đang đau đầu vì tìm phòng mãi vẫn chưa ưng?"},
+        {"text": "Để mình giới thiệu cho bạn một căn phòng có thể khiến bạn thay đổi quyết định.",
+         "tts": "Để mình giới thiệu cho bạn một căn phòng, có thể khiến bạn thay đổi quyết định."}
+      ],
+      "photos": ["2.jpg", "4.jpg", "3.jpg", "5.jpg", "1.jpg"],
+      "stamp": {"text": "XEM NGAY CĂN NÀY", "at": "khiến bạn"}
+    },
+    {
+      "kind": "area", "kicker": "KHU VỰC", "title": "Phòng đẹp ở Gò Vấp",
+      "lines": [
+        {"text": "Xin chào mọi người! Nếu bạn đang tìm một căn phòng sạch sẽ, đầy đủ nội thất, tiện nghi tại khu vực Gò Vấp thì đừng bỏ qua căn phòng này nhé!",
+         "tts": "Xin chào mọi người! Nếu bạn đang tìm một căn phòng sạch sẽ, đầy đủ nội thất, tiện nghi, tại khu vực Gò Vấp, thì đừng bỏ qua căn phòng này nhé!"}
+      ],
+      "chips": [
+        {"icon": "sparkle", "text": "Sạch sẽ", "at": "sạch sẽ"},
+        {"icon": "bed", "text": "Đầy đủ nội thất", "at": "đầy đủ"},
+        {"icon": "check", "text": "Tiện nghi", "at": "tiện nghi"}
+      ]
+    },
+    {
+      "kind": "photo", "kicker": "TÌNH TRẠNG", "title": "Trống sẵn, vào ở ngay", "tone": "hot",
+      "lines": [
+        {"text": "Hiện tại phòng đã trống sẵn, được vệ sinh sạch sẽ và sẵn sàng đón khách mới vào ở.",
+         "tts": "Hiện tại phòng đã trống sẵn, được vệ sinh sạch sẽ, và sẵn sàng đón khách mới vào ở."}
+      ],
+      "photo": "4.jpg", "pos": "50% 55%",
+      "stamps": [
+        {"text": "TRỐNG SẴN", "color": "hot", "at": "trống sẵn", "x": 540, "y": 640},
+        {"text": "ĐÃ VỆ SINH", "color": "green", "at": "vệ sinh", "x": 600, "y": 1110, "rot": 6}
+      ],
+      "chips": [
+        {"icon": "home", "text": "Trống sẵn", "at": "trống sẵn"},
+        {"icon": "sparkle", "text": "Đã vệ sinh", "at": "vệ sinh"},
+        {"icon": "check", "text": "Vào ở ngay", "at": "sẵn sàng"}
+      ]
+    },
+    {
+      "kind": "location", "kicker": "VỊ TRÍ", "title": "416 Dương Quảng Hàm", "tone": "blue",
+      "lines": [
+        {"text": "Phòng nằm tại địa chỉ 416 Dương Quảng Hàm, phường 5, quận Gò Vấp,",
+         "tts": "Phòng nằm tại địa chỉ bốn trăm mười sáu Dương Quảng Hàm, phường năm, quận Gò Vấp,"},
+        {"text": "vị trí thuận tiện cho việc đi lại và sinh hoạt hằng ngày."}
+      ]
+    },
+    {
+      "kind": "photo", "kicker": "NỘI THẤT", "title": "Đầy đủ nội thất",
+      "lines": [
+        {"text": "Về nội thất, phòng được trang bị đầy đủ các tiện nghi cần thiết như máy lạnh, tủ lạnh, tủ quần áo, giường nệm.",
+         "tts": "Về nội thất, phòng được trang bị đầy đủ các tiện nghi cần thiết, như máy lạnh, tủ lạnh, tủ quần áo, giường nệm."}
+      ],
+      "photo": "1.jpg",
+      "callouts": [
+        {"icon": "ac", "text": "Máy lạnh", "x": 0.073, "y": 0.235, "at": "máy lạnh"},
+        {"icon": "fridge", "text": "Tủ lạnh", "x": 0.126, "y": 0.533, "at": "tủ lạnh"},
+        {"icon": "wardrobe", "text": "Tủ quần áo", "x": 0.879, "y": 0.439, "at": "tủ quần áo"},
+        {"icon": "bed", "text": "Giường nệm", "x": 0.565, "y": 0.619, "at": "giường nệm"}
+      ],
+      "chips": [
+        {"icon": "ac", "text": "Máy lạnh", "at": "máy lạnh"},
+        {"icon": "fridge", "text": "Tủ lạnh", "at": "tủ lạnh"},
+        {"icon": "wardrobe", "text": "Tủ quần áo", "at": "tủ quần áo"},
+        {"icon": "bed", "text": "Giường nệm", "at": "giường nệm"}
+      ]
+    },
+    {
+      "kind": "photo", "kicker": "ĐẶC BIỆT", "title": "Nước nóng mặt trời",
+      "lines": [
+        {"text": "Đặc biệt, phòng còn có hệ thống nước nóng năng lượng mặt trời, giúp bạn thoải mái sử dụng trong sinh hoạt hằng ngày."}
+      ],
+      "photo": "2.jpg", "pos": "88% 50%", "zoom": 1.04, "card": "solar",
+      "chips": [
+        {"icon": "sun", "text": "Năng lượng mặt trời", "at": "năng lượng"},
+        {"icon": "drop", "text": "Nước nóng cả ngày", "at": "thoải mái"}
+      ]
+    },
+    {
+      "kind": "tiles", "layout": "rows", "kicker": "AN NINH", "title": "Thang máy, vân tay", "tone": "green",
+      "lines": [
+        {"text": "Không chỉ vậy, nhà còn có thang máy tốc độ cao, hệ thống ra vào bằng vân tay, giờ giấc tự do, rất thuận tiện và đảm bảo an ninh."}
+      ],
+      "items": [
+        {"icon": "elevator", "text": "Thang máy tốc độ cao", "at": "thang máy", "tone": "blue"},
+        {"icon": "finger", "text": "Ra vào bằng vân tay", "at": "vân tay", "tone": "green"},
+        {"icon": "clock", "text": "Giờ giấc tự do", "at": "giờ giấc", "tone": "hot"}
+      ],
+      "chips": [
+        {"icon": "elevator", "text": "Thang máy", "at": "thang máy"},
+        {"icon": "finger", "text": "Vân tay", "at": "vân tay"},
+        {"icon": "clock", "text": "Giờ tự do", "at": "giờ giấc"},
+        {"icon": "check", "text": "An ninh", "at": "an ninh"}
+      ]
+    },
+    {
+      "kind": "tiles", "layout": "grid", "kicker": "KHU CHUNG", "title": "Máy giặt, sân phơi",
+      "lines": [
+        {"text": "Khu vực chung cũng được trang bị máy giặt và sân phơi rộng rãi, giúp việc giặt giũ trở nên dễ dàng hơn."}
+      ],
+      "items": [
+        {"icon": "washer", "text": "Máy giặt chung", "at": "máy giặt", "tone": "blue"},
+        {"icon": "line", "text": "Sân phơi rộng rãi", "at": "sân phơi", "tone": "accent"}
+      ],
+      "chips": [
+        {"icon": "washer", "text": "Máy giặt", "at": "máy giặt"},
+        {"icon": "line", "text": "Sân phơi rộng", "at": "sân phơi"}
+      ]
+    },
+    {
+      "kind": "costs", "kicker": "CHI PHÍ", "title": "Chi phí rõ ràng",
+      "lines": [
+        {"text": "Về chi phí, điện chỉ 4.000 đồng một ký, nước 100.000 đồng một người, dịch vụ 200.000 đồng một phòng",
+         "tts": "Về chi phí, điện chỉ bốn nghìn đồng một ký, nước một trăm nghìn đồng một người, dịch vụ hai trăm nghìn đồng một phòng,"},
+        {"text": "và đặc biệt là miễn phí một chiếc xe."}
+      ],
+      "rows": [
+        {"icon": "bolt", "name": "Điện", "price": "4.000đ", "unit": "/ ký", "at": "điện"},
+        {"icon": "drop", "name": "Nước", "price": "100.000đ", "unit": "/ người", "at": "nước"},
+        {"icon": "service", "name": "Dịch vụ", "price": "200.000đ", "unit": "/ phòng", "at": "dịch vụ"}
+      ],
+      "badge": {"icon": "scooter", "text": "MIỄN PHÍ 1 XE", "at": "miễn phí"}
+    },
+    {
+      "kind": "end", "kicker": "XEM PHÒNG", "title": "Inbox ngay nhé!", "tone": "hot",
+      "lines": [
+        {"text": "Phòng hiện đang trống sẵn, đã vệ sinh sạch sẽ."},
+        {"text": "Bạn nào đang có nhu cầu tìm phòng tại Gò Vấp thì inbox ngay để được tư vấn và đặt lịch xem phòng nhé!",
+         "tts": "Bạn nào đang có nhu cầu tìm phòng tại Gò Vấp, thì inbox ngay để được tư vấn và đặt lịch xem phòng nhé!"}
+      ],
+      "photo": "5.jpg", "pos": "50% 40%",
+      "cta": {"icon": "chat", "title": "Inbox ngay", "sub": "Tư vấn & đặt lịch xem phòng", "address": "416 Dương Quảng Hàm, P.5, Gò Vấp"},
+      "chips": [
+        {"icon": "home", "text": "Trống sẵn", "at": "trống sẵn"},
+        {"icon": "sparkle", "text": "Đã vệ sinh", "at": "vệ sinh"},
+        {"icon": "chat", "text": "Inbox đặt lịch xem", "at": "inbox"}
+      ]
+    }
+  ]
+}
