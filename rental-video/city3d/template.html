@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/show.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      @font-face { font-family: "Hand"; src: local("Segoe Print"); font-weight: 400; }
+      @font-face { font-family: "Hand"; src: local("Segoe Print Bold"); font-weight: 700; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #241a12; }
+      #root { width: 100%; height: 100%; position: relative; }
+      #stage { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+    </style>
+  </head>
+  <body>
+    <!-- City block map of Ho Chi Minh City, laid out by listing-video/scripts/city3d.py (window.SHOW). Silent: the
+         listing video draws the header, captions and sound on top. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DUR}}" data-width="1080" data-height="1920">
+      <canvas id="stage" width="1080" height="1920"></canvas>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+      import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+      import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+      const W = 1080, H = 1920;
+      const SHOW = window.SHOW, B = SHOW.beats, FAR = SHOW.mode === "far";
+      const rng = (seed) => () => {
+        seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+      const smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
+      const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const backOut = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+      const pop = (t, at, d = 0.5) => Math.max(0.001, backOut(clamp01((t - at) / d)));
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const canvas2d = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
+      const flat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
+
+      function washTexture(color, seed) {
+        const [c, ctx] = canvas2d(256, 256);
+        ctx.fillStyle = color; ctx.fillRect(0, 0, 256, 256);
+        const r = rng(seed);
+        for (let i = 0; i < 18; i++) {
+          ctx.fillStyle = r() < 0.5 ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.07)";
+          ctx.beginPath(); ctx.ellipse(r() * 256, r() * 256, 20 + r() * 60, 14 + r() * 40, r() * 3, 0, Math.PI * 2); ctx.fill();
+        }
+        const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); return t;
+      }
+      function woodTexture() {
+        const [c, ctx] = canvas2d(1024, 1024);
+        ctx.fillStyle = "#6b4528"; ctx.fillRect(0, 0, 1024, 1024);
+        const r = rng(3);
+        for (let i = 0; i < 220; i++) {
+          const y = r() * 1024, a = 2 + r() * 6;
+          ctx.strokeStyle = r() < 0.5 ? "rgba(40,22,10,0.25)" : "rgba(150,100,60,0.18)";
+          ctx.lineWidth = 1 + r() * 3; ctx.beginPath();
+          for (let x = 0; x <= 1024; x += 16) ctx.lineTo(x, y + Math.sin(x / (60 + r() * 40) + i) * a);
+          ctx.stroke();
+        }
+        const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 8); return t;
+      }
+      // a handwritten card: title, big distance, optional struck-out old distance
+      function cardTexture(title, km, old, color) {
+        const [c, ctx] = canvas2d(1024, 520);
+        ctx.fillStyle = "rgba(250,248,242,0.96)";
+        ctx.strokeStyle = color; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.roundRect(14, 14, 996, 492, 60); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#2b3a67"; ctx.textAlign = "center";
+        let fs = 120; ctx.font = `700 ${fs}px "Hand"`;
+        while (ctx.measureText(title).width > 920 && fs > 60) { fs -= 6; ctx.font = `700 ${fs}px "Hand"`; }
+        ctx.fillText(title, 512, 170);
+        ctx.fillStyle = color; ctx.font = '700 170px "Hand"';
+        if (old) {
+          // old distance struck out on the left, the new one big on the right
+          ctx.font = '700 150px "Hand"';
+          const nw = ctx.measureText(km).width;
+          ctx.textAlign = "right"; ctx.fillText(km, 975, 400);
+          ctx.fillStyle = "#8a8296"; ctx.font = '400 92px "Hand"';
+          const ow = ctx.measureText(old).width, ox = Math.max(60, 975 - nw - 60 - ow);
+          ctx.textAlign = "left"; ctx.fillText(old, ox, 390);
+          ctx.strokeStyle = "#d6402a"; ctx.lineWidth = 10;
+          ctx.beginPath(); ctx.moveTo(ox - 10, 372); ctx.lineTo(ox + ow + 10, 340); ctx.stroke();
+        } else ctx.fillText(km, 512, 400);
+        return tex(c);
+      }
+      function textTexture(text, w, h, font, color, stroke) {
+        const [c, ctx] = canvas2d(w, h);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = font;
+        // shrink to fit the canvas width
+        const m = font.match(/(\d+)px/); let fs = m ? +m[1] : 100;
+        while (ctx.measureText(text).width > w - 60 && fs > 30) { fs -= 6; ctx.font = font.replace(/\d+px/, fs + "px"); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 16; ctx.lineJoin = "round"; ctx.strokeText(text, w / 2, h / 2); }
+        ctx.fillStyle = color; ctx.fillText(text, w / 2, h / 2);
+        return tex(c);
+      }
+
+      const canvas = document.getElementById("stage");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#2a1f17");
+      scene.fog = new THREE.Fog("#2a1f17", 60, 120);
+      const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 200);
+      scene.add(new THREE.HemisphereLight("#fff4e0", "#5a4030", 1.0));
+      const [X0, X1, Z0, Z1] = SHOW.ext;
+      const CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2, HALF = Math.max(X1 - X0, Z1 - Z0) / 2 + 2;
+      const key = new THREE.DirectionalLight("#ffe2b8", 2.2);
+      key.position.set(CX - 12, 30, CZ + 14); key.target.position.set(CX, 0, CZ);
+      key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
+      Object.assign(key.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 90 });
+      key.shadow.bias = -0.0005;
+      scene.add(key, key.target);
+
+      const SLAB = 0.35, CW = 4.2;
+      const hot = [], far = {}, near = {}, routes = [], cards = [], quests = [];
+      let composer;
+
+      function slab(dd, i) {
+        // shrink the outline a little toward its centre: a gap between the blocks
+        const k = 0.965, cx = dd.c[0], cz = dd.c[1];
+        const shape = new THREE.Shape(dd.ring.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * k, -(cz + (z - cz) * k))));
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: SLAB, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2 });
+        const mat = new THREE.MeshStandardMaterial({ map: washTexture(dd.color, 11 + i), roughness: 0.8 });
+        const side = new THREE.MeshStandardMaterial({ color: new THREE.Color(dd.color).multiplyScalar(0.8), roughness: 0.85 });
+        const mesh = new THREE.Mesh(geo, [mat, side]);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.castShadow = mesh.receiveShadow = true;
+        const g = new THREE.Group();
+        g.add(mesh);
+        // its name, painted on the top
+        const lab = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.9),
+          new THREE.MeshBasicMaterial({ map: textTexture(dd.name, 780, 270, '700 150px "Hand"', "rgba(43,58,103,0.75)"), transparent: true, depthWrite: false }));
+        lab.rotation.x = -Math.PI / 2;
+        lab.position.set(cx, SLAB + 0.08, cz);
+        g.add(lab);
+        g.userData = dd;
+        scene.add(g);
+        if (dd.hot) hot.push(g);
+      }
+
+      function makePin(color) {
+        const g = new THREE.Group(), m = flat(color, { roughness: 0.4 });
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.2, 28), m);
+        cone.rotation.x = Math.PI; cone.position.y = 0.6;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 28, 20), m); head.position.y = 1.4;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), flat("#fff6ea")); dot.position.set(0, 1.42, 0.42);
+        g.add(cone, head, dot);
+        g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        return g;
+      }
+      function makeDest(model) {
+        const g = new THREE.Group();
+        if (model === "tower") {
+          const t = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.42, 3.4, 4), flat("#cfd8e3", { metalness: 0.3, roughness: 0.35 }));
+          t.rotation.y = Math.PI / 4; t.position.y = 1.7; g.add(t);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 4), flat("#9aa8b8")); tip.position.y = 3.6; g.add(tip);
+        } else if (model === "office") {
+          for (const [x, h] of [[-0.3, 1.6], [0.32, 2.2]]) {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, 0.55), flat(x < 0 ? "#7fa6c9" : "#5d7896", { roughness: 0.4 }));
+            b.position.set(x, h / 2, 0); g.add(b);
+          }
+        } else {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.3, 24), flat("#e8c870")); base.position.y = 0.15; g.add(base);
+          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), flat("#f2b630", { emissive: "#7a4a00", emissiveIntensity: 0.35 }));
+          star.position.y = 1.0; g.add(star); g.userData.spin = star;
+        }
+        g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        return g;
+      }
+      function sprite(map, w, h) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }));
+        s.scale.set(w, h, 1); s.renderOrder = 10;
+        return s;
+      }
+      function route(from, to, color, t0, t1) {
+        const a = V(from[0], SLAB + 0.1, from[1]), b = V(to[0], SLAB + 0.1, to[1]);
+        const len = a.distanceTo(b);
+        const mid = a.clone().lerp(b, 0.5); mid.y += 0.6 + 0.12 * len;
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const n = Math.max(8, Math.floor(len / 0.45)), mat = flat(color, { roughness: 0.5 }), dashes = [];
+        for (let k = 0; k < n; k++) {
+          const p = curve.getPoint((k + 0.5) / n), q = curve.getPoint((k + 0.9) / n);
+          const d = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, p.distanceTo(q)), mat);
+          d.position.copy(p); d.lookAt(q); d.visible = false; d.castShadow = true;
+          scene.add(d); dashes.push(d);
+        }
+        routes.push({ dashes, mat, t0, t1 });
+        return routes[routes.length - 1];
+      }
+
+      async function build() {
+        await document.fonts.load('700 150px "Hand"');
+        await document.fonts.load('400 100px "Hand"');
+        const desk = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.6 }));
+        desk.rotation.x = -Math.PI / 2; desk.position.y = -0.02; desk.receiveShadow = true; scene.add(desk);
+        const paper = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 2, 0.02, Z1 - Z0 + 4),
+          new THREE.MeshStandardMaterial({ color: "#f3eee2", roughness: 0.95 }));
+        paper.position.set(CX, -0.01, CZ + 1); paper.receiveShadow = true; scene.add(paper);
+        const title = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6),
+          new THREE.MeshBasicMaterial({ map: textTexture(SHOW.title, 1600, 256, '700 170px "Hand"', "#c0703c"), transparent: true }));
+        title.rotation.x = -Math.PI / 2; title.position.set(CX, 0.01, Z0 + 0.4); scene.add(title);
+        SHOW.districts.forEach(slab);
+
+        // origins
+        far.pin = makePin("#d6402a"); far.pin.position.set(SHOW.far.at[0], SLAB, SHOW.far.at[1]); scene.add(far.pin);
+        far.card = sprite(textTexture(SHOW.far.label, 1200, 260, '700 150px "Hand"', "#d6402a", "#fbf8f1"), 6.2, 1.35);
+        far.card.position.set(SHOW.far.at[0], SLAB + 2.9, SHOW.far.at[1]); scene.add(far.card);
+        near.pin = makePin("#1f9e5a"); near.pin.position.set(SHOW.near.at[0], SLAB, SHOW.near.at[1]); scene.add(near.pin);
+        near.card = sprite(textTexture(SHOW.near.label, 1600, 260, '700 150px "Hand"', "#1f9e5a", "#fbf8f1"), 7.4, 1.2);
+        near.card.position.set(SHOW.near.at[0] + 1.2, SLAB + 2.9, SHOW.near.at[1]); scene.add(near.card);
+
+        // destinations: a marker, a card off to one side, routes from both origins
+        const stepFar = FAR ? [B.work ?? 1.2, B.center ?? 2.4, B.play ?? 3.6] : [0, 0, 0];
+        SHOW.dests.forEach((ds, i) => {
+          const m = makeDest(ds.model); m.position.set(ds.at[0], SLAB, ds.at[1]); scene.add(m);
+          const tFar = FAR ? stepFar[i] : 0, tNear = FAR ? 1e9 : B.routes + i * (B.step ?? 1.0);
+          const rf = route(SHOW.far.at, ds.at, "#d6402a", tFar, tFar + 1.0);
+          const rn = route(SHOW.near.at, ds.at, "#1f9e5a", tNear, tNear + 0.9);
+          const card = sprite(FAR ? cardTexture(ds.title, ds.far, null, "#d6402a") : cardTexture(ds.title, ds.near, ds.far, "#1f9e5a"), CW, CW * 0.51);
+          card.position.set(ds.at[0] + ds.side * 2.3, SLAB + (ds.side ? 2.4 : 5.6), ds.at[1] + (ds.side ? 0.4 : 0));
+          scene.add(card);
+          cards.push({ card, m, t: FAR ? tFar + 0.8 : tNear + 0.6, rf, rn });
+        });
+        // "tìm mãi chẳng có": question marks pop over the outer districts
+        if (FAR && B.search != null) {
+          const qTex = textTexture("?", 256, 256, '700 220px "Hand"', "#d6402a", "#fbf8f1");
+          SHOW.districts.filter((dd) => !dd.hot).slice(0, 7).forEach((dd, k) => {
+            const q = sprite(qTex, 1.6, 1.6); q.position.set(dd.c[0], SLAB + 1.3, dd.c[1]); scene.add(q);
+            quests.push({ q, t: B.search + k * 0.16 });
+          });
+        }
+        composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType }));
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new OutputPass());
+      }
+
+      const KEYS = SHOW.keys.map((k) => ({ t: k.t, pos: V(...k.pos), tgt: V(...k.tgt), ease: k.ease }));
+      const P = new THREE.Vector3(), T = new THREE.Vector3();
+      function camAt(t) {
+        let i = 0;
+        while (i < KEYS.length - 2 && t >= KEYS[i + 1].t) i++;
+        const a = KEYS[i], b = KEYS[i + 1];
+        let u = clamp01((t - a.t) / (b.t - a.t));
+        if (b.ease) u = easeInOut(u);
+        P.lerpVectors(a.pos, b.pos, u); T.lerpVectors(a.tgt, b.tgt, u);
+      }
+      function renderAt(t) {
+        if (!composer) return;
+        camAt(t); camera.position.copy(P); camera.lookAt(T);
+        const pf = FAR ? pop(t, B.pin) : 1, pn = FAR ? 0.001 : pop(t, B.pin);
+        far.pin.scale.setScalar(pf);
+        far.pin.position.y = SLAB + (FAR ? Math.max(0, 1 - clamp01((t - B.pin) / 0.4)) * 3 : 0);
+        far.card.material.opacity = FAR ? smooth(B.pin + 0.2, B.pin + 0.6, t) : 0.55;
+        near.pin.scale.setScalar(pn);
+        near.pin.position.y = SLAB + (FAR ? 0 : Math.max(0, 1 - clamp01((t - B.pin) / 0.4)) * 3);
+        near.card.material.opacity = FAR ? 0 : smooth(B.pin + 0.2, B.pin + 0.6, t);
+        near.card.visible = !FAR;
+        if (!FAR && B.dive != null) { const k = 1 - smooth(B.dive, B.dive + 0.3, t); near.card.material.opacity *= k; far.card.material.opacity *= k; }
+        routes.forEach((r) => {
+          const n = r.dashes.length;
+          r.dashes.forEach((d, k) => { d.visible = t >= r.t0 + ((k + 1) / n) * (r.t1 - r.t0); });
+        });
+        cards.forEach((c, i) => {
+          c.card.material.opacity = smooth(c.t, c.t + 0.35, t);
+          const k = 0.85 + 0.15 * smooth(c.t, c.t + 0.35, t);
+          c.card.scale.set(CW * k, CW * 0.51 * k, 1);
+          if (c.m.userData.spin) c.m.userData.spin.rotation.y = t * 1.5;
+          // in the near view the old red trips stay, faint, for comparison
+          if (!FAR) { c.rf.dashes.forEach((d) => (d.visible = true)); c.rf.mat.transparent = true; c.rf.mat.opacity = 0.35; }
+          // the cards step aside as the camera dives to the pin (sprites would fill the frame)
+          if (!FAR && B.dive != null) c.card.material.opacity *= 1 - smooth(B.dive, B.dive + 0.3, t);
+        });
+        quests.forEach((q) => {
+          const s = pop(t, q.t, 0.35) * (1 - smooth(B.price ?? 1e9, (B.price ?? 1e9) + 0.4, t));
+          q.q.scale.setScalar(1.6 * Math.max(0.001, s));
+          q.q.visible = t >= q.t;
+        });
+        // "giá thuê trên trời": the central districts rise like towers
+        if (FAR && B.price != null) {
+          hot.forEach((g, k) => {
+            const u = clamp01((t - B.price - k * 0.12) / 0.9);
+            const h = 1 + (g.userData.name === "1" ? 7 : 2.5 + (k % 3) * 1.0) * backOut(u) * (u > 0 ? 1 : 0);
+            g.scale.y = Math.max(1, h);
+          });
+          // the cards and red routes step aside while the towers rise
+          const fade = 1 - smooth(B.price, B.price + 0.5, t);
+          cards.forEach((c) => { c.card.material.opacity *= fade; });
+          quests.forEach((q) => { q.q.material.opacity = fade; });
+        }
+        composer.render();
+      }
+
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      let lastT = 0;
+      const ready = build().then(() => renderAt(lastT));
+      window.__hf.buildReady["city3d"] = ready;
+      window.addEventListener("hf-seek", (e) => { lastT = e.detail.time; renderAt(lastT); });
+    </script>
+  </body>
+</html>

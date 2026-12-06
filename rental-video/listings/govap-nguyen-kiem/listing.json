@@ -1,0 +1,470 @@
+{
+  "voice": "Ngọc Huyền",
+  "place": {
+    "address": {
+      "street": "Nguyễn Kiệm"
+    },
+    "pin": [
+      10.8136042,
+      106.6787681
+    ],
+    "approx": true,
+    "pinLabel": "Đầu đường Nguyễn Kiệm",
+    "areaName": "Gò Vấp",
+    "areaWards": [
+      "An Nhơn",
+      "Hạnh Thông",
+      "Gò Vấp",
+      "An Hội Đông",
+      "Thông Tây Hội",
+      "An Hội Tây"
+    ],
+    "wardLabel": "P. Hạnh Thông",
+    "pois": [
+      {
+        "match": "Tài chính - Marketing",
+        "icon": "school",
+        "label": "ĐH Tài chính - Marketing",
+        "chip": "UFM"
+      },
+      {
+        "match": "Công viên Gia Định",
+        "icon": "park",
+        "label": "Công viên Gia Định",
+        "chip": "Công viên"
+      },
+      {
+        "match": "CO.OP Mart Nguyễn Kiệm",
+        "icon": "supermarket",
+        "label": "Co.opmart Nguyễn Kiệm",
+        "chip": "Co.opmart"
+      },
+      {
+        "match": "Bệnh viện Quân y 175",
+        "icon": "hospital",
+        "label": "Bệnh viện 175",
+        "chip": "BV 175"
+      },
+      {
+        "match": "Tân Sơn Nhất",
+        "icon": "plane",
+        "label": "Sân bay Tân Sơn Nhất",
+        "chip": "Sân bay"
+      }
+    ]
+  },
+  "area3d": {
+    "homeTitle": "Phòng trọ ~4 triệu"
+  },
+  "sections": [
+    {
+      "kind": "city3d",
+      "kicker": "TÌM PHÒNG TRỌ",
+      "title": "Có ai giống tôi không?",
+      "lines": [
+        {
+          "text": "Có ai giống tôi không? Đi làm thì muốn ở gần công ty, đi chơi thì muốn ở gần trung tâm,"
+        },
+        {
+          "text": "nhưng tìm mãi chẳng có căn phòng nào vừa ý."
+        },
+        {
+          "text": "Mà mỗi lần tìm được căn ưng ý thì giá thuê lại trên trời!",
+          "tts": "Mà mỗi lần tìm được căn ưng ý, thì giá thuê lại trên trời!"
+        }
+      ],
+      "stamp": {
+        "text": "GIÁ TRÊN TRỜI?!",
+        "at": "trên trời"
+      },
+      "mode": "far",
+      "beats": {
+        "work": "gần công ty",
+        "play": "đi chơi",
+        "center": "gần trung tâm",
+        "search": "tìm mãi",
+        "price": "trên trời"
+      }
+    },
+    {
+      "kind": "tiles",
+      "layout": "rows",
+      "kicker": "CUỐI THÁNG",
+      "title": "Lương chưa về đã hết",
+      "tone": "hot",
+      "lines": [
+        {
+          "text": "Lương thì chưa kịp về đã phải đóng tiền trọ, tiền ăn, tiền sinh hoạt.",
+          "tts": "Lương thì chưa kịp về, đã phải đóng tiền trọ, tiền ăn, tiền sinh hoạt."
+        },
+        {
+          "text": "Cuối tháng nhìn lại tài khoản mà chỉ muốn khóc!"
+        }
+      ],
+      "items": [
+        {
+          "icon": "home",
+          "text": "Tiền trọ",
+          "at": "tiền trọ",
+          "tone": "hot"
+        },
+        {
+          "icon": "market",
+          "text": "Tiền ăn",
+          "at": "tiền ăn",
+          "tone": "accent"
+        },
+        {
+          "icon": "bolt",
+          "text": "Tiền sinh hoạt",
+          "at": "sinh hoạt",
+          "tone": "purple"
+        }
+      ]
+    },
+    {
+      "kind": "city3d",
+      "mode": "near",
+      "kicker": "NHƯNG KHOAN!",
+      "title": "Gần trung tâm hơn hẳn",
+      "tone": "green",
+      "lines": [
+        {
+          "text": "Nhưng khoan! Tôi vừa tìm được một căn phòng tại khu vực Nguyễn Kiệm, Gò Vấp,",
+          "tts": "Nhưng khoan! Tôi vừa tìm được một căn phòng, tại khu vực Nguyễn Kiệm, Gò Vấp,"
+        }
+      ],
+      "beats": {
+        "pin": "Nhưng khoan",
+        "routes": "tìm được"
+      }
+    },
+    {
+      "kind": "area3d",
+      "kicker": "TIỆN ÍCH QUANH NHÀ",
+      "title": "Đầu đường Nguyễn Kiệm",
+      "tone": "blue",
+      "lines": [
+        {
+          "text": "giá chỉ khoảng 4 triệu đồng một tháng mà lại đáp ứng được khá nhiều tiêu chí.",
+          "tts": "giá chỉ khoảng bốn triệu đồng một tháng, mà lại đáp ứng được khá nhiều tiêu chí."
+        }
+      ],
+      "chips": [
+        {
+          "icon": "money",
+          "text": "Khoảng 4 triệu / tháng",
+          "at": "triệu"
+        },
+        {
+          "icon": "check",
+          "text": "Đủ nhiều tiêu chí",
+          "at": "tiêu chí"
+        }
+      ]
+    },
+    {
+      "kind": "photo",
+      "kicker": "NỘI THẤT",
+      "title": "Đầy đủ nội thất",
+      "lines": [
+        {
+          "text": "Phòng được trang bị đầy đủ nội thất gồm máy lạnh, tủ lạnh,",
+          "tts": "Phòng được trang bị đầy đủ nội thất, gồm máy lạnh, tủ lạnh,"
+        }
+      ],
+      "photo": "1.jpg",
+      "callouts": [
+        {
+          "icon": "ac",
+          "text": "Máy lạnh",
+          "x": 0.32,
+          "y": 0.38,
+          "at": "máy lạnh"
+        },
+        {
+          "icon": "fridge",
+          "text": "Tủ lạnh",
+          "x": 0.69,
+          "y": 0.58,
+          "at": "tủ lạnh"
+        }
+      ],
+      "chips": [
+        {
+          "icon": "ac",
+          "text": "Máy lạnh",
+          "at": "máy lạnh"
+        },
+        {
+          "icon": "fridge",
+          "text": "Tủ lạnh",
+          "at": "tủ lạnh"
+        }
+      ]
+    },
+    {
+      "kind": "photo",
+      "kicker": "NỘI THẤT",
+      "title": "Tủ đồ, giường nệm",
+      "lines": [
+        {
+          "text": "tủ quần áo, giường nệm"
+        }
+      ],
+      "photo": "4.jpg",
+      "callouts": [
+        {
+          "icon": "wardrobe",
+          "text": "Tủ quần áo",
+          "x": 0.17,
+          "y": 0.5,
+          "at": "tủ quần áo"
+        },
+        {
+          "icon": "bed",
+          "text": "Giường nệm",
+          "x": 0.62,
+          "y": 0.7,
+          "at": "giường"
+        }
+      ],
+      "chips": [
+        {
+          "icon": "wardrobe",
+          "text": "Tủ quần áo",
+          "at": "tủ quần áo"
+        },
+        {
+          "icon": "bed",
+          "text": "Giường nệm",
+          "at": "giường"
+        }
+      ]
+    },
+    {
+      "kind": "photo",
+      "kicker": "ĐẶC BIỆT",
+      "title": "Nước nóng mặt trời",
+      "lines": [
+        {
+          "text": "và hệ thống nước nóng năng lượng mặt trời."
+        }
+      ],
+      "photo": "7.jpg",
+      "card": "solar",
+      "chips": [
+        {
+          "icon": "sun",
+          "text": "Năng lượng mặt trời",
+          "at": "năng lượng"
+        },
+        {
+          "icon": "drop",
+          "text": "Nước nóng",
+          "at": "nước nóng"
+        }
+      ]
+    },
+    {
+      "kind": "tiles",
+      "layout": "rows",
+      "kicker": "TIỆN NGHI",
+      "title": "Thang máy, vân tay",
+      "tone": "green",
+      "lines": [
+        {
+          "text": "Không gian sinh hoạt cũng rất tiện nghi với thang máy tốc độ cao, ra vào bằng vân tay, giờ giấc tự do.",
+          "tts": "Không gian sinh hoạt cũng rất tiện nghi, với thang máy tốc độ cao, ra vào bằng vân tay, giờ giấc tự do."
+        }
+      ],
+      "items": [
+        {
+          "icon": "elevator",
+          "text": "Thang máy tốc độ cao",
+          "at": "thang máy",
+          "tone": "blue"
+        },
+        {
+          "icon": "finger",
+          "text": "Ra vào bằng vân tay",
+          "at": "vân tay",
+          "tone": "green"
+        },
+        {
+          "icon": "clock",
+          "text": "Giờ giấc tự do",
+          "at": "giờ giấc",
+          "tone": "hot"
+        }
+      ]
+    },
+    {
+      "kind": "tiles",
+      "layout": "grid",
+      "kicker": "ĐẶC BIỆT",
+      "title": "Máy giặt, sân phơi",
+      "lines": [
+        {
+          "text": "Đặc biệt còn có máy giặt chung và sân phơi rộng rãi.",
+          "tts": "Đặc biệt, còn có máy giặt chung, và sân phơi rộng rãi."
+        }
+      ],
+      "items": [
+        {
+          "icon": "washer",
+          "text": "Máy giặt chung",
+          "at": "máy giặt",
+          "tone": "blue"
+        },
+        {
+          "icon": "line",
+          "text": "Sân phơi rộng rãi",
+          "at": "sân phơi",
+          "tone": "accent"
+        }
+      ]
+    },
+    {
+      "kind": "costs",
+      "kicker": "CHI PHÍ",
+      "title": "Chi phí rõ ràng",
+      "lines": [
+        {
+          "text": "Chi phí điện 4.000 đồng một ký, nước 100.000 đồng một người, dịch vụ 200.000 đồng một phòng",
+          "tts": "Chi phí điện bốn nghìn đồng một ký, nước một trăm nghìn đồng một người, dịch vụ hai trăm nghìn đồng một phòng,"
+        },
+        {
+          "text": "và miễn phí một chiếc xe."
+        }
+      ],
+      "rows": [
+        {
+          "icon": "bolt",
+          "name": "Điện",
+          "price": "4.000đ",
+          "unit": "/ ký",
+          "at": "điện"
+        },
+        {
+          "icon": "drop",
+          "name": "Nước",
+          "price": "100.000đ",
+          "unit": "/ người",
+          "at": "nước"
+        },
+        {
+          "icon": "service",
+          "name": "Dịch vụ",
+          "price": "200.000đ",
+          "unit": "/ phòng",
+          "at": "dịch vụ"
+        }
+      ],
+      "badge": {
+        "icon": "scooter",
+        "text": "MIỄN PHÍ 1 XE",
+        "at": "miễn phí"
+      }
+    },
+    {
+      "kind": "photo",
+      "kicker": "ĐÁNG CÂN NHẮC",
+      "title": "Rẻ mà đủ tiện nghi",
+      "tone": "green",
+      "lines": [
+        {
+          "text": "Vừa muốn tiết kiệm chi phí, vừa muốn có không gian sống đầy đủ tiện nghi thì đây là một lựa chọn đáng cân nhắc.",
+          "tts": "Vừa muốn tiết kiệm chi phí, vừa muốn có không gian sống đầy đủ tiện nghi, thì đây là một lựa chọn đáng cân nhắc."
+        }
+      ],
+      "photo": "3.jpg",
+      "stamps": [
+        {
+          "text": "TIẾT KIỆM",
+          "color": "green",
+          "at": "tiết kiệm",
+          "x": 540,
+          "y": 640
+        },
+        {
+          "text": "ĐỦ TIỆN NGHI",
+          "color": "blue",
+          "at": "tiện nghi",
+          "x": 600,
+          "y": 1110,
+          "rot": 6
+        }
+      ],
+      "chips": [
+        {
+          "icon": "money",
+          "text": "Tiết kiệm chi phí",
+          "at": "tiết kiệm"
+        },
+        {
+          "icon": "check",
+          "text": "Đầy đủ tiện nghi",
+          "at": "tiện nghi"
+        }
+      ]
+    },
+    {
+      "kind": "end",
+      "kicker": "XEM PHÒNG",
+      "title": "Inbox ngay nhé!",
+      "tone": "hot",
+      "lines": [
+        {
+          "text": "Phòng đang trống sẵn,"
+        },
+        {
+          "text": "bạn nào quan tâm thì inbox ngay để được tư vấn và đặt lịch xem phòng nhé!",
+          "tts": "bạn nào quan tâm, thì inbox ngay để được tư vấn và đặt lịch xem phòng nhé!"
+        }
+      ],
+      "photo": "2.jpg",
+      "pos": "50% 45%",
+      "cta": {
+        "icon": "chat",
+        "title": "Inbox ngay",
+        "sub": "Phòng đang trống sẵn",
+        "address": "Đầu đường Nguyễn Kiệm, Gò Vấp"
+      }
+    }
+  ],
+  "city": {
+    "from": {
+      "label": "Chỗ ở hiện tại",
+      "district": "Quận 12"
+    },
+    "nearLabel": "Phòng Nguyễn Kiệm",
+    "dests": [
+      {
+        "title": "Công ty Quận 3",
+        "district": "Quận 3",
+        "model": "office",
+        "side": -1
+      },
+      {
+        "title": "Trung tâm Q1",
+        "sub": "Chợ Bến Thành",
+        "at": [
+          10.77253,
+          106.69804
+        ],
+        "model": "center",
+        "side": 1
+      },
+      {
+        "title": "Landmark 81",
+        "at": [
+          10.7951,
+          106.7219
+        ],
+        "model": "tower",
+        "side": 0
+      }
+    ]
+  }
+}
