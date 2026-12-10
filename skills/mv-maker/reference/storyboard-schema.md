@@ -30,7 +30,7 @@ shots below; edit single shots afterwards.
 | `font` / `font_file` | Arial | caption font name / .ttf used for placeholder labels |
 | `song_start` | 0 | offset into the audio file: the storyboard timeline starts there. `analysis.json` beats and `lyrics.yaml` stay timed on the audio file; the renderer shifts them, so cuts, beat effects and lyrics stay in sync |
 | `fade_out` / `audio_fade_out` | 1.0 / 0 | end fades (s) |
-| `sources` | | map id -> `{url, section, path, search, note, rights}` |
+| `sources` | | map id -> `{url, section, path, search, note, rights, wan}` |
 | `shots` | | list, contiguous in time |
 | `captions` | [] | fine-timed lines `{start, end, text, style, anim}` (song time) |
 | `caption_anim` | fade | default caption animation: `fade` · `rise` · `pop` · `flicker` (neon switching on) · `none` |
@@ -69,6 +69,36 @@ retimed or danced on its humanoid bones, toon look, lip-sync - 3D title / lyrics
 `picks.yaml` (written by `mv pick` / `mv ingest`) is merged over `sources:` - it adds `url`, `provider`, `creator`,
 `rights`, `page` or a local `path` without touching storyboard.yaml.
 Images are allowed as sources (stills; combine with `zoom` for Ken Burns).
+
+### Wan 2.2 clips
+
+Define a source with `wan` and use its ID as `src` in a shot layer. For example
+
+```yaml
+sources:
+  lake_pan:
+    wan:
+      prompt: A slow camera push across a quiet lake at dusk, soft water ripples
+      image: refs/lake.png
+      frames: 49
+shots:
+  - id: S01
+    start: 0
+    end: 2
+    layers: [{src: lake_pan}]
+```
+
+`prompt` is required. Omit `image` for text-to-video, or use a local PNG, JPEG, or WebP to animate a still.
+Optional settings are `negative` (negative prompt), `width` and `height` (multiples of 32, inferred from `format`
+by default), `frames` (49 by default, 4n+1 at 24 fps), `steps` (8), and `seed` (42). Match the clip length to the
+shot and its in-point. Use a separate source ID for each version you want to keep.
+
+After storyboard approval, run `mv wan <project> lake_pan` (omit IDs to generate all Wan sources). It uses a local
+ComfyUI server or starts the installed `local-video/ComfyUI` beside MV Maker's projects. Use `--comfy-dir` for a
+different installation or `--comfy-url` for a different local port. The Wan 2.2 TI2V-5B, UMT5, and VAE weights must
+already be installed. The command writes `sources/lake_pan.mp4` and keeps existing files. Avoid `path`, `url`, `section`,
+`gen`, or `blender` on the same source. Preview renders can show a placeholder before generation. Final renders
+require the Wan clips used in the timeline.
 
 ## Shot
 | field | meaning |

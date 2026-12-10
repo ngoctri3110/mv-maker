@@ -47,6 +47,7 @@ Subcommands:
   presets                            list style presets + lyric-video templates (storyboard: preset: <name>)
   credits  <project>                 out/credits.txt for the video description
   fetch    <project>                 download every source that has a url (direct or yt-dlp)
+  wan      <project> [source ...]    create local Wan 2.2 clips from storyboard sources marked wan:
   sheet    <project> <source_id>     contact sheet with timecodes, to pick in-points
   scenes   <project> <source_id>     scene-cut list (PySceneDetect)
   render   <project> --mode proxy|final [--encoder libx264|h264_nvenc|hevc_nvenc|h264_qsv]
@@ -455,11 +456,19 @@ class Project:
         if info.get("path"):
             p = (self.root / info["path"]).resolve()
             return p if p.exists() else None
-        for ext in VIDEO_EXT + tuple(IMAGE_EXT):
+        if "wan" in info:
+            clip = self.root / "sources" / f"{sid}.mp4"
+            return clip if clip.is_file() else None
+        extensions = VIDEO_EXT + tuple(IMAGE_EXT)
+        for ext in extensions:
             p = self.root / "sources" / f"{sid}{ext}"
             if p.exists():
                 return p
         return None
+
+    def pending_wan(self) -> list[str]:
+        used = dict.fromkeys(layer.get("src") for shot in self.shots for layer in shot.get("layers") or [])
+        return [sid for sid in used if "wan" in (self.sources.get(sid) or {}) and not self.source_file(sid)]
 
     def source_offset(self, sid: str) -> float:
         """`in` points are written against the ORIGINAL video; a downloaded section starts at 0."""
@@ -968,6 +977,8 @@ def slots_for(layout: str, W: int, H: int, shot: dict) -> list[tuple[int, int]]:
 # --------------------------------------------------------------------------- render
 class Renderer:
     def __init__(self, prj: Project, mode: str, encoder: str, jobs: int, force: bool):
+        if mode == "final" and (pending := prj.pending_wan()):
+            die(f"Wan clips missing: {', '.join(pending)}. Run mv wan \"{prj.root}\" first.")
         self.p, self.mode, self.encoder, self.force = prj, mode, encoder, force
         m = MODES[mode]
         W0, H0 = FORMATS.get(str(prj.sb.get("format", "9:16")), (None, None))
@@ -2301,7 +2312,8 @@ REVIEW_LABELS = {
                meaning="Meaning / emotion", rec="⭐ Recommended", why="Why it fits", other="Other option",
                wow="Wow moments (the shareable beats)", sources="Footage sources",
                src_head="| id | Status | Source | Note / rights |", have="✅ file ready", wait="⬇ to download",
-               need="❓ to find", shots_head="| # | Time | Lyric / section | Intent | Technique | Layout | Layers | FX | → Transition |",
+               need="❓ to find", wan="🎬 generate with Wan",
+               shots_head="| # | Time | Lyric / section | Intent | Technique | Layout | Layers | FX | → Transition |",
                soft="soft seam", hard="hard cut", alts="Alternatives per shot (pick to swap)",
                approve="> Approve: reply OK, or give shot id + option to change (e.g. `S03 -> option 2`).",
                check="Edit check (genre cutting grammar)", genre="Genre", preset="Style",
@@ -2311,7 +2323,8 @@ REVIEW_LABELS = {
                meaning="Ý nghĩa / cảm xúc", rec="⭐ Đề xuất", why="Vì sao hợp", other="Phương án khác",
                wow="Khoảnh khắc 'wow' (điểm nhấn để viral)", sources="Nguồn footage",
                src_head="| id | Trạng thái | Nguồn | Ghi chú / quyền sử dụng |", have="✅ có file", wait="⬇ chờ tải",
-               need="❓ cần tìm", shots_head="| # | Thời gian | Lời / đoạn | Ý đồ | Kỹ thuật | Bố cục | Lớp hình | FX | → Chuyển |",
+               need="❓ cần tìm", wan="🎬 chờ tạo bằng Wan",
+               shots_head="| # | Thời gian | Lời / đoạn | Ý đồ | Kỹ thuật | Bố cục | Lớp hình | FX | → Chuyển |",
                soft="viền mềm", hard="cắt cứng", alts="Phương án thay thế từng shot (chọn để đổi)",
                approve="> Duyệt: trả lời OK, hoặc ghi số shot + phương án muốn đổi (vd. `S03 -> phương án 2`).",
                check="Kiểm tra nhịp dựng (theo thể loại)", genre="Thể loại", preset="Phong cách",
@@ -2363,8 +2376,12 @@ def cmd_review(a):
     L += [f"## {T['sources']}", "", T["src_head"], "|---|---|---|---|"]
     for sid, info in p.sources.items():
         info = info or {}
-        have = T["have"] if p.source_file(sid) else (T["wait"] if info.get("url") else T["need"])
+        pending = T["wan"] if "wan" in info else T["wait"] if info.get("url") else T["need"]
+        have = T["have"] if p.source_file(sid) else pending
         src = info.get("url") or info.get("path") or info.get("search") or ""
+        if "wan" in info:
+            prompt = str((info["wan"] or {}).get("prompt", "")) if isinstance(info["wan"], dict) else ""
+            src = "Wan 2.2" + (f" · {' '.join(prompt.split()).replace('|', '&#124;')}" if prompt else "")
         if info.get("section"):
             src += f" `[{info['section']}]`"
         L.append(f"| `{sid}` | {have} | {src} | {info.get('note', '')} {('· ' + info['rights']) if info.get('rights') else ''} |")
@@ -3259,16 +3276,19 @@ def cmd_status(a):
     L.append(f"storyboard: {len(p.shots)} shots, {fmt_t(dur)}, format {sb.get('format', '9:16')}"
              + "".join(f", {k} {sb[k]}" for k in ("genre", "preset", "theme") if sb.get(k))
              + (f", platforms {sb['platforms']}" if sb.get("platforms") else ""))
-    need, wait, have = [], [], 0
+    need, wait, wan, have = [], [], [], 0
     for sid, info in p.sources.items():
         info = info or {}
         if info.get("gen") or isinstance(info.get("blender"), dict) or p.source_file(sid):
             have += 1
+        elif "wan" in info:
+            wan.append(sid)
         elif info.get("url"):
             wait.append(sid)
         else:
             need.append(sid)
     L.append(f"sources: {have} ready" + (f", to download: {', '.join(wait)}" if wait else "")
+             + (f", to generate with Wan: {', '.join(wan)}" if wan else "")
              + (f", to find: {', '.join(need)}" if need else ""))
     todo = [sh["id"] for sh in p.shots if str(sh.get("look_for", "")).startswith("TODO")]
     pending = [sh["id"] for sh in p.shots for ly in sh.get("layers") or []
@@ -3299,6 +3319,8 @@ def cmd_status(a):
             nxt = "write `look_for` for the TODO shots (or a plan.yaml + mv auto --plan --force)"
         elif not md.exists() or md.stat().st_mtime < sm:
             nxt = f"mv review {root}, then show storyboard.md + proxy animatic (GATE 1)"
+        elif wan:
+            nxt = f'after storyboard approval: mv wan "{root}"'
         elif need:
             nxt = f"find footage: mv scout {root} (or mv ingest your clips) -> GATE 2"
         elif wait:
@@ -4432,6 +4454,51 @@ def cmd_platforms(a):
         die(str(e))
 
 
+def cmd_wan(a):
+    import wan as WAN
+    p = Project(a.project)
+    declared = {sid: info for sid, info in p.sources.items() if info and "wan" in info}
+    selected = list(dict.fromkeys(a.sources or declared))
+    if not selected:
+        die("No Wan sources. Add wan: {prompt: ...} to a storyboard source and reference its ID in a shot.")
+    if not 0 < a.timeout < float("inf"):
+        die("Wan timeout must be a positive number of seconds")
+    folder = (p.root / "sources").resolve()
+    if not folder.is_relative_to(p.root):
+        die("Wan needs a sources directory inside the project")
+    try:
+        jobs = []
+        for sid in selected:
+            if sid not in declared:
+                raise ValueError(f"Source {sid!r} has no wan setting")
+            info = declared[sid]
+            if any(info.get(key) for key in ("path", "section", "url", "gen", "blender")):
+                raise ValueError(f"Wan source {sid!r} already has a different source binding; use a new source ID")
+            job = WAN.Source.parse(sid, info["wan"], p.root, str(p.sb.get("format", "9:16")))
+            path = folder / f"{sid}.mp4"
+            if path.is_file() or path.is_symlink():
+                print(f"[mv] kept existing source: {path} (use a new source ID for another version)")
+            else:
+                if path.exists():
+                    raise ValueError(f"Wan output is blocked by an existing directory: {path}")
+                if job.image and not job.image.is_file():
+                    raise ValueError(f"Wan source {sid}: starting image not found: {job.image}")
+                jobs.append((job, path))
+        if not jobs:
+            return
+        folder.mkdir(parents=True, exist_ok=True)
+        server = WAN.Comfy(a.comfy_url or os.environ.get("COMFYUI_BASE_URL") or WAN.DEFAULT_URL)
+        bundled = Path(__file__).resolve().parents[3] / "local-video" / "ComfyUI"
+        root = a.comfy_dir or os.environ.get("COMFYUI_PATH") or (bundled if bundled.is_dir() else None)
+        with WAN.local_backend(server, Path(root).resolve() if root else None):
+            for job, path in jobs:
+                print(f"[mv] Wan {job.id}: {job.width}x{job.height}, {job.frames} frames", flush=True)
+                server.render(job, path, a.timeout, probe_wh)
+                print(f"[mv] timeline source ready -> {path}")
+    except (ValueError, OSError, RuntimeError) as error:
+        die(str(error))
+
+
 def cmd_render(a):
     p = Project(a.project)
     if getattr(a, "format", None):
@@ -4611,6 +4678,13 @@ def main():
     s = sub.add_parser("platforms", help="platform specs + a production plan (versions, sources, length, safe zones)")
     s.add_argument("--for", dest="names", help="tiktok,reels,facebook_reels,facebook_feed,shorts,youtube | all | vertical")
     s.add_argument("--project", help="use the storyboard's `platforms:` and the song length"); s.set_defaults(fn=cmd_platforms)
+    s = sub.add_parser("wan", help="turn storyboard Wan sources into local video clips for the timeline")
+    s.add_argument("project")
+    s.add_argument("sources", nargs="*", help="specific Wan source IDs (default: all declared Wan sources)")
+    s.add_argument("--comfy-url", help="local ComfyUI URL (default: http://127.0.0.1:8188)")
+    s.add_argument("--comfy-dir", help="start ComfyUI from this existing installation if needed")
+    s.add_argument("--timeout", type=float, default=1800, help="seconds to wait for each Wan clip")
+    s.set_defaults(fn=cmd_wan)
     s = sub.add_parser("render"); s.add_argument("project"); s.add_argument("--mode", choices=list(MODES), default="proxy")
     s.add_argument("--format", choices=list(FORMATS), help="render another aspect version of the same edit")
     s.add_argument("--cut", help="render only m:ss-m:ss (the short version for TikTok / Reels / Shorts)")

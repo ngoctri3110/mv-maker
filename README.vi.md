@@ -191,6 +191,16 @@ Quy trình chi tiết: [`skills/mv-maker/SKILL.md`](skills/mv-maker/SKILL.md) ·
 [`techniques.md`](skills/mv-maker/reference/techniques.md) · thể loại: [`genres.md`](skills/mv-maker/reference/genres.md) · chọn cảnh: [`matching.md`](skills/mv-maker/reference/matching.md) · lyric: [`lyrics.md`](skills/mv-maker/reference/lyrics.md) ·
 storyboard: [`storyboard-schema.md`](skills/mv-maker/reference/storyboard-schema.md)
 
+### Tạo cảnh AI bằng Wan
+
+Khai báo nguồn `wan` trong [storyboard](skills/mv-maker/reference/storyboard-schema.md) rồi đặt ID nguồn vào
+`src` của shot. Dùng `prompt` để tạo cảnh từ mô tả, hoặc thêm `image` để tạo chuyển động từ ảnh có sẵn.
+Sau khi duyệt storyboard, chạy `mv wan <dự-án> [id-nguồn]`. Clip MP4 tự xuất hiện trong timeline khi chạy
+`mv render <dự-án> --mode proxy`. Các clip đã có được giữ lại, nên dùng ID mới cho phiên bản khác.
+
+MV Maker dùng lại ComfyUI đang chạy trên máy hoặc tự khởi động bản đã cài trong `local-video/ComfyUI`.
+Cần có sẵn model Wan 2.2 TI2V-5B, UMT5 và VAE.
+
 ## Bản quyền & sử dụng có trách nhiệm
 Nhạc và video trên YouTube/TikTok/Facebook thường có bản quyền; tải về có thể vi phạm điều khoản nền tảng. Nền tảng
 nhận diện được cả bài hát lẫn footage (Content ID…): video có thể bị claim, tắt tiếng, chặn hoặc không kiếm tiền được.
