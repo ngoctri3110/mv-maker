@@ -84,6 +84,11 @@ problems) and `mv render <p> --mode proxy` (animatic: missing footage = labelled
 animatic, summarise the reading, ⭐ per section, wow moments, how to choose alternatives. **Stop and wait for approval.**
 
 **5. Footage → GATE 2** (safest rights first; ranking needs `mv doctor --install match`):
+For a scene generated locally, define a storyboard source with `wan: {prompt, image?, frames?}`
+(`storyboard-schema.md`) and reference the source ID in the shot's layer. After the storyboard is approved,
+run `mv wan <p> [source...]` and review the proxy and proof before the final. The generated MP4 fills the layer
+in the same storyboard.
+
 1. User's clips: `mv ingest <p> <folder>` → `mv match <p>` fills `layers: auto` shots by meaning and energy (moving
    scenes on loud parts; `--energy 0` = meaning only) → **look at** `refs/match_all.jpg`, swap with `--pick S07:2`.
 2. Stock / CC and online: `mv scout <p>` (every source with `search:`; ranks by `look_for`, finds the moment inside
@@ -109,6 +114,11 @@ cut points on bar lines with audio fades; `short_cut:` or `--cut` to choose), SR
 the user's language), and runs `mv qa` on every file (black / frozen frames, sound vs song, cuts vs plan, shake on stills, loudness, limits) →
 `out/deliver.md`. Fix every QA warning before handing over. For short-form, offer `mv variants <p>` (A/B
 versions: 15 / 30 s / full x as-is / cold open on the peak, `--loop`) + `out/variants/variants.md` (what to compare).
+If the user wants to fine-tune by hand in an editor, `mv nle <p>` writes the cut as an FCP7 XML (Premiere Pro,
+DaVinci Resolve), an EDL and a CapCut draft (`--capcut` adds it to CapCut's project list - ask them to close CapCut
+first) in `out/nle/`: source clips at their in-points on V1, the song on A1, lyric lines and transitions as markers.
+Shots an editor cannot rebuild (generated / 3D / split layouts / speed / Ken Burns) come in as the rendered shot -
+render first. Effects, grades and lyric styling stay in mv-maker's render.
 
 ## Rules
 - Times in storyboard = song time. `in:` = time in the ORIGINAL source video (even when only a `section` was downloaded).

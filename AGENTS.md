@@ -22,7 +22,8 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
   (finds / installs Blender, renders `blender:` 3D sources per shot; the scene builder that runs inside Blender is
   `blender/scenes.py` - bpy only, keep it working on Blender 4.2-4.5 LTS), `scripts/assist.py` (proof sheet, `mv context` digest, plan.yaml expansion),
   `scripts/match.py` (SigLIP 2 footage matching), `scripts/platforms.py` (platform specs/checks), `scripts/deliver.py` (QA, SRT, thumbnails, short cuts), `scripts/qacheck.py` (QA that needs numpy: sound vs
-  song, cuts vs plan, render-made shake on still shots), `scripts/style.py` (audio style hints / genre model), `scripts/faces.py` (face detection: YuNet
+  song, cuts vs plan, render-made shake on still shots), `scripts/nle.py` (mv nle: the edit as FCP7 XML / EDL / CapCut
+  draft; stdlib only; the CapCut skeleton is `reference/capcut_template.json`, structure only - never put ids, paths or names from a real draft in it), `scripts/style.py` (audio style hints / genre model), `scripts/faces.py` (face detection: YuNet
   from `models/`, Haar fallback, frontal check from landmarks), `scripts/footage.py` (colour match, tracking, stabilise,
   upscale, person matte), `scripts/live.py` (vocal stems, phrase starts, offsets between uploads, lip matching of live
   clips), `scripts/ctc.py` (whole-song CTC forced alignment of known lyrics), `scripts/editcheck.py`

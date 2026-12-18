@@ -4,6 +4,20 @@
 
 ### Added
 
+- `mv nle`: the edit as a project for a video editor, to fine-tune by hand (`scripts/nle.py`, standard library):
+  - FCP7 XML for Premiere Pro and DaVinci Resolve (free), a CMX3600 EDL, a CapCut desktop draft and the lyrics as
+    SRT, in `out/nle/`. `--capcut` copies the draft into CapCut's project list under a new name (existing drafts
+    untouched, a backup of CapCut's index kept); CapCut must be closed.
+  - One timeline for every format, timed like `mv render`: `cut_lead` applied, `in` points minus a downloaded
+    section's offset, boundaries rounded to frames. Source clips keep their handles; shots an editor cannot
+    rebuild (generated, shader, 3D, split layouts, speed, ramps, freezes, Ken Burns, windows past the file) use
+    the rendered shot file, or stay empty with a marker before a render.
+  - Song on A1; lyric lines, transitions and empty slots as markers. Not carried over: fx, grades, lyric
+    styling, mirror / flip, beat pulses, layouts (baked only in rendered shots).
+  - Checked by conforming the exported timeline with FFmpeg: its cuts match `mv render`'s (median 0 frames).
+  - CapCut's draft format is not public: the skeleton (`reference/capcut_template.json`) comes from CapCut 8.5.
+  - Idea from zhouxiaoka/autoclip (MIT), no code copied.
+
 - `mv qa` / `mv deliver` measure sync and render-made shake (`scripts/qacheck.py`):
   - sound against the song: windows of the output's audio cross-correlated with the song where the storyboard says
     they come from; a median offset or a spread over 40 ms fails;
