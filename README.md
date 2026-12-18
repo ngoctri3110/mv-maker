@@ -281,6 +281,7 @@ The agent then follows the workflow in [`skills/mv-maker/SKILL.md`](skills/mv-ma
 | `mv stills projects/x` | shot ideas from images: detail crops + `camera:` moves |
 | `mv deliver projects/x` | every platform version + short cut + SRT captions + thumbnails + description + QA → `out/deliver.md` |
 | `mv qa projects/x` · `mv thumbnail projects/x [--at m:ss]` · `mv srt projects/x` | check renders (black/frozen frames, sync, loudness) · thumbnail / cover · captions |
+| `mv nle projects/x [--capcut]` | the edit as an editor project → `out/nle/`: FCP7 XML (Premiere Pro, DaVinci Resolve - free), EDL, a CapCut draft (`--capcut` adds it to CapCut's project list; close CapCut first) + SRT |
 | `mv fonts list\|get\|check\|preview` · `mv palette <img>` | font catalogue, download, coverage, specimen over the poster · artwork colours |
 | `mv demo [name]` | demos (`shaders`: every GPU background; `3d`: Blender scenes) |
 

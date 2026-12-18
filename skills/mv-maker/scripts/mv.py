@@ -3628,6 +3628,44 @@ def cmd_srt(a):
     print(f"[mv] wrote {out}" if out else "[mv] no lyrics_file - nothing to export")
 
 
+def cmd_nle(a):
+    """The edit as an editor project: FCP7 XML (Premiere Pro, DaVinci Resolve), CMX3600 EDL, a CapCut draft and
+    the lyrics as SRT -> out/nle/. --capcut also copies the draft into CapCut's own draft folder (new name; existing
+    drafts untouched)."""
+    import nle as NLE
+    p = Project(a.project)
+    fmt = a.format or str(p.sb.get("format", "9:16"))
+    W, H = FORMATS[fmt]
+    fps = int(p.sb.get("fps", 30))
+    lead = p.apply_cut_lead(fps)
+    slug = str(p.sb.get("slug") or p.root.name)
+    tl = NLE.build(p, fps, W, H, tsec, parse_transition, IMAGE_EXT, slug)
+    out = p.out / "nle"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{slug}.xml").write_text(NLE.fcp7_xml(tl), encoding="utf-8")
+    (out / f"{slug}.edl").write_text(NLE.edl(tl), encoding="utf-8")
+    srt = _write_srt(p, name=f"nle/{slug}.srt")
+    draft = NLE.write_capcut(tl, out / f"capcut_{slug}")
+    n_src = sum(1 for c in tl.clips if not c.rendered)
+    print(f"[mv] {len(tl.clips)} clip(s) on V1 ({n_src} from sources, {len(tl.clips) - n_src} rendered shots), "
+          f"{fmt} {fps} fps, {tl.frames / fps:.2f} s" + (f", cut_lead {lead:.3f} s" if lead else ""))
+    for x in tl.notes:
+        print(f"[mv]   ⚠ {x}")
+    print(f"[mv] wrote {out / (slug + '.xml')}  (Premiere: File > Import; Resolve: File > Import > Timeline)")
+    print(f"[mv] wrote {out / (slug + '.edl')}" + (f" + {srt.name}" if srt else ""))
+    print(f"[mv] wrote {draft}")
+    if a.capcut:
+        root = Path(a.capcut_dir) if a.capcut_dir else NLE.capcut_root()
+        if root is None or not root.is_dir():
+            die("CapCut's draft folder was not found - pass --capcut-dir <...>/com.lveditor.draft")
+        if NLE.capcut_running():
+            die("close CapCut first: it rewrites its draft list on exit and would drop the new draft")
+        dst = NLE.install_capcut(draft, root)
+        print(f"[mv] CapCut draft: {dst.name}  (open CapCut; it is in the project list)")
+    print("[mv] not carried over: fx, grades, lyric styling, mirror/flip, beat pulses, layouts "
+          "(baked only in rendered shots); transitions are markers")
+
+
 def cmd_thumbnail(a):
     """Best frame of the edit (sharp, exposed, colourful, a face; chorus favoured) + the title -> out/thumb_<aspect>.jpg.
     Frames come from the rendered shots (no lyrics burned in): render this format first."""
@@ -4552,6 +4590,11 @@ def main():
     s.set_defaults(fn=cmd_qa)
     s = sub.add_parser("srt", help="lyrics as SubRip captions"); s.add_argument("project"); s.add_argument("--cut")
     s.set_defaults(fn=cmd_srt)
+    s = sub.add_parser("nle", help="the edit as a Premiere / Resolve (XML, EDL) and CapCut project -> out/nle/")
+    s.add_argument("project"); s.add_argument("--format", choices=list(FORMATS))
+    s.add_argument("--capcut", action="store_true", help="also add the draft to CapCut's project list (CapCut closed)")
+    s.add_argument("--capcut-dir", help="CapCut's com.lveditor.draft folder (default: found automatically)")
+    s.set_defaults(fn=cmd_nle)
     s = sub.add_parser("thumbnail", help="best frame + title -> out/thumb_<aspect>.jpg")
     s.add_argument("project"); s.add_argument("--format", choices=list(FORMATS)); s.add_argument("--at")
     s.add_argument("--title"); s.add_argument("--mode", choices=list(MODES), default="final"); s.set_defaults(fn=cmd_thumbnail)
