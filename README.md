@@ -77,6 +77,13 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
 
 ## Motion graphics and explainer videos
 
+**132 Explainer Video templates in eight collections**, plus the eight MV Maker designs. With the motion
+dependencies below installed, try `skills/mv-maker/mv styles gallery --provider explainer` for a searchable
+offline gallery with live playback. Use `mv styles list --collection ai-dev` for the 18 AI and development
+styles. [Library guide](skills/mv-maker/reference/explainer-video.md) ·
+[Mixed Transformer lesson](skills/mv-maker/examples/explain/transformer.yaml) ·
+[Upstream MIT notice](vendor/explainer-video/LICENSE).
+
 Build an illustrated story, animated type, a system diagram, a bar chart or a Three.js network and city
 scene on the same timeline as footage, Wan and Blender clips. The [eight-scene example](skills/mv-maker/examples/explain/network.yaml)
 walks through a classifier. Start with the usual Python and FFmpeg setup, Node 20+ and Chrome or Edge.

@@ -4,6 +4,10 @@
 
 ### Added
 
+- All 132 pinned Explainer Video animations in eight collections, in addition to the eight local designs.
+  Offline interactive gallery, original and adapted renders, template inspection, keyword-based style
+  selection, presenter timing via VieNeu, editable labels and a Transformer prediction example.
+
 - Local VieNeu-TTS support through an optional external Python interpreter. `mv voices` lists presets,
   `mv explain --tts` creates narrated projects, and `mv tts` updates changed scenes. WAV lengths drive
   shot boundaries, the timing manifest and scene subtitles. See [VieNeu](skills/mv-maker/reference/vieneu.md).

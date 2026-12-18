@@ -14,6 +14,11 @@ Use `mv tts <project>` after editing shot narration. Skip song analysis for sile
 projects. Preserve the approval gates below.
 For factual content, check the claims and mark any illustrative numbers before requesting approval.
 
+For original Explainer Video animations, read [`reference/explainer-video.md`](reference/explainer-video.md).
+Use `mv styles list --provider explainer` or `mv styles gallery --collection ai-dev`. Choose an
+explicit `explainer:<id>` or use `explainer:auto` in a script, review the concrete choices and
+inspect the relevant source windows. Keep the template credits with the export.
+
 Storyboard-driven pipeline. **`storyboard.yaml` is the contract**: the human approves it, the renderer executes it.
 Never download footage or render a final before the storyboard is approved.
 

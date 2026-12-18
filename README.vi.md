@@ -72,6 +72,34 @@ tiêu đề tự đặt vào trong), **hook** (hình mạnh nhất trong 1-3 gi�
 
 ## Video 2D, 3D và giải thích kỹ thuật
 
+### 132 mẫu Explainer Video
+
+Thư viện gồm 8 nhóm, dùng chung với 8 mẫu riêng của MV Maker. Cài Node.js 20 trở lên, Chrome
+hoặc Edge và chạy lệnh cài gói dưới đây một lần ở thư mục gốc. Giữ thư mục
+`vendor/explainer-video` cùng repo để chạy ngoại tuyến.
+
+```powershell
+npm.cmd ci --prefix skills/mv-maker/motion --ignore-scripts
+.\skills\mv-maker\mv.cmd styles gallery --provider explainer
+.\skills\mv-maker\mv.cmd styles list --collection ai-dev
+.\skills\mv-maker\mv.cmd styles preview explainer:llm-transformer-3d --format 9:16 --duration 6
+.\skills\mv-maker\mv.cmd explain projects/transformer skills/mv-maker/examples/explain/transformer.yaml
+.\skills\mv-maker\mv.cmd review projects/transformer
+.\skills\mv-maker\mv.cmd render projects/transformer --mode proxy
+```
+
+Mở `projects/explainer/gallery-all.html`, tìm theo tên hoặc nhóm và bấm vào ảnh để xem chuyển động.
+Các nhóm gồm `product`, `shorts`, `ai-dev`, `investigations`, `business`, `science`, `mindset` và `cinema`.
+Với kịch bản tiếng Việt, thêm `--style explainer:auto --collection ai-dev --tts` vào lệnh `explain`
+để chọn mẫu theo từ khóa và căn thời lượng theo VieNeu. Có thể bỏ `--collection` để tìm trong cả 8 nhóm.
+
+Chọn `mode: original` để giữ chữ gốc hoặc thay nhãn Canvas bằng `replace`. Chế độ `adapt` đưa tiêu đề
+và dữ liệu của bạn lên hình. Cần kiểm tra lại các biểu đồ, chữ trong hình ảnh và bản đồ vẽ sẵn.
+Xem [hướng dẫn tùy chỉnh](skills/mv-maker/reference/explainer-video.md) và
+[kịch bản mẫu](skills/mv-maker/examples/explain/transformer.yaml).
+
+### Tám mẫu riêng của MV Maker
+
 MV Maker có tám mẫu chuyển động cho chữ theo nhạc, tranh giấy, ảnh ghép minh họa, sơ đồ hệ thống,
 mạng nơ-ron 3D, tuyến đường minh họa và biểu đồ. Có thể dùng chung timeline với footage, Wan và Blender.
 Sau khi cài MV Maker, cần thêm Node.js 20 trở lên và Chrome hoặc Edge nếu dùng các mẫu này.

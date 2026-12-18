@@ -14,6 +14,7 @@ import tempfile
 import threading
 
 import yaml
+import explainer_catalog as EC
 
 ROOT = Path(__file__).resolve().parents[1] / "motion"
 BROWSERS = threading.BoundedSemaphore(2)
@@ -38,17 +39,20 @@ ALIASES = {"kinetic-stomp-drums": "kinetic-stomp", "swiss-kinetic": "swiss-grid"
 def normalize(opts):
     if not isinstance(opts, dict):
         raise ValueError("motion must be a mapping")
+    ext = str(opts.get("style", "")).startswith(EC.PREFIX)
     unknown = set(opts) - {"style", "title", "kicker", "detail", "react", "palette", "items", "values", "lyrics"}
+    if ext:
+        unknown -= EC.CONTROLS
     if unknown:
         raise ValueError(f"unknown motion fields: {unknown}")
     key = str(opts.get("style", ""))
     key = ALIASES.get(key, key)
-    if key not in STYLES:
+    if not ext and key not in STYLES:
         raise ValueError(f"unknown motion style {key!r} (mv styles list)")
     cfg = {**opts, "style": key}
     if not all(isinstance(cfg.get(k, ""), str) for k in ("title", "detail", "kicker")):
         raise ValueError("motion title, kicker and detail must be strings")
-    if not cfg.get("title", "").strip() and not cfg.get("lyrics"):
+    if not ext and not cfg.get("title", "").strip() and not cfg.get("lyrics"):
         raise ValueError("supply a motion title or lyrics: true")
     if not isinstance(cfg.get("lyrics", False), bool) or cfg.get("react", "beat") not in ("beat", "bass", "none"):
         raise ValueError("lyrics must be boolean and react must be beat, bass or none")
@@ -57,13 +61,15 @@ def normalize(opts):
         raise ValueError("items must be a list of up to six nonempty labels")
     if key in ("system-flow", "metric-poster") and not items:
         raise ValueError(f"{key} needs items")
-    if key == "metric-poster":
+    if key == "metric-poster" or (ext and "values" in cfg):
         vals = cfg.get("values")
-        if not isinstance(vals, list) or len(vals) != len(items) or not all(
+        if not items or not isinstance(vals, list) or len(vals) != len(items) or not all(
                 type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in vals):
-            raise ValueError("metric-poster needs one nonnegative value per item")
+            raise ValueError("supply one nonnegative value per item")
     elif "values" in cfg:
         raise ValueError("only metric-poster accepts values")
+    if ext:
+        return EC.validate(cfg)
     palette = cfg.setdefault("palette", ["#" + c for c in STYLES[key][3].split()])
     if not isinstance(palette, list) or len(palette) != 4 or not all(
             isinstance(c, str) and re.fullmatch("#[a-fA-F0-9]{6}", c) for c in palette):
@@ -72,7 +78,9 @@ def normalize(opts):
 
 
 def fingerprint():
-    files = [ROOT / p for p in ("scenes.js", "render.mjs", "vendor/motion.js", "package-lock.json")]
+    files = [ROOT / p for p in ("scenes.js", "render.mjs", "explainer.mjs", "vendor/motion.js", "package-lock.json")]
+    if EC.INDEX.is_file():
+        files.append(EC.INDEX)
     font = ROOT.parent / "fonts" / "BeVietnamPro-ExtraBold.ttf"
     return hashlib.sha256(b"".join(f.read_bytes() for f in files) +
                           (font.read_bytes() if font.is_file() else b"")).hexdigest()
@@ -138,6 +146,11 @@ def recommend(root):
 
 
 def styles(a):
+    external = (getattr(a, "provider", None) == "explainer" or getattr(a, "collection", None)
+                or a.action == "inspect" or str(a.target or "").startswith(EC.PREFIX))
+    if external:
+        import explainer_ui
+        return explainer_ui.styles(a)
     if a.action == "list":
         for name, (kind, title, _, _) in STYLES.items():
             print(f"{name:19} {kind:12} {title}")

@@ -7,3 +7,5 @@ skills/mv-maker/mv text eol=lf
 *.jpg binary
 *.png binary
 *.onnx binary
+# Vendored runtime and demo sources are verified byte for byte before loading.
+vendor/explainer-video/** -text linguist-vendored whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab

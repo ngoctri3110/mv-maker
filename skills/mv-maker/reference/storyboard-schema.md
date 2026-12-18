@@ -131,6 +131,26 @@ shots:
 | `lyrics` | Boolean, default false. Use the active word or line from `lyrics_file` as the headline. Set the shot's `lyric_style: none` to avoid duplicate ASS subtitles. |
 | `palette` | Four quoted #RRGGBB colors for background, ink and two accents. Defaults depend on style. |
 
+### Explainer provider
+
+`style: explainer:<id>` selects a [vendored animation](explainer-video.md). Use `mv styles list --provider explainer`
+for IDs. The unprefixed eight local styles and aliases keep their original behavior. In an **input script**,
+`style: explainer:auto` resolves to one concrete style per scene using the optional `collection` and
+scene `topic`. A saved storyboard always uses explicit IDs.
+
+| Motion field | Meaning |
+| --- | --- |
+| `mode` | `adapt` by default, or `original` for the native template. Original mode does not draw the overlay title. Use `replace` for existing labels. |
+| `source_range` | Optional [start, end] in seconds of native animation, retimed to the shot. Defaults to the whole template. |
+| `camera` | Optional composition crop with `zoom: [start, end]` from 1 to 4 and `pan: [x, y]` from -1 to 1 over available overscan. |
+| `react` | Optional `beat` or `bass` zoom pulse or `none` (default for Explainer). |
+| `palette` | Replace consecutive template palette slots with one or more quoted #RRGGBB colors, up to the template's palette length. |
+| `title`, `kicker`, `detail`, `lyrics`, `accent` | In adapt mode, a headline or current timed lyric, optional section heading, supporting text and #RRGGBB overlay accent. |
+| `items`, `values` | In adapt mode, up to six short labels with optional corresponding nonnegative bar values. These are separate from native template geometry. |
+| `replace` | Original mode. Exact source-to-target string mapping for Canvas text. Use `mv styles inspect explainer:<id>` to discover registered labels. |
+| `payload` | Original mode for `macbook-3d-showcase`, `github-3d-skyline`, `cli-terminal-launch`. Optional keys: owner, name, fullName, stars, language, license, tagline, description, installCmd, cloneCmd, version, pills (three strings), captions (four strings). Commands are display text. |
+| `prediction` | Original mode for `llm-transformer-3d`. Four `tokens`, four `outcomes`, four positive `weights` (largest first). The animation normalizes the weights and selects outcome one for its final frame. |
+
 ## Shot
 
 For [VieNeu narration](vieneu.md), `tts` is the nonempty text read aloud, `voice` is an optional

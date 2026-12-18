@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {openTemplate} from './explainer.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const files = new Map([
@@ -28,10 +29,10 @@ const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const browser = await chromium.launch({executablePath:chrome, headless:true,
   args:['--enable-unsafe-swiftshader','--disable-background-networking']});
 try {
-  const page = await browser.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/*', route => {
+  const local = await browser.newPage();
+  const localErrors = [];
+  local.on('pageerror', e => localErrors.push(e.message));
+  await local.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'https://mv.local') return route.abort();
     if (url.pathname === '/') return route.fulfill({contentType:'text/html',
@@ -40,16 +41,13 @@ try {
     return file ? route.fulfill({path:path.resolve(root,file),
       contentType:file.endsWith('.js') ? 'text/javascript' : 'font/ttf'}) : route.abort();
   });
-  await page.goto('https://mv.local/');
-  await page.evaluate(async hasFont => {
+  await local.goto('https://mv.local/');
+  await local.evaluate(async hasFont => {
     if (hasFont) document.fonts.add(await new FontFace('MV','url(/face.ttf)', {weight:'800'}).load());
     window.scenes = await import('/scenes.js');
   }, files.has('/face.ttf'));
-  for (const job of jobs) {
+  async function encode(job, page, errors) {
     const {out, fps, frames, width, height, poster} = job;
-    await page.evaluate(async config => {
-      window.paint = await window.scenes.prepare(config);
-    }, job);
     let encoder, closed, code;
     if (!poster) {
       encoder = spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',
@@ -75,6 +73,19 @@ try {
     }
     // Preserve the original layout / browser error when no frames reached FFmpeg.
     if (encoder && code !== 0) throw Error('FFmpeg failed encoding '+width+'x'+height);
+    if (job.inspect) fs.writeFileSync(job.inspect,JSON.stringify(await page.evaluate(()=>[...window.mvLabels])));
+  }
+  for (const job of jobs) {
+    if (job.scene.style.startsWith('explainer:')) {
+      const {page,errors} = await openTemplate(browser,job);
+      try { await encode(job,page,errors); }
+      finally { await page.close(); }
+    } else {
+      await local.evaluate(async config => {
+        window.paint = await window.scenes.prepare(config);
+      }, job);
+      await encode(job,local,localErrors);
+    }
   }
 } finally {
   await browser.close();

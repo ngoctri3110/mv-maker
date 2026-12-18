@@ -9,6 +9,9 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 
 ## Motion graphics
 
+- **M-CATALOG** uses `motion.style: explainer:<id>` for one of 132 source animations. Pick a time range
+  for short narration, inspect original labels and check the meaning of maps and charts. See [explainer-video.md](explainer-video.md).
+
 - **M-STOMP** uses `motion.style: kinetic-stomp` with `lyrics: true` for a short hook. Use `swiss-grid` for longer lines.
 - **M-PAPER** uses `paper-story` for a walking figure or `vintage-collage` for an illustrated memory.
 - **M-EXPLAIN** uses `system-flow` for a request path, `neural-3d` for a stylized network, `city-route` for a schematic trip and `metric-poster` for supplied numbers. See [motion.md](motion.md).

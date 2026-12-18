@@ -12,6 +12,7 @@ import wave
 import yaml
 
 import motion
+import explainer_catalog as catalog
 
 
 def read(path):
@@ -125,7 +126,7 @@ def listing(data):
     return rows
 
 
-def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False):
+def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False, collection=None):
     data = read(config)
     def companion(path, name, detect):
         file = Path(path) if path else Path(config).with_name(name)
@@ -168,6 +169,7 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
     if "tts_gap" in data:
         sb["tts_gap"] = data["tts_gap"]
     clock = 0.
+    previous = None
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError("scene must be a mapping")
@@ -182,14 +184,24 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
             raise ValueError(f"scene {i+1}: duration must be at least 0.05s")
         opts = {k: row[k] for k in ("items", "palette", "values", "react", "lyrics", "detail", "kicker") if k in row}
         opts["title"] = str(row.get("title") or text or title)
-        if not row.get("title") and len(text) > 85:
+        native = row.get("mode") == "original" or any(k in row for k in ("prediction", "replace", "payload"))
+        if not native and not row.get("title") and len(text) > 85:
             # Distribute long display copy across both text bands, keeping the full narration in SRT.
             words = text.split()
             if len(words) > 1 and not opts.get("detail"):
                 n = max(1, round(len(words) * .6))
                 opts["title"], opts["detail"] = " ".join(words[:n]), " ".join(words[n:])
-        opts["style"] = style or row.get("style") or data.get("style") or ("system-flow" if opts.get("items") else "swiss-grid")
-        if style and style != "metric-poster":
+        group = collection or row.get("collection") or data.get("collection")
+        default = "explainer:auto" if group else ("system-flow" if opts.get("items") else "swiss-grid")
+        key = style or row.get("style") or data.get("style") or default
+        if key == "explainer:auto":
+            topic = " ".join([opts["title"], narration, str(row.get("detail", "")), str(row.get("topic", ""))])
+            key = catalog.rank(topic, group, previous)[0]
+            previous = key
+        opts["style"] = key
+        if str(key).startswith(catalog.PREFIX):
+            opts.update({k: row[k] for k in catalog.CONTROLS if k in row})
+        elif style and style != "metric-poster":
             opts.pop("values", None)
         if lyrics and is_film:
             opts.setdefault("lyrics", True)
@@ -270,7 +282,8 @@ def create(a):
         raise ValueError(f"choose an empty project directory: {root}")
     try:
         sb, lines, analysis, estimated = convert(a.config, timing=a.timing, beats=a.beats, lyrics=a.lyrics,
-                                                  style=a.style, aspect=a.format, speech=use_tts)
+                                                  style=a.style, aspect=a.format, speech=use_tts,
+                                                  collection=getattr(a, "collection", None))
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid explainer input ({exc}); see reference/motion.md") from exc
     root.parent.mkdir(parents=True, exist_ok=True)
@@ -311,6 +324,10 @@ def create(a):
         for entry in stage.iterdir():
             entry.rename(root / entry.name)
     print(f"[mv] wrote {root / 'storyboard.yaml'} ({len(sb['shots'])} scenes, {sb['shots'][-1]['end']:.2f}s)")
+    for sid, src in sb["sources"].items():
+        key = src["motion"]["style"]
+        if key.startswith(catalog.PREFIX):
+            print(f"[mv] {sid} {key} ({src['motion']['mode']})")
     if estimated:
         print("[mv] timings estimated from narration length; check against the voice track")
     if not sb.get("audio"):

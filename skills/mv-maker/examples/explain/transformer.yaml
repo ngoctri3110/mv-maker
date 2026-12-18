@@ -1,0 +1,40 @@
+title: How does a language model finish a sentence?
+aspect: "16:9"
+react: none
+collection: ai-dev
+style: explainer:auto
+scenes:
+  - title: Send a prompt
+    topic: Client API backend
+    kicker: "01   /   REQUEST"
+    source_range: [0.5, 5.0]
+    seconds: 4.5
+    tts: The application sends the prompt to a server.
+  - title: Turn tokens into vectors
+    topic: LLM transformer embeddings
+    kicker: "02   /   REPRESENTATION"
+    camera: {zoom: [1, 1.08], pan: [0.3, 0]}
+    source_range: [4, 8]
+    seconds: 4
+    tts: The model represents each token as a vector of numbers.
+  - style: explainer:llm-transformer-3d
+    title: Attention
+    detail: Each token can use information from earlier tokens.
+    source_range: [8, 12.5]
+    seconds: 4.5
+    accent: "#FFDC63"
+    tts: Attention helps relate each token to its context.
+  - style: explainer:llm-transformer-3d
+    mode: original
+    source_range: [17, 24]
+    prediction:
+      tokens: [At, night, stars, can]
+      outcomes: [shine, fade, appear, move]
+      weights: [42, 28, 20, 10]
+    seconds: 7
+    tts: These four illustrative weights describe a toy vocabulary. Here the most likely continuation is shine.
+  - style: swiss-grid
+    title: One token at a time
+    detail: The model repeats the process using the updated context.
+    seconds: 4
+    tts: The model repeats the process using the updated context.

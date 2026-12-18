@@ -12,6 +12,9 @@ The browser receives a JSON description. Project HTML and JS are never executed.
 
 Use the usual launcher for `mv`. On Windows, substitute `skills\mv-maker\mv.cmd`.
 
+For the 132 additional templates, use `mv styles gallery --provider explainer` and the
+[Explainer library guide](explainer-video.md). The plain commands below use the eight local designs.
+
 ```sh
 mv styles list
 mv styles gallery
@@ -111,4 +114,4 @@ The deterministic easing and spring helpers in [vendor/motion.js](../motion/vend
 [doorlessai/explainer-video, commit 47369c4](https://github.com/doorlessai/explainer-video/blob/47369c4ae24036b039a5edf14ee260b03a516355/core/runtime/motion.js).
 Their [MIT license](../motion/vendor/LICENSE) is included. MV Maker supplies its own eight scene designs,
 layout checks, audio integration and data adapters. Selected upstream names map to related local styles.
-The full external style library is not installed.
+Use the explicit `explainer:` prefix for the original library in `vendor/explainer-video`.

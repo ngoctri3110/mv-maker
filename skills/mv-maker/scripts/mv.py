@@ -92,6 +92,7 @@ import footage as FG  # noqa: E402
 import shader as SH  # noqa: E402
 import blender as BL  # noqa: E402
 import motion as MO  # noqa: E402
+import explainer_catalog as EX  # noqa: E402
 import deliver as DL  # noqa: E402
 import qacheck as QC  # noqa: E402
 import threading  # noqa: E402
@@ -4190,6 +4191,8 @@ def write_credits(p: Project) -> Path:
             continue
         lines.append(f"- {s.get('title') or sid} by {s.get('creator') or 'unknown'} ({s.get('provider', 'web')}) - "
                      f"{s.get('rights') or 'licence unknown'} - {s.get('page') or s.get('url')}")
+    keys = {(p.motion_opts(sid) or {}).get("style", "") for sid in used}
+    lines.extend(EX.credits({k for k in keys if k.startswith(EX.PREFIX)}))
     if len(lines) == 2:
         lines.append("(no third-party footage)")
     p.out.mkdir(exist_ok=True)
@@ -4647,7 +4650,10 @@ def main():
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("styles", help="browse, preview or recommend motion styles")
-    s.add_argument("action", choices=["list", "gallery", "preview", "recommend"])
+    s.add_argument("action", choices=["list", "gallery", "preview", "recommend", "inspect"])
+    s.add_argument("--provider", choices=["local", "explainer"])
+    s.add_argument("--collection", help="Explainer collection slug, e.g. ai-dev or science")
+    s.add_argument("--duration", type=float, help="retime an Explainer preview in seconds")
     s.add_argument("target", nargs="?", help="style name or project for recommend")
     s.add_argument("--format", choices=["16:9", "9:16"], default="16:9")
     s.add_argument("--out"); s.add_argument("--force", action="store_true")
@@ -4673,7 +4679,9 @@ def main():
     tracks.add_argument("--tts", action="store_true", help="synthesize VieNeu narration and use measured durations")
     speech_options(s)
     s.add_argument("--timing"); s.add_argument("--beats"); s.add_argument("--lyrics")
-    s.add_argument("--style", choices=list(MO.STYLES)); s.add_argument("--format", choices=list(FORMATS))
+    s.add_argument("--style", help="local name, explainer:<id> or explainer:auto")
+    s.add_argument("--collection", help="limit automatic selection to one Explainer collection")
+    s.add_argument("--format", choices=list(FORMATS))
     s.set_defaults(fn=cmd_motion)
     s = sub.add_parser("new"); s.add_argument("project"); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("analyze"); s.add_argument("project"); s.add_argument("--audio")
