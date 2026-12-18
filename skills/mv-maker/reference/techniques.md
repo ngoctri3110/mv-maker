@@ -7,6 +7,12 @@ one line tying it to the lyric/emotion, written in the user's language. ✅ = `m
 House style: **soft seams by default** - splits use `feather` 0.2 (set `feather: 0` only when a hard,
 graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dance break).
 
+## Motion graphics
+
+- **M-STOMP** uses `motion.style: kinetic-stomp` with `lyrics: true` for a short hook. Use `swiss-grid` for longer lines.
+- **M-PAPER** uses `paper-story` for a walking figure or `vintage-collage` for an illustrated memory.
+- **M-EXPLAIN** uses `system-flow` for a request path, `neural-3d` for a stylized network, `city-route` for a schematic trip and `metric-poster` for supplied numbers. See [motion.md](motion.md).
+
 ## 1. Composition - two or more videos in one frame
 | ID | Name | Meaning / when to use | storyboard | |
 |---|---|---|---|---|

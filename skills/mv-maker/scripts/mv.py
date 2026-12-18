@@ -8,6 +8,8 @@ Subcommands:
   demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|lyric-mirror|shaders|3d|all]
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
+  explain  <project> <config>        turn a script or ytbclaude timeline into editable motion scenes
+  styles   list|gallery|preview|recommend   explore built-in Canvas and Three.js scenes
   analyze  <project> [--lyrics]      tempo / beats / sections (+ whisper lyric timing)
   align    <project>                 lyrics.txt + Whisper timing -> lyrics.yaml (per-word times)
   fonts    [pack|list|get|check|preview]  font pack, catalogue (--lang/--tag), download "Family:900i",
@@ -87,6 +89,7 @@ import assist as AS  # noqa: E402
 import footage as FG  # noqa: E402
 import shader as SH  # noqa: E402
 import blender as BL  # noqa: E402
+import motion as MO  # noqa: E402
 import deliver as DL  # noqa: E402
 import qacheck as QC  # noqa: E402
 import threading  # noqa: E402
@@ -378,6 +381,9 @@ class Project:
     def gen_spec(self, sid) -> str | None:
         return (self.sources.get(sid) or {}).get("gen") if sid else None
 
+    def motion_opts(self, sid):
+        return (self.sources.get(sid) or {}).get("motion") if sid else None
+
     def blender_opts(self, sid) -> dict | None:
         b = (self.sources.get(sid) or {}).get("blender") if sid else None
         return b if isinstance(b, dict) else None
@@ -453,6 +459,8 @@ class Project:
 
     def source_file(self, sid: str) -> Path | None:
         info = self.sources.get(sid) or {}
+        if "motion" in info:
+            return None
         if info.get("path"):
             p = (self.root / info["path"]).resolve()
             return p if p.exists() else None
@@ -497,6 +505,15 @@ class Project:
             except ValueError as e:
                 die(str(e))
         for sid, info in self.sources.items():
+            if "motion" in (info or {}):
+                try:
+                    cfg = MO.normalize(info["motion"])
+                    if cfg.get("lyrics") and not self.sb.get("lyrics_file"):
+                        raise ValueError("motion lyrics require lyrics_file")
+                    if any(key in info for key in ("gen", "blender", "wan", "path", "url")):
+                        raise ValueError("motion must be the only source type")
+                except ValueError as exc:
+                    die(f"source {sid}: {exc}")
             if (info or {}).get("gen"):
                 try:
                     kind, _ = GEN.parse(info["gen"], self.sb.get("palette"), self.sb.get("accent"))
@@ -529,6 +546,9 @@ class Project:
                 src = ly.get("src")
                 if src and src != "auto" and src not in self.sources:
                     die(f"{sid}: layer src '{src}' is not declared under sources:")
+                if self.motion_opts(src) and (float(ly.get("speed", 1)) != 1 or ly.get("ramp") or
+                                              ly.get("freeze") or tsec(ly.get("in", 0))):
+                    die(f"{sid}: motion uses the shot clock, remove speed/ramp/freeze/in")
                 mode = ly.get("blend")
                 if mode and mode not in BLEND_MODES:
                     die(f"{sid}: blend '{mode}' not in {sorted(BLEND_MODES)}")
@@ -1006,7 +1026,7 @@ class Renderer:
                                        self.p.downbeats_audio,
                                        self.p.build / "audiofeat", self.p.root / "audio" / "stems" / "vocals.wav")
                 if self._music.synthetic:
-                    print("[mv] WARN shaders / 3D scenes: no beats in analysis.json - using a 120 bpm clock (run mv analyze)")
+                    print("[mv] no beat grid - using a 120 bpm clock (run mv analyze with audio)")
             return self._music
 
     def _blender_clip(self, sid, ly: dict, w: int, h: int, need: float, shot_id: str):
@@ -1106,6 +1126,9 @@ class Renderer:
         speed = float(ly.get("speed", 1.0))
         chain: list[str] = []
         spec = self.p.gen_spec(sid)
+        motion = self.p.motion_opts(sid)
+        if motion:
+            spec = "motion"
         pre: list[str] = []
         clip3d = None
         if self.p.blender_opts(sid) is not None:
@@ -1136,7 +1159,16 @@ class Renderer:
                     print(f"[mv] upscaling {sid} for {shot_id} ...")
                     f = FG.upscale_clip(binp, uf, ust, ud + 0.6, self.fps, dst, image=img)
                 ly = {**ly, "in": 0, "_upscaled": True}
-        if spec == "blender3d":
+        if motion:
+            f = None
+            try:
+                clip = MO.render(self.p, motion, self.dir / "motion", w, h, self.fps, need, ly["_t0"],
+                                 self.music(), self.force, ly.get("_motion_window"))
+            except (OSError, RuntimeError, ValueError) as exc:
+                die(f"{shot_id}: motion {sid}: {exc}")
+            args = ["-i", str(clip)]
+            chain.append("setpts=PTS-STARTPTS")
+        elif spec == "blender3d":
             f = None
             args = ["-i", str(clip3d[0])]
             chain.append("setpts=PTS-STARTPTS")
@@ -1358,6 +1390,9 @@ class Renderer:
             files.append([str(f), f.stat().st_mtime if f else 0])
         shader = any(isinstance(ly, dict) and (self.p.is_shader(ly.get("src")) or self.p.blender_opts(ly.get("src")) is not None)
                      for ly in sh.get("layers") or [])
+        if any(self.p.motion_opts(ly.get("src")) for ly in sh.get("layers") or []):
+            shader = True
+            files.append([MO.fingerprint(), self.p.beats_audio, self.p.downbeats_audio, self.music().key(self.fps)])
         beats = self.p.beats if sh.get("beat_fx") or shader else []
         if shader:  # the song drives the picture: its file, the offset and the quality setting count too
             a = self.p.sb.get("audio")
@@ -1401,7 +1436,7 @@ class Renderer:
         slots = slots_for(layout, W, H, sh)
         layers = sh.get("layers") or []
         layers = [self._velocity(ly, s, e, need, sh) for ly in layers]
-        layers = [{**ly, "_t0": s} if isinstance(ly, dict) and (self.p.is_shader(ly.get("src")) or
+        layers = [{**ly, "_t0": s} if isinstance(ly, dict) and (self.p.motion_opts(ly.get("src")) or self.p.is_shader(ly.get("src")) or
                                                                self.p.blender_opts(ly.get("src")) is not None) else ly
                   for ly in layers]
         base = [ly for ly in layers if not ly.get("blend")]
@@ -2379,6 +2414,13 @@ def cmd_review(a):
         pending = T["wan"] if "wan" in info else T["wait"] if info.get("url") else T["need"]
         have = T["have"] if p.source_file(sid) else pending
         src = info.get("url") or info.get("path") or info.get("search") or ""
+        if "motion" in info:
+            cfg = info["motion"]
+            copy = " · ".join(str(cfg[k]) for k in ("kicker", "title", "detail") if cfg.get(k))
+            if cfg.get("items"):
+                copy += " · " + " / ".join(cfg["items"])
+            have = T["have"]
+            src = f"motion · {cfg['style']} · {copy}".replace("|", "&#124;").replace("\n", " ")
         if "wan" in info:
             prompt = str((info["wan"] or {}).get("prompt", "")) if isinstance(info["wan"], dict) else ""
             src = "Wan 2.2" + (f" · {' '.join(prompt.split()).replace('|', '&#124;')}" if prompt else "")
@@ -3272,6 +3314,9 @@ def cmd_status(a):
         return
     p = Project(root)
     sb = p.sb
+    if not sb.get("audio") and any((src or {}).get("motion") for src in p.sources.values()):
+        L[1] = "audio: silent motion project"
+        nxt = None
     dur = tsec(p.shots[-1]["end"]) - tsec(p.shots[0]["start"])
     L.append(f"storyboard: {len(p.shots)} shots, {fmt_t(dur)}, format {sb.get('format', '9:16')}"
              + "".join(f", {k} {sb[k]}" for k in ("genre", "preset", "theme") if sb.get(k))
@@ -3279,7 +3324,7 @@ def cmd_status(a):
     need, wait, wan, have = [], [], [], 0
     for sid, info in p.sources.items():
         info = info or {}
-        if info.get("gen") or isinstance(info.get("blender"), dict) or p.source_file(sid):
+        if info.get("gen") or info.get("motion") or isinstance(info.get("blender"), dict) or p.source_file(sid):
             have += 1
         elif "wan" in info:
             wan.append(sid)
@@ -3559,7 +3604,7 @@ def _qa_sync(p: "Project", f: Path, info: dict, offset: float, total: float, sce
     lo, hi = s0 + offset, s0 + offset + total
 
     def still(sid) -> bool:
-        if not sid or p.gen_spec(sid) or p.blender_opts(sid):
+        if not sid or p.gen_spec(sid) or p.blender_opts(sid) or p.motion_opts(sid):
             return False
         fl = p.source_file(sid)
         return fl is not None and fl.suffix.lower() in IMAGE_EXT
@@ -4449,10 +4494,14 @@ def apply_cut(p: "Project", cut: str, snap: bool = True) -> tuple[float, float]:
     if b0 <= a0 or not keep:
         die(f"--cut {cut}: no shots in that range")
     first, last = keep[0], keep[-1]
+    for sh in (first, last):
+        for ly in sh.get("layers") or []:
+            if p.motion_opts(ly.get("src")):
+                ly["_motion_window"] = [tsec(sh["start"]), tsec(sh["end"])]
     shift = a0 - tsec(first["start"])
     if shift > 0:
         for ly in first.get("layers") or []:
-            if isinstance(ly, dict) and ly.get("src") and ly.get("lipsync") in (None, False):
+            if isinstance(ly, dict) and ly.get("src") and not p.motion_opts(ly["src"]) and ly.get("lipsync") in (None, False):
                 ly["in"] = round(tsec(ly.get("in", 0)) + shift * float(ly.get("speed", 1) or 1), 3)
         first["start"] = a0
     last["end"] = min(tsec(last["end"]), b0)
@@ -4561,6 +4610,17 @@ def cmd_render(a):
         print(f"[mv] credits -> {write_credits(p)}  (paste into the video description)")
 
 
+def cmd_motion(a):
+    try:
+        if a.cmd == "styles":
+            MO.styles(a)
+        else:
+            import explain
+            explain.create(a)
+    except (ValueError, RuntimeError, OSError, yaml.YAMLError) as exc:
+        die(str(exc))
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252 -> Vietnamese would crash print()
         try:
@@ -4569,6 +4629,20 @@ def main():
             pass
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("styles", help="browse, preview or recommend motion styles")
+    s.add_argument("action", choices=["list", "gallery", "preview", "recommend"])
+    s.add_argument("target", nargs="?", help="style name or project for recommend")
+    s.add_argument("--format", choices=["16:9", "9:16"], default="16:9")
+    s.add_argument("--out"); s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_motion)
+    s = sub.add_parser("explain", help="create an editable explainer project from YAML/JSON or ytbclaude")
+    s.add_argument("project"); s.add_argument("config", help="script, story, timing, listing or film file")
+    tracks = s.add_mutually_exclusive_group()
+    tracks.add_argument("--audio", help="local mixed narration or music file")
+    tracks.add_argument("--audio-dir", help="root for relative WAV files from scene timing")
+    s.add_argument("--timing"); s.add_argument("--beats"); s.add_argument("--lyrics")
+    s.add_argument("--style", choices=list(MO.STYLES)); s.add_argument("--format", choices=list(FORMATS))
+    s.set_defaults(fn=cmd_motion)
     s = sub.add_parser("new"); s.add_argument("project"); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("analyze"); s.add_argument("project"); s.add_argument("--audio")
     s.add_argument("--lyrics", action="store_true"); s.add_argument("--model", default="auto")

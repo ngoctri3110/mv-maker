@@ -4,6 +4,11 @@
 
 ### Added
 
+- Optional Canvas and Three.js motion sources with eight styles, per-frame text layout checks, music and
+  lyric timing, cached rendering and baked shots for NLE export. `mv styles` builds a dual-aspect gallery,
+  previews clips and recommends styles. `mv explain` converts scripts, ytbclaude timing data, reels and
+  rental listings to editable storyboards. See [motion](skills/mv-maker/reference/motion.md).
+
 - `mv nle`: the edit as a project for a video editor, to fine-tune by hand (`scripts/nle.py`, standard library):
   - FCP7 XML for Premiere Pro and DaVinci Resolve (free), a CMX3600 EDL, a CapCut desktop draft and the lyrics as
     SRT, in `out/nle/`. `--capcut` copies the draft into CapCut's project list under a new name (existing drafts

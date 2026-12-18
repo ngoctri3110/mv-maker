@@ -156,7 +156,7 @@ def _source_clip(p, sh, a, b, fps, width, height, tsec, image_ext) -> Clip | Non
         return None
     ly = base[0]
     sid = ly.get("src")
-    if not sid or p.gen_spec(sid) or p.blender_opts(sid) or p.is_shader(sid):
+    if not sid or p.gen_spec(sid) or p.blender_opts(sid) or p.motion_opts(sid) or p.is_shader(sid):
         return None
     if float(ly.get("speed", 1) or 1) != 1.0 or any(ly.get(k) for k in ("ramp", "freeze", "parallax", "camera",
                                                                         "zoom", "smooth", "upscale")):

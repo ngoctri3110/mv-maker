@@ -100,6 +100,35 @@ already be installed. The command writes `sources/lake_pan.mp4` and keeps existi
 `gen`, or `blender` on the same source. Preview renders can show a placeholder before generation. Final renders
 require the Wan clips used in the timeline.
 
+## Motion sources
+
+`sources.<id>.motion` declares a built-in Canvas/Three.js scene. Use the ID in a layer at speed 1.
+The scene uses the shot clock. Leave `in`, `freeze`, `ramp` and velocity off. Keep file paths, Wan,
+Blender and `gen` on separate IDs. Setup and script imports are in [motion.md](motion.md).
+
+```yaml
+sources:
+  request:
+    motion:
+      style: system-flow
+      title: One request
+      items: [Client, API, Database]
+      react: beat
+shots:
+  - {id: S01, start: 0, end: 4, layers: [{src: request}]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `style` | Required. `kinetic-stomp`, `swiss-grid`, `paper-story`, `vintage-collage`, `system-flow`, `neural-3d`, `city-route` or `metric-poster`. |
+| `title` | Main text and fallback between cues. Required unless lyrics are enabled. |
+| `kicker`, `detail` | Optional heading and supporting text. |
+| `items` | Up to six short labels. Required for flow steps and chart categories. Optional for network and city captions. |
+| `values` | Required for metric-poster only. Supply one finite nonnegative number per item. |
+| `react` | `beat` (default), `bass` or `none`. Pulse controls vary by style. |
+| `lyrics` | Boolean, default false. Use the active word or line from `lyrics_file` as the headline. Set the shot's `lyric_style: none` to avoid duplicate ASS subtitles. |
+| `palette` | Four quoted #RRGGBB colors for background, ink and two accents. Defaults depend on style. |
+
 ## Shot
 | field | meaning |
 |---|---|

@@ -70,6 +70,29 @@ tiêu đề tự đặt vào trong), **hook** (hình mạnh nhất trong 1-3 gi�
 -14 LUFS). `mv review` có thêm mục kiểm tra theo nền tảng. Số liệu kiểm tra 11/2026 và thay đổi thường xuyên -
 [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
 
+## Video 2D, 3D và giải thích kỹ thuật
+
+MV Maker có tám mẫu chuyển động cho chữ theo nhạc, tranh giấy, ảnh ghép minh họa, sơ đồ hệ thống,
+mạng nơ-ron 3D, tuyến đường minh họa và biểu đồ. Có thể dùng chung timeline với footage, Wan và Blender.
+Sau khi cài MV Maker, cần thêm Node.js 20 trở lên và Chrome hoặc Edge nếu dùng các mẫu này.
+
+```powershell
+npm.cmd ci --prefix skills/mv-maker/motion --ignore-scripts
+.\skills\mv-maker\mv.cmd styles gallery
+.\skills\mv-maker\mv.cmd explain projects/network skills/mv-maker/examples/explain/network.yaml
+.\skills\mv-maker\mv.cmd review projects/network
+.\skills\mv-maker\mv.cmd render projects/network --mode proxy --format 9:16
+```
+
+Mở `projects/motion-gallery/index.html` để xem mẫu ngang và dọc. Ví dụ mặc định không có âm thanh.
+Thêm `--audio voice.wav` vào lệnh `explain` để dùng bản thu. Nếu mỗi cảnh có một tệp WAV, dùng
+`--timing timing.json --audio-dir public` với tên tệp tương đối trong từng cảnh.
+
+Lệnh `explain` đọc được các dạng `story.json`, `script.json`, `timing.json`, `film.json` của ytbclaude
+và `listing.json` của rental-video. Công cụ chuyển nội dung, nhịp và thời gian thành storyboard có thể sửa.
+Nhân vật, hiệu ứng tùy biến, mã JS và giọng đọc của dự án gốc cần xử lý riêng. Xem
+[hướng dẫn và giới hạn](skills/mv-maker/reference/motion.md).
+
 ## Tính năng
 - **Duyệt storyboard trước, dựng sau**, 2 bước duyệt: storyboard + video nháp (chưa cần footage), rồi danh sách clip nguồn.
 - **Phân tích bài hát**: tempo, beat, đoạn cao trào; thời gian từng chữ (Whisper) khớp với lời *bạn* đưa.
@@ -173,7 +196,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1   # Windows
 ```
 Lệnh này liên kết skill vào `~/.claude/skills/` và `~/.agents/skills/` (Codex) rồi cài thư viện + font. Nếu máy chưa có FFmpeg, phần skill/runtime vẫn được cài; chạy `mv doctor` sau khi cài FFmpeg để bật render.
 
-**Chạy thử:** `skills/mv-maker/mv demo all` (Windows: `skills\mv-maker\mv.cmd demo all`) → 8 video demo trong `projects/demo-*` (chỉ dùng media giả lập, không tải gì).
+**Chạy thử** bằng `skills/mv-maker/mv demo all` (Windows dùng `skills\mv-maker\mv.cmd demo all`) để tạo 12 video mẫu trong `projects/demo-*` với dữ liệu giả lập.
 
 ## Cách dùng
 Nói với agent, ví dụ:

@@ -75,6 +75,24 @@ vertical clips; vertical + YouTube → landscape 4K with centred subjects, so on
 (platforms normalise to about -14 LUFS). `mv review` adds a platform check. Numbers were checked in 2026-11 and change
 often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
 
+## Motion graphics and explainer videos
+
+Build an illustrated story, animated type, a system diagram, a bar chart or a Three.js network and city
+scene on the same timeline as footage, Wan and Blender clips. The [eight-scene example](skills/mv-maker/examples/explain/network.yaml)
+walks through a classifier. Start with the usual Python and FFmpeg setup, Node 20+ and Chrome or Edge.
+Only motion rendering needs the browser dependencies.
+
+```sh
+npm ci --prefix skills/mv-maker/motion --ignore-scripts
+skills/mv-maker/mv styles gallery
+skills/mv-maker/mv explain projects/network skills/mv-maker/examples/explain/network.yaml
+skills/mv-maker/mv review projects/network
+skills/mv-maker/mv render projects/network --mode proxy
+```
+
+Supply `--audio` for narration or music. See the [motion guide](skills/mv-maker/reference/motion.md)
+for Windows, dual-aspect previews, ytbclaude script imports and scene audio.
+
 ## Features
 - **Storyboard-first workflow with 2 approval gates**: the agent writes a `storyboard.md` and renders an animatic
   (placeholder cards + real audio + lyrics + transitions) before downloading anything; the second gate is the footage list.
@@ -221,9 +239,7 @@ Open the clone in Claude Code or Codex: `AGENTS.md` / `CLAUDE.md` point the agen
 ```bash
 skills/mv-maker/mv demo all        # Windows: skills\mv-maker\mv.cmd demo all
 ```
-Renders eight demos into `projects/demo-*` (story MV, blend & split, lyric poster, lyric styles, pro effects, pop MV
-grammar with lip-sync, kinetic lyric styles, a lyric video built from a template) using
-synthetic media only - nothing is downloaded.
+Renders twelve demos into `projects/demo-*` using synthetic media, including shaders and Blender scenes.
 
 Optional free API keys for better stock footage: `PEXELS_API_KEY` ([pexels.com/api](https://www.pexels.com/api/)),
 `PIXABAY_API_KEY` ([pixabay.com/api/docs](https://pixabay.com/api/docs/)). Wikimedia Commons and Openverse need none.
@@ -324,6 +340,10 @@ Issues and PRs welcome. Keep the skill agent-neutral, document new storyboard fi
 `mv demo all --force` and look at the frames before opening a PR (see `AGENTS.md`).
 
 ## Credits
+The optional motion engine uses deterministic animation helpers from
+[doorlessai/explainer-video](https://github.com/doorlessai/explainer-video) under the
+[MIT license](skills/mv-maker/motion/vendor/LICENSE).
+
 [FFmpeg](https://ffmpeg.org) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [librosa](https://librosa.org) ·
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [PySceneDetect](https://www.scenedetect.com) ·
 [libass](https://github.com/libass/libass) · fonts from [Google Fonts](https://fonts.google.com) (SIL Open Font License, downloaded at setup).

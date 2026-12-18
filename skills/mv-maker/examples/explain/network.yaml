@@ -1,0 +1,48 @@
+title: From request to prediction
+aspect: "16:9"
+scenes:
+  - style: kinetic-stomp
+    title: One request
+    kicker: "01 / INPUT"
+    detail: What happens after you press Send?
+    seconds: 3
+    react: bass
+  - style: system-flow
+    kicker: "02 / TRANSPORT"
+    title: The client sends the request
+    items: [Browser, API, Model server]
+    seconds: 3
+  - style: neural-3d
+    kicker: "03 / INFERENCE"
+    title: A small neural network
+    items: [Input, Hidden, Output]
+    detail: A simplified classifier
+    seconds: 3
+  - style: metric-poster
+    kicker: "04 / SCORES"
+    title: Three possible labels
+    items: [Cat, Dog, Other]
+    values: [72, 23, 5]
+    detail: Illustrative probabilities (%)
+    seconds: 3
+  - style: swiss-grid
+    kicker: "05 / RESULT"
+    title: Cat
+    detail: The highest score wins in this example.
+    seconds: 3
+  - style: vintage-collage
+    kicker: "06 / CONTEXT"
+    title: A different photograph
+    detail: New inputs can change the prediction.
+    seconds: 3
+  - style: city-route
+    kicker: "07 / DEPLOYMENT"
+    title: From the lab to the field
+    items: [Lab, City]
+    detail: A schematic route
+    seconds: 3
+  - style: paper-story
+    kicker: "08 / TAKEAWAY"
+    title: Test beyond the lab
+    detail: Check the predictions against real labels.
+    seconds: 3
