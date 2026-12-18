@@ -7,8 +7,11 @@ description: Turn a song (audio + lyrics + the user's scene ideas, or just a cov
 
 For motion graphics, 2D or 3D explainers, technical or AI walkthroughs, and ytbclaude scripts, read
 [`reference/motion.md`](reference/motion.md). Use `mv styles gallery` to compare layouts and
-`mv explain <project> <config>` for an editable timeline. Start from the script and supplied narration
-or a silent timeline. Skip song analysis for silent projects. Preserve the approval gates below.
+`mv explain <project> <config>` for an editable timeline. Start from the script and supplied narration,
+a silent timeline or local Vietnamese speech. When VieNeu narration is requested, read
+[`reference/vieneu.md`](reference/vieneu.md), check `mv voices`, then add `--tts` to `mv explain`.
+Use `mv tts <project>` after editing shot narration. Skip song analysis for silent or speech-timed
+projects. Preserve the approval gates below.
 For factual content, check the claims and mark any illustrative numbers before requesting approval.
 
 Storyboard-driven pipeline. **`storyboard.yaml` is the contract**: the human approves it, the renderer executes it.

@@ -16,6 +16,9 @@ import motion
 
 def read(path):
     text = Path(path).read_text(encoding="utf-8-sig")
+    if Path(path).suffix.lower() == ".txt":
+        return {"title": Path(path).stem, "scenes": [
+            {"tts": row.strip()} for row in text.splitlines() if row.strip() and not row.lstrip().startswith("#")]}
     obj = json.loads(text) if Path(path).suffix.lower() == ".json" else yaml.safe_load(text)
     if not isinstance(obj, dict):
         raise ValueError(f"{path}: expected a mapping")
@@ -28,7 +31,7 @@ def seconds(value):
     n = float(value)
     if not math.isfinite(n) or n < 0:
         raise ValueError(f"invalid time {value!r}")
-    return round(n, 4)
+    return round(n, 6)
 
 
 def cue(row):
@@ -122,16 +125,18 @@ def listing(data):
     return rows
 
 
-def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None):
+def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False):
     data = read(config)
     def companion(path, name, detect):
         file = Path(path) if path else Path(config).with_name(name)
         return read(file) if path or (detect and file.is_file()) else {}
 
     is_film = "duration" in data and "formats" in data and "scenes" not in data
+    if speech and is_film:
+        raise ValueError("use a spoken script for --tts; film.json describes a music reel")
     beats = companion(beats, "beats.json", is_film)
     lyrics = companion(lyrics, "lyrics.json", is_film)
-    timing = companion(timing, "timing.json", "shots" in data or Path(config).name == "script.json")
+    timing = companion(timing, "timing.json", "shots" in data or (not speech and Path(config).name == "script.json"))
     fmt = aspect or (data["formats"][0].replace("x", ":") if is_film else data.get("aspect", "16:9"))
     if fmt not in ("16:9", "9:16", "4:5", "1:1"):
         raise ValueError("unsupported aspect")
@@ -158,6 +163,10 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
     sb = dict(title=title, format=fmt, fps=30, fade_out=0.25, lyric_style="none", sources={}, shots=[])
     if data.get("lang"):
         sb["lang"] = str(data["lang"])
+    if data.get("voice"):
+        sb["voice"] = data["voice"]
+    if "tts_gap" in data:
+        sb["tts_gap"] = data["tts_gap"]
     clock = 0.
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -168,7 +177,7 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         if dur is None:
             estimated = True
             dur = max(2, len(narration.split()) / 3)
-        end = round(clock + seconds(dur), 4)
+        end = round(clock + seconds(dur), 6)
         if end-clock < .05:
             raise ValueError(f"scene {i+1}: duration must be at least 0.05s")
         opts = {k: row[k] for k in ("items", "palette", "values", "react", "lyrics", "detail", "kicker") if k in row}
@@ -191,6 +200,12 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         sid = f"M{i+1:03d}"
         sb["sources"][sid] = {"motion": motion.normalize(opts)}
         shot = dict(id=sid, start=clock, end=end, layers=[dict(src=sid)])
+        if narration or row.get("title"):
+            shot["tts"] = narration or str(row["title"])
+        if row.get("voice"):
+            shot["voice"] = row["voice"]
+        if "id" in row:
+            shot["tts_id"] = str(row["id"])
         if row.get("transition"):
             shot["transition"] = row["transition"]
         if narration:
@@ -203,7 +218,7 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         lines = [cue(l) for l in lyrics["lines"]]
     if lines:
         sb["lyrics_file"] = "lyrics.yaml"
-    elif any(s["motion"].get("lyrics") for s in sb["sources"].values()):
+    elif not speech and any(s["motion"].get("lyrics") for s in sb["sources"].values()):
         raise ValueError("lyrics: true needs timed text")
     analysis = {}
     if beats:
@@ -246,11 +261,16 @@ def assemble_voice(config, timing, directory, shots, destination):
 
 def create(a):
     root = Path(a.project).resolve()
+    use_tts = getattr(a, "tts", False)
+    if not use_tts and any(getattr(a, key, None) is not None for key in ("voice", "gap", "tts_python")):
+        raise ValueError("use --tts to enable VieNeu speech options")
+    if use_tts and (a.lyrics or a.beats):
+        raise ValueError("VieNeu sets a new timeline; omit --lyrics and --beats")
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise ValueError(f"choose an empty project directory: {root}")
     try:
         sb, lines, analysis, estimated = convert(a.config, timing=a.timing, beats=a.beats, lyrics=a.lyrics,
-                                                  style=a.style, aspect=a.format)
+                                                  style=a.style, aspect=a.format, speech=use_tts)
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid explainer input ({exc}); see reference/motion.md") from exc
     root.parent.mkdir(parents=True, exist_ok=True)
@@ -258,7 +278,12 @@ def create(a):
         stage = Path(tmp)
         for name in ("audio", "sources", "refs"):
             (stage / name).mkdir()
-        if a.audio:
+        if use_tts:
+            import narration
+            narration.synthesize(stage, sb, voice=a.voice, gap=a.gap, python=a.tts_python)
+            lines = []
+            estimated = False
+        elif a.audio:
             src = Path(a.audio)
             if not src.is_file() or src.suffix.lower() not in (".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus"):
                 raise ValueError("pass a local audio file with --audio")

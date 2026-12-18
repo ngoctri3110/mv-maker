@@ -9,6 +9,8 @@ Subcommands:
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
   explain  <project> <config>        turn a script or ytbclaude timeline into editable motion scenes
+  voices   [--tts-python path]       list local VieNeu preset voices
+  tts      <project> [--voice name]  synthesize shot narration and retime an editable storyboard
   styles   list|gallery|preview|recommend   explore built-in Canvas and Three.js scenes
   analyze  <project> [--lyrics]      tempo / beats / sections (+ whisper lyric timing)
   align    <project>                 lyrics.txt + Whisper timing -> lyrics.yaml (per-word times)
@@ -2448,6 +2450,9 @@ def cmd_review(a):
                 t += f" 3d:{p.blender_opts(ly.get('src')).get('scene')}"
             lay.append(t)
         lyric = sh.get("lyric") or sh.get("caption") or sh.get("section", "")
+        if sh.get("tts") and str(sb.get("audio", "")).startswith("audio/vieneu/"):
+            speaker = sh.get("voice") or sb.get("voice")
+            lyric = f"{speaker} · {sh['tts']}".replace("|", "&#124;").replace("\n", " ")
         layout = sh.get("layout", "full")
         if layout in ("split_v", "split_h"):
             fv = sh.get("feather", DEFAULT_FEATHER)
@@ -3298,7 +3303,8 @@ def cmd_status(a):
     data = json.loads(an.read_text(encoding="utf-8")) if an.exists() else {}
     nb, bpm = len(data.get("beats") or []), data.get("tempo_bpm")
     L.append(f"analysis: {nb} beats, {bpm} bpm" if data else "analysis: not yet (mv analyze)")
-    lf = root / "lyrics.yaml"
+    meta = yaml.safe_load(sbp.read_text(encoding="utf-8")) if sbp.exists() else {}
+    lf = root / ((meta or {}).get("lyrics_file") or "lyrics.yaml")
     nl = len((yaml.safe_load(lf.read_text(encoding="utf-8")) or {}).get("lines", [])) if lf.exists() else 0
     has_txt = (root / "lyrics.txt").exists()
     L.append(f"lyrics: {nl} timed lines" if nl else ("lyrics: lyrics.txt only (mv align)" if has_txt else "lyrics: none"))
@@ -3317,6 +3323,11 @@ def cmd_status(a):
     if not sb.get("audio") and any((src or {}).get("motion") for src in p.sources.values()):
         L[1] = "audio: silent motion project"
         nxt = None
+    elif str(sb.get("audio", "")).startswith("audio/vieneu/"):
+        L[1] = f"audio: VieNeu ({sb['audio']})"
+        if not data:
+            L[2] = "timing: measured speech durations"
+        nxt = None if (root / sb["audio"]).is_file() else f"mv tts {root}"
     dur = tsec(p.shots[-1]["end"]) - tsec(p.shots[0]["start"])
     L.append(f"storyboard: {len(p.shots)} shots, {fmt_t(dur)}, format {sb.get('format', '9:16')}"
              + "".join(f", {k} {sb[k]}" for k in ("genre", "preset", "theme") if sb.get(k))
@@ -4614,6 +4625,12 @@ def cmd_motion(a):
     try:
         if a.cmd == "styles":
             MO.styles(a)
+        elif a.cmd in ("voices", "tts"):
+            import narration
+            if a.cmd == "voices":
+                narration.voices(a)
+            else:
+                narration.regenerate(a)
         else:
             import explain
             explain.create(a)
@@ -4635,11 +4652,26 @@ def main():
     s.add_argument("--format", choices=["16:9", "9:16"], default="16:9")
     s.add_argument("--out"); s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_motion)
+    def speech_options(parser):
+        parser.add_argument("--tts-python", help="Python executable with VieNeu installed (or VIENEU_PY)")
+        parser.add_argument("--voice", help="use this VieNeu preset for all scenes")
+        parser.add_argument("--gap", type=float, help="minimum pause after each scene in seconds (default 0.30)")
+
+    s = sub.add_parser("voices", help="list local VieNeu voices")
+    s.add_argument("--tts-python")
+    s.add_argument("--remember", action="store_true", help="save this interpreter locally after a successful check")
+    s.set_defaults(fn=cmd_motion)
+    s = sub.add_parser("tts", help="generate VieNeu narration from shot tts fields and retime the project")
+    s.add_argument("project"); speech_options(s)
+    s.add_argument("--force", action="store_true", help="re-synthesize even cached recordings")
+    s.set_defaults(fn=cmd_motion)
     s = sub.add_parser("explain", help="create an editable explainer project from YAML/JSON or ytbclaude")
     s.add_argument("project"); s.add_argument("config", help="script, story, timing, listing or film file")
     tracks = s.add_mutually_exclusive_group()
     tracks.add_argument("--audio", help="local mixed narration or music file")
     tracks.add_argument("--audio-dir", help="root for relative WAV files from scene timing")
+    tracks.add_argument("--tts", action="store_true", help="synthesize VieNeu narration and use measured durations")
+    speech_options(s)
     s.add_argument("--timing"); s.add_argument("--beats"); s.add_argument("--lyrics")
     s.add_argument("--style", choices=list(MO.STYLES)); s.add_argument("--format", choices=list(FORMATS))
     s.set_defaults(fn=cmd_motion)

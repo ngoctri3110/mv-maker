@@ -4,6 +4,10 @@
 
 ### Added
 
+- Local VieNeu-TTS support through an optional external Python interpreter. `mv voices` lists presets,
+  `mv explain --tts` creates narrated projects, and `mv tts` updates changed scenes. WAV lengths drive
+  shot boundaries, the timing manifest and scene subtitles. See [VieNeu](skills/mv-maker/reference/vieneu.md).
+
 - Optional Canvas and Three.js motion sources with eight styles, per-frame text layout checks, music and
   lyric timing, cached rendering and baked shots for NLE export. `mv styles` builds a dual-aspect gallery,
   previews clips and recommends styles. `mv explain` converts scripts, ytbclaude timing data, reels and

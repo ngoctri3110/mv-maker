@@ -6,6 +6,8 @@ shots below; edit single shots afterwards.
 ## Top level
 | field | default | meaning |
 |---|---|---|
+| `voice` | Hải Đăng | Local VieNeu preset name for `mv tts`. Individual shots can override it. |
+| `tts_gap` | 0.30 | Minimum pause in seconds after each recorded scene, 0 to 10. Speech retiming rounds boundaries up to shared proxy and final frames. |
 | `title`, `slug`, `concept` | | display / output name / one-paragraph idea (shown in storyboard.md) |
 | `preset` | | style preset or lyric-video template from `reference/presets.yaml` (`mv presets`); explicit values win, shots opt out with `preset: false` |
 | `theme` | | a colour variant of the preset (`themes:` in presets.yaml), e.g. `theme: sunset` |
@@ -130,6 +132,11 @@ shots:
 | `palette` | Four quoted #RRGGBB colors for background, ink and two accents. Defaults depend on style. |
 
 ## Shot
+
+For [VieNeu narration](vieneu.md), `tts` is the nonempty text read aloud, `voice` is an optional
+per-shot preset and `tts_id` preserves a unique external scene ID for timing export (default shot ID).
+These fields are inert until `mv tts` or `mv explain --tts` generates the WAV and updates timings.
+
 | field | meaning |
 |---|---|
 | `id` | S01... (auto if omitted) |

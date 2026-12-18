@@ -90,8 +90,11 @@ skills/mv-maker/mv review projects/network
 skills/mv-maker/mv render projects/network --mode proxy
 ```
 
-Supply `--audio` for narration or music. See the [motion guide](skills/mv-maker/reference/motion.md)
-for Windows, dual-aspect previews, ytbclaude script imports and scene audio.
+Supply `--audio` for narration or music, or add `--tts` to synthesize Vietnamese speech with
+[local VieNeu](skills/mv-maker/reference/vieneu.md). Set `VIENEU_PY` to the Python from an existing
+VieNeu environment and use `mv voices` to check presets. `mv explain projects/lesson script.json --tts`
+times scenes from the spoken audio. After editing the generated shot text, run `mv tts projects/lesson`.
+See the [motion guide](skills/mv-maker/reference/motion.md) for Windows, previews and ytbclaude imports.
 
 ## Features
 - **Storyboard-first workflow with 2 approval gates**: the agent writes a `storyboard.md` and renders an animatic

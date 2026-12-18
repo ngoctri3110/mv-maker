@@ -37,8 +37,9 @@ The shot video carries the graphics. Individual 3D meshes and text are editable 
 under `scenes`, a project `title`, optional `lang`, `aspect`, `style`, four-color `palette` and `react`.
 Each scene accepts the [motion fields](storyboard-schema.md#motion-sources), `seconds` (or `duration`),
 `transition`, `display` and `tts`. Use `title` for the visual headline. `display` or `text` supplies
-fallback copy. `tts` supplies the narration transcript for the shot intent and captions. There is no automatic
-speech synthesis. Missing durations are estimated at three words per second with a two-second minimum.
+fallback copy. `tts` supplies the narration transcript for the shot intent and captions.
+Add `--tts` to [synthesize local VieNeu speech](vieneu.md) and time the shots from the generated audio.
+Without synthesis, missing durations are estimated at three words per second with a two-second minimum.
 Check these estimates against the audio. Overrides `--format` and `--style` apply across the project.
 Chart and flow styles require suitable data in every scene they replace.
 
@@ -59,7 +60,8 @@ scenes:
     tts: Learned weights transform inputs into a prediction.
 ```
 
-For a soundtrack add `--audio mix.wav` during import. Otherwise the output is silent. Supply a beat grid
+For a soundtrack choose `--audio mix.wav`, `--audio-dir` or `--tts` during import. Otherwise the output
+is silent. For music, supply a beat grid
 with `--beats beats.json` or run `mv analyze <project>` on the imported soundtrack to detect beats.
 Analysis replaces the imported grid. Without beats, the renderer uses a 120 BPM clock.
 Use `react: none` for steady animation under spoken narration. Use `mv srt <project>` for the transcript,

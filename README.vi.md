@@ -93,6 +93,48 @@ và `listing.json` của rental-video. Công cụ chuyển nội dung, nhịp v�
 Nhân vật, hiệu ứng tùy biến, mã JS và giọng đọc của dự án gốc cần xử lý riêng. Xem
 [hướng dẫn và giới hạn](skills/mv-maker/reference/motion.md).
 
+## Thuyết minh tiếng Việt bằng VieNeu-TTS
+
+MV Maker dùng lại môi trường VieNeu của ytbclaude. Chạy một lần trong PowerShell ở thư mục gốc
+của MV Maker, chỉnh đường dẫn nếu hai dự án nằm ở vị trí khác nhau.
+
+```powershell
+$tts = Resolve-Path ..\ytbclaude\hai-nhan-vat\tts-venv\Scripts\python.exe
+.\skills\mv-maker\mv.cmd voices --tts-python "$tts" --remember
+```
+
+Lưu ví dụ sau thành `bai-hoc.yaml` với mã hóa UTF-8. Mỗi cảnh có thể chọn giọng riêng.
+
+```yaml
+title: Máy tính nhìn thấy gì?
+lang: vi
+voice: "Hải Đăng"
+react: none
+scenes:
+  - id: intro
+    style: paper-story
+    title: Một bức ảnh
+    tts: "Khi bạn gửi một bức ảnh, máy tính nhìn thấy gì?"
+  - id: model
+    style: neural-3d
+    title: Mạng nơ-ron
+    voice: "Ngọc Huyền"
+    tts: "Mạng nơ ron xử lý các con số qua nhiều lớp, rồi đưa ra dự đoán."
+```
+
+```powershell
+.\skills\mv-maker\mv.cmd explain projects/bai-hoc bai-hoc.yaml --tts
+.\skills\mv-maker\mv.cmd review projects/bai-hoc
+.\skills\mv-maker\mv.cmd render projects/bai-hoc --mode proxy
+.\skills\mv-maker\mv.cmd srt projects/bai-hoc
+```
+
+Cũng có thể dùng `script.json` của ytbclaude hoặc `script.txt` với mỗi đoạn trên một dòng.
+Độ dài WAV quyết định thời lượng cảnh. Phụ đề có mốc theo cảnh. Sửa trường `tts` của từng cảnh
+trong `storyboard.yaml`, rồi chạy `mv tts projects/bai-hoc` để đọc lại các đoạn thay đổi.
+Tùy chọn `--voice "Ngọc Huyền"` áp dụng cho toàn bộ lời đọc. Dùng `--gap 0.45` để thêm ít nhất
+0,45 giây nghỉ sau mỗi đoạn. Xem [hướng dẫn VieNeu](skills/mv-maker/reference/vieneu.md).
+
 ## Tính năng
 - **Duyệt storyboard trước, dựng sau**, 2 bước duyệt: storyboard + video nháp (chưa cần footage), rồi danh sách clip nguồn.
 - **Phân tích bài hát**: tempo, beat, đoạn cao trào; thời gian từng chữ (Whisper) khớp với lời *bạn* đưa.
