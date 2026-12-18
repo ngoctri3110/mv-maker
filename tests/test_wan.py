@@ -42,7 +42,8 @@ class WanTests(unittest.TestCase):
                 mv.Renderer(project, "final", "libx264", 1, False)
             generated = sources / "lake.mp4"
             generated.touch()
-            self.assertEqual(project.source_file("lake"), generated)
+            # Windows runners may use an 8.3 alias for the temporary directory.
+            self.assertEqual(project.source_file("lake"), generated.resolve())
             self.assertEqual(project.pending_wan(), [])
             self.assertEqual(storyboard.read_bytes(), original)
 
