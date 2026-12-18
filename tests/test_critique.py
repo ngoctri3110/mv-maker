@@ -137,6 +137,7 @@ class VariantTests(unittest.TestCase):
         g, dur = DL.variant_graph([(20.0, 23.0), (10.0, 20.0)], True, 30)
         self.assertIn("xfade=transition=fadewhite:duration=0.15:offset=2.850", g)
         self.assertIn("loop=loop=-1:size=1", g)
+        self.assertIn("fps=30,settb=AVTB[ls]", g)
         self.assertAlmostEqual(dur, 12.85)
         g2, d2 = DL.variant_graph([(0.0, 5.0)], False, 30, fade_out=False)
         self.assertNotIn("xfade", g2)

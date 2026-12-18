@@ -222,7 +222,9 @@ def variant_graph(segs: list[tuple[float, float]], loop: bool, fps: int, flash: 
         g.append(f"[{au}][a{k}]acrossfade=d=0.06[ax{k}]")
         v, au, total = f"vx{k}", f"ax{k}", total + lens[k] - flash
     if loop:
-        g.append(f"[{v}]split[lm][lf];[lf]trim=end_frame=1,loop=loop=-1:size=1,trim=duration={tail},setpts=PTS-STARTPTS[ls]")
+        # FFmpeg 7 can report 1/0 fps after loop. Both xfade inputs need the same rate and time base.
+        g.append(f"[{v}]split[lm][lf];[lf]trim=end_frame=1,loop=loop=-1:size=1,"
+                 f"trim=duration={tail},setpts=PTS-STARTPTS,fps={fps},settb=AVTB[ls]")
         g.append(f"[lm][ls]xfade=transition=fade:duration={tail}:offset={total - tail:.3f}[vl]")
         v = "vl"
     g.append(f"[{v}]format=yuv420p[vout]")
