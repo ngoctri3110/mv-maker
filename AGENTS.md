@@ -12,6 +12,8 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
 - Smoke test: `skills/mv-maker/mv demo story`.
 
 ## Developing it
+- For disk reporting, selective cleanup and temporary QA runs, see `skills/mv-maker/reference/storage.md`.
+  Use `mv demo all --force --temporary` for test runs and visually inspect all saved frame strips.
 - Original Explainer Video templates and their notices live in `vendor/explainer-video`. The adapter uses
   `scripts/explainer_catalog.py`, `scripts/explainer_ui.py` and `motion/explainer.mjs`. Keep original
   bytes intact. See `reference/explainer-video.md` for the pinned import and both full-catalog smoke tests.
@@ -47,7 +49,7 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
 - GPU / 3D features stay optional: without ModernGL a shader falls back to an FFmpeg background, without Blender a 3D
   shot renders as a labelled placeholder. All GL calls run on one thread (`shader._GL`) - a GL context belongs to the
   thread that created it.
-- Before committing, render all demos: `mv demo all --force`, then look at frames of the outputs
+- Before committing, render all demos: `mv demo all --force` (add `--temporary` to keep only frame strips), then look at frames of the outputs
   (`ffmpeg -ss <t> -i <out.mp4> -frames:v 1 frame.jpg`) - rendering without errors is not enough.
 - Keep the skill agent-neutral: no tool-specific instructions in SKILL.md except the `${CLAUDE_SKILL_DIR}` hint.
 - Keep everything under `skills/` in English (instructions, references, code, examples' notes). User-facing language

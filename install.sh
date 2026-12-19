@@ -19,5 +19,5 @@ link() {
 [ "$ONLY" = "all" ] || [ "$ONLY" = "claude" ] && link "$HOME/.claude/skills/mv-maker"
 [ "$ONLY" = "all" ] || [ "$ONLY" = "codex" ] && link "$HOME/.agents/skills/mv-maker"
 chmod +x "$SRC/mv" "$SRC/setup.sh" 2>/dev/null || true
-sh "$SRC/setup.sh"
+"$SRC/mv" --help >/dev/null
 echo "[mv] Done. Restart Claude Code / Codex, or run: $SRC/mv demo story"

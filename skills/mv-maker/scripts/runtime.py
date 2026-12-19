@@ -7,7 +7,7 @@ Scopes
   FFmpeg installs, system fonts and downloaded model caches, so the agent can propose reuse instead of new installs.
 
 Python used by the launchers (mv / mv.cmd), first match wins:
-  $MV_PYTHON  ->  SKILL_DIR/runtime.txt (written by --use-python / --use-shared)  ->  SKILL_DIR/.venv  ->  ~/.mv-maker/venv
+  $MV_PYTHON -> SKILL_DIR/runtime.txt -> SKILL_DIR/.venv -> registered runtime -> shared venv
 Nothing here installs into, or deletes from, an environment that mv-maker did not create.
 """
 from __future__ import annotations
@@ -72,6 +72,8 @@ def runtime_source() -> str:
         return "runtime.txt (reused)" if not str(exe).startswith(str(SHARED_VENV.resolve())) else "shared"
     if str(exe).startswith(str((SKILL_DIR / ".venv").resolve())):
         return "local"
+    if registered_python() == Path(sys.executable):
+        return "registered"
     if str(exe).startswith(str(SHARED_VENV.resolve())):
         return "shared"
     return "other"
@@ -135,6 +137,8 @@ def _python_candidates(scope: str) -> list[tuple[str, Path]]:
     for sk in _skill_copies(scope):
         c.append((f"mv-maker copy: {sk}", venv_python(sk / ".venv")))
     c.append(("mv-maker shared runtime", venv_python(SHARED_VENV)))
+    if registered := registered_python():
+        c.append(("registered runtime", registered))
     for d in (".venv", "venv", "env"):
         c.append((f"project env ./{d}", venv_python(Path.cwd() / d)))
     if scope == "machine":
@@ -353,11 +357,57 @@ def use_shared(python_for_new: str | None = None) -> None:
         print(f"[mv] the local {local} ({dir_size_mb(local):.0f} MB) is no longer needed: mv doctor --remove-local-venv")
 
 
+def registered_python() -> Path | None:
+    setting = SHARED_HOME / "runtime.txt"
+    if setting.is_file():
+        value = setting.read_text(encoding="utf-8").strip()
+        if value and Path(value).is_file():
+            return Path(value)
+    return None
+
+
+def shared_resources() -> dict:
+    try:
+        data = json.loads((SHARED_HOME / "resources.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def share_runtime() -> None:
+    """Register the current interpreter and tools without copying or installing any packages."""
+    exe = Path(sys.executable).absolute()
+    probe = probe_python(exe)
+    missing = [m for m in REQUIRED if not probe or m not in probe["mods"]]
+    if missing:
+        raise RuntimeError(f"incomplete runtime {exe}: {missing}")
+    resources = shared_resources()
+    roots = [SKILL_DIR]
+    if exe.parent.parent.name == ".venv":
+        roots.append(exe.parent.parent.parent)
+    for name in ("blender", "realesrgan", "rembg"):
+        folder = next((root / "tools" / name for root in roots if (root / "tools" / name).is_dir()), None)
+        if folder:
+            resources[name] = str(folder)
+    local = json.loads(RUNTIME_JSON.read_text(encoding="utf-8")) if RUNTIME_JSON.exists() else {}
+    tts = os.environ.get("VIENEU_PY") or local.get("vieneu_python")
+    if tts and Path(tts).is_file():
+        resources["vieneu_python"] = str(Path(tts).absolute())
+    SHARED_HOME.mkdir(parents=True, exist_ok=True)
+    (SHARED_HOME / "resources.json").write_text(json.dumps(resources, indent=2), encoding="utf-8")
+    (SHARED_HOME / "runtime.txt").write_text(str(exe), encoding="utf-8")
+    print(f"[mv] registered {exe} in {SHARED_HOME} (keep the source environment)")
+    for name, path in resources.items():
+        print(f"  {name}: {path}")
+
+
 def remove_local_venv() -> None:
     local = SKILL_DIR / ".venv"
     if not local.exists():
         print("[mv] no local .venv")
         return
+    if (shared := registered_python()) and shared.is_relative_to(local.absolute()):
+        raise RuntimeError("this .venv is shared across checkouts; register another runtime first")
     if str(Path(sys.executable).resolve()).startswith(str(local.resolve())):
         raise RuntimeError("the local .venv is the running interpreter - switch first (--use-shared / --use-python)")
     if not RUNTIME_TXT.exists():
@@ -378,6 +428,22 @@ def use_ffmpeg(path: str) -> None:
 
 def apply_runtime_env() -> None:
     """Called by mv.py at start: prepend a chosen FFmpeg folder to PATH for this process only."""
+    resources = shared_resources()
+    for name, var, pattern in (
+        ("blender", "MV_BLENDER", "blender.exe" if WIN else "blender"),
+        ("realesrgan", "MV_REALESRGAN", "realesrgan-ncnn-vulkan.exe" if WIN else "realesrgan-ncnn-vulkan"),
+        ("rembg", "U2NET_HOME", "*.onnx"),
+    ):
+        if not resources.get(name) or os.environ.get(var):
+            continue
+        if (name == "blender" and os.environ.get("BLENDER")) or (name == "rembg" and os.environ.get("REMBG_HOME")):
+            continue
+        folder = Path(resources[name])
+        if not folder.is_dir() or any(p.is_file() for p in (SKILL_DIR / "tools" / name).rglob(pattern)):
+            continue
+        found = next((p for p in folder.rglob(pattern) if p.is_file()), None)
+        if found:
+            os.environ[var] = str(found.parent if name == "rembg" else found)
     if RUNTIME_JSON.exists():
         try:
             d = json.loads(RUNTIME_JSON.read_text(encoding="utf-8")).get("ffmpeg_dir")

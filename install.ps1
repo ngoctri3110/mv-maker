@@ -17,5 +17,6 @@ foreach ($t in $targets) {
     New-Item -ItemType Junction -Path $t -Target $src | Out-Null
     Write-Host "[mv] linked $t -> $src"
 }
-& (Join-Path $src "setup.ps1")
+& (Join-Path $src "mv.cmd") --help | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "MV Maker runtime check failed" }
 Write-Host "`n[mv] Done. Restart Claude Code / Codex, then ask: 'make a lyric video from my poster' or run: $src\mv.cmd demo story"

@@ -5,6 +5,8 @@ Run through the launcher next to SKILL.md: `mv` (macOS/Linux/Git-Bash) or `mv.cm
 
 Subcommands:
   doctor   [--quick] [--install ids] machine check + benchmark -> machine.json + install recommendations
+  storage  [path] [--json]           project sizes, cache and runtime locations
+  clean    <project> [--apply]       preview or remove known intermediate caches, preserving NLE shots
   demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|lyric-mirror|shaders|3d|all]
                                      build + render a demo with synthetic media
   new      <project>                 create a project skeleton
@@ -69,6 +71,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -84,6 +87,7 @@ import doctor as DR  # noqa: E402
 import fonts as FT  # noqa: E402
 import sources as SRC  # noqa: E402
 import runtime as RT  # noqa: E402
+import storage  # noqa: E402
 import gen as GEN  # noqa: E402
 import editcheck as EC  # noqa: E402
 import platforms as PL  # noqa: E402
@@ -2128,7 +2132,36 @@ def make_demo_asset(kind: str, dst: Path, title: str = "MÙA HÈ\nCỦA EM"):
         (tmp / "_t.txt").unlink()
 
 
+def _demo_frames(video: Path, dest: Path):
+    """Decode three samples and retain a small review strip even after the test workspace goes away."""
+    info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                      "format=duration:stream=codec_type", "-of", "json", str(video)]))
+    duration = float(info["format"]["duration"])
+    if duration < 1 or not {"video", "audio"} <= {s["codec_type"] for s in info["streams"]}:
+        die(f"invalid demo streams or duration: {video}")
+    vf = f"fps=3/{duration:.6f},scale=320:360:force_original_aspect_ratio=decrease,pad=320:360:(ow-iw)/2:(oh-ih)/2,setsar=1,tile=3x1"
+    run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-vf", vf, "-frames:v", "1", "-q:v", "2", str(dest)])
+    if not dest.is_file() or not dest.stat().st_size:
+        die(f"could not extract demo frames: {video}")
+
+
 def cmd_demo(a):
+    if not getattr(a, "temporary", False):
+        return _render_demos(a)
+    parent = Path(a.dir).resolve()
+    parent.mkdir(parents=True, exist_ok=True)
+    review = Path(tempfile.mkdtemp(prefix="demo-review-", dir=parent))
+    print(f"[mv] frame checks: {review}")
+    for name in DEMOS if a.name == "all" else [a.name]:
+        # Fresh private directory per test. Never run --force on a pre-existing project.
+        with tempfile.TemporaryDirectory(prefix=".mv-demo-", dir=parent) as work:
+            _render_demos(argparse.Namespace(**{**vars(a), "name": name, "dir": work, "force": False}))
+            project = Project(Path(work) / f"demo-{name}")
+            _demo_frames(_out_video(project, a.mode), review / f"{name}.jpg")
+    print(f"[mv] temporary renders removed. Inspect the frame strips in {review}")
+
+
+def _render_demos(a):
     names = DEMOS if a.name == "all" else [a.name]
     if not LY.has_font("Be Vietnam Pro"):
         LY.download_fonts()
@@ -4450,6 +4483,8 @@ def cmd_scenes(a):
 
 def cmd_doctor(a):
     try:
+        if a.share_runtime:
+            return RT.share_runtime()
         if a.use_python:
             return RT.use_python(a.use_python)
         if a.use_shared:
@@ -4649,6 +4684,13 @@ def main():
             pass
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("storage", help="report disk use by project, including caches and runtimes")
+    s.add_argument("path", nargs="?", help="project or parent directory (default: projects)")
+    s.add_argument("--json", action="store_true"); s.set_defaults(fn=storage.command)
+    s = sub.add_parser("clean", help="preview recognized cache files for one project")
+    s.add_argument("project"); s.add_argument("--mode", choices=["proxy", "final", "all"], default="all")
+    s.add_argument("--apply", action="store_true", help="remove the listed cache files")
+    s.set_defaults(fn=storage.command)
     s = sub.add_parser("styles", help="browse, preview or recommend motion styles")
     s.add_argument("action", choices=["list", "gallery", "preview", "recommend", "inspect"])
     s.add_argument("--provider", choices=["local", "explainer"])
@@ -4797,6 +4839,7 @@ def main():
     s.set_defaults(fn=cmd_lyrics)
     s = sub.add_parser("presets"); s.set_defaults(fn=cmd_presets)
     s = sub.add_parser("demo"); s.add_argument("name", nargs="?", default="story", choices=DEMOS + ["all"])
+    s.add_argument("--temporary", action="store_true", help="isolate each test and keep only three sample frames per demo")
     s.add_argument("--dir", default="projects"); s.add_argument("--mode", choices=list(MODES), default="proxy")
     s.add_argument("--encoder", default="auto"); s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_demo)
@@ -4854,6 +4897,7 @@ def main():
                    help="machine = read-only search for existing envs/FFmpeg/fonts/models (ask the user first)")
     s.add_argument("--use-python", help="reuse an existing complete Python environment (writes runtime.txt)")
     s.add_argument("--use-shared", action="store_true", help="use/create the shared runtime ~/.mv-maker/venv")
+    s.add_argument("--share-runtime", action="store_true", help="register current Python and existing tools for other checkouts")
     s.add_argument("--remove-local-venv", action="store_true", help="delete this copy's .venv after switching runtime")
     s.add_argument("--use-ffmpeg", help="use this ffmpeg binary's folder for mv-maker only")
     s.set_defaults(fn=cmd_doctor)

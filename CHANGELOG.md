@@ -4,6 +4,10 @@
 
 ### Added
 
+- Disk usage reports, preview-first cache cleanup and verified, deduplicated demo archives.
+  `mv doctor --share-runtime` registers an existing Python and portable tools for other checkouts.
+  `mv demo all --force --temporary` keeps review strips and releases test media.
+
 - All 132 pinned Explainer Video animations in eight collections, in addition to the eight local designs.
   Offline interactive gallery, original and adapted renders, template inspection, keyword-based style
   selection, presenter timing via VieNeu, editable labels and a Transformer prediction example.

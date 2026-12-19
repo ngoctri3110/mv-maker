@@ -1,5 +1,5 @@
 @echo off
-rem mv-maker launcher (Windows). Python: %MV_PYTHON% > runtime.txt > .venv > %USERPROFILE%\.mv-maker\venv > first-run setup.
+rem Python: MV_PYTHON, runtime.txt, local .venv, registered runtime, shared venv, setup.
 setlocal
 set "D=%~dp0"
 set "PY="
@@ -10,7 +10,11 @@ if defined PY if not exist "%PY%" (
   set "PY="
 )
 if not defined PY if exist "%D%.venv\Scripts\python.exe" set "PY=%D%.venv\Scripts\python.exe"
-if not defined PY if exist "%USERPROFILE%\.mv-maker\venv\Scripts\python.exe" set "PY=%USERPROFILE%\.mv-maker\venv\Scripts\python.exe"
+set "SHARED=%USERPROFILE%\.mv-maker"
+if defined MV_MAKER_HOME set "SHARED=%MV_MAKER_HOME%"
+if not defined PY if exist "%SHARED%\runtime.txt" set /p PY=<"%SHARED%\runtime.txt"
+if defined PY if not exist "%PY%" set "PY="
+if not defined PY if exist "%SHARED%\venv\Scripts\python.exe" set "PY=%SHARED%\venv\Scripts\python.exe"
 if not defined PY (
   echo [mv] first run - installing dependencies into this skill folder ^(see: mv doctor --use-shared to share one runtime^)...
   powershell -NoProfile -ExecutionPolicy Bypass -File "%D%setup.ps1" || exit /b 1

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import tempfile
 
 import cv2
 
@@ -32,11 +33,16 @@ def check(job):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="dedicated QA output folder")
-    parser.add_argument("--resume", action="store_true", help="reuse clips already in this folder")
+    storage = parser.add_mutually_exclusive_group()
+    storage.add_argument("--resume", action="store_true", help="reuse clips already in this folder")
+    storage.add_argument("--temporary", action="store_true", help="retain the issues report and failed clips only")
     parser.add_argument("--adapt", action="store_true", help="also exercise custom text and camera")
     args = parser.parse_args()
     dest = args.out.resolve()
     dest.mkdir(exist_ok=True, parents=True)
+    if args.temporary:
+        dest = Path(tempfile.mkdtemp(prefix="check-", dir=dest))
+        print(f"QA report: {dest}")
     entries = json.loads((ROOT / "vendor/explainer-video/catalog.json").read_text(encoding="utf-8"))["styles"]
     jobs = []
     for entry in entries:
@@ -65,6 +71,8 @@ def main():
             if job["out"] not in failures:
                 try:
                     check(job)
+                    if args.temporary:
+                        Path(job["out"]).unlink()
                 except ValueError as exc:
                     failures[job["out"]] = str(exc)
         print(f"{i+len(group)}/{len(jobs)}, issues: {len(failures)}", flush=True)

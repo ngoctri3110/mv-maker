@@ -252,6 +252,25 @@ FFmpeg bản đầy đủ, font đã cài, model Whisper/Demucs đã tải - r�
 trường chung `~/.mv-maker/venv` cho mọi bản), `--use-python <path>` (dùng env có sẵn, mv-maker không bao giờ sửa env
 không phải của nó), `--use-ffmpeg <path>`, `--remove-local-venv` (giải phóng dung lượng sau khi chuyển).
 
+## Quản lý dung lượng
+
+Chạy các lệnh sau từ thư mục gốc của repo. Dùng `doctor --share-runtime` một lần ở bản đã hoạt động
+để các bản clone mới trên cùng máy dùng chung Python, Blender, Real-ESRGAN, mô hình tách nền và
+VieNeu đã cấu hình. Giữ lại thư mục cài đặt nguồn. Công cụ chỉ ghi đường dẫn vào `~/.mv-maker`.
+
+```powershell
+.\skills\mv-maker\mv.cmd doctor --share-runtime
+.\skills\mv-maker\mv.cmd storage projects
+.\skills\mv-maker\mv.cmd clean projects/bai-hoc --mode proxy
+.\skills\mv-maker\mv.cmd clean projects/bai-hoc --mode proxy --apply
+.\skills\mv-maker\mv.cmd demo all --force --temporary
+```
+
+Lệnh `clean` mặc định chỉ liệt kê tệp. Khi thêm `--apply`, lệnh dọn cache có thể tạo lại,
+giữ video đã xuất, giọng đọc, nguồn và các đoạn phim mà CapCut hoặc Premiere có thể đang dùng.
+Chế độ `--temporary` tạo từng demo trong thư mục riêng rồi giữ lại ba khung hình để kiểm tra.
+Xem thêm [hướng dẫn lưu trữ và khôi phục](skills/mv-maker/reference/storage.md).
+
 ## Cài đặt
 **Claude Code (plugin):**
 ```bash

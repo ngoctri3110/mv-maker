@@ -27,6 +27,10 @@ def interpreter(explicit=None):
     selected = explicit or os.environ.get("VIENEU_PY")
     if not selected and cfg.exists():
         selected = json.loads(cfg.read_text(encoding="utf-8")).get("vieneu_python")
+    if not selected:
+        shared = runtime.shared_resources().get("vieneu_python")
+        if shared and Path(shared).is_file():
+            selected = shared
     # Keep the venv interpreter path intact, even on systems where python is a symlink.
     path = Path(selected or sys.executable).expanduser().absolute()
     if not path.is_file():

@@ -214,12 +214,20 @@ runs a **read-only** `mv doctor --scan machine` that finds existing mv-maker cop
 already have the packages, a full FFmpeg, installed fonts and downloaded Whisper/Demucs models, and proposes **reuse**:
 | Command | Effect |
 |---|---|
+| `mv doctor --share-runtime` | register a working Python environment and existing tools for new clones without copying them |
 | `mv doctor --use-shared` | one runtime in `~/.mv-maker/venv` for every copy (created/completed if needed) |
 | `mv doctor --use-python <path>` | reuse a complete existing environment (never modified by mv-maker) |
 | `mv doctor --use-ffmpeg <path>` | use an installed FFmpeg for mv-maker only |
 | `mv doctor --remove-local-venv` | free a copy's own `.venv` after switching |
 Install the shared runtime directly with `setup.ps1 -Scope shared` / `sh setup.sh shared`. Launchers pick Python in
-this order: `MV_PYTHON` → `runtime.txt` → the skill's `.venv` → `~/.mv-maker/venv`.
+this order: `MV_PYTHON` → `runtime.txt` → the skill's `.venv` → registered Python → `~/.mv-maker/venv`.
+
+### Disk usage
+
+`mv storage projects` reports project and cache sizes. Preview cleanup with `mv clean projects/episode`.
+Add `--apply` to remove recognized intermediate caches. Source media, voice tracks, exports and the
+shot files needed by external editors stay in place. Use `mv demo all --force --temporary` for QA
+to keep only three sample frames per demo. See [storage and recovery](skills/mv-maker/reference/storage.md).
 
 ## Install
 
@@ -240,7 +248,7 @@ sh install.sh            # macOS / Linux  (or: sh install.sh codex | claude)
 powershell -ExecutionPolicy Bypass -File install.ps1      # Windows  (or: -Only codex | claude)
 ```
 This links `skills/mv-maker` into `~/.claude/skills/` (Claude Code) and `~/.agents/skills/` (Codex), so `git pull` updates it,
-and runs the first-time setup.
+and checks the launcher, running setup only if no runtime is available.
 
 ### Work inside the repo
 Open the clone in Claude Code or Codex: `AGENTS.md` / `CLAUDE.md` point the agent at the skill. Your projects go in `projects/` (git-ignored).

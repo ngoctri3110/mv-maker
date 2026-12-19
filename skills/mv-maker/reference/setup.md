@@ -21,6 +21,8 @@ fuller FFmpeg, system fonts, downloaded Whisper/Demucs models. Looking for those
 first** ("May I do a read-only check of your machine for tools you already have, to avoid installing them twice?
 Nothing is changed.") - and if the session runs in a permission mode that prompts for commands, let that prompt
 happen. Only with a yes run `mv doctor --scan machine`. Then offer, per suggestion, **reuse** vs **new install**:
+- `share-runtime` - register the working Python and installed tools for other checkouts with no new install
+  (`mv doctor --share-runtime`). Keep the original environment. See [disk usage and recovery](storage.md).
 - `use-shared` - one runtime `~/.mv-maker/venv` for every mv-maker copy (`mv doctor --use-shared`; afterwards
   `mv doctor --remove-local-venv` frees the old copy's space) - recommended when 2+ copies exist;
 - `reuse-python` - point mv-maker at a complete existing env (`mv doctor --use-python <path>`); mv-maker never installs

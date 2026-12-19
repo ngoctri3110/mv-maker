@@ -28,6 +28,8 @@ Never download footage or render a final before the storyboard is approved.
 `projects/<slug>/`. "Does it work?" → `mv demo story` (or `all`: synthetic media only).
 
 **Work lean** (same quality, far fewer tokens):
+- For disk reporting and cleanup, read [storage.md](reference/storage.md). Preview with `mv clean <project>`
+  before applying an authorized cleanup. Use `mv demo all --force --temporary` when only QA frames are needed.
 - Start or resume with `mv status <project>` (state + NEXT step) instead of re-reading project files.
 - Plan with `mv context --project <p> --type mv|lyric|poster [--genre g] [--platforms ...] [--mood ...]` - a digest of
   the genre grammar, presets, techniques for the mood, platform plan and fields. Open a full reference only for a
