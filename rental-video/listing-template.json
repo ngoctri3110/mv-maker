@@ -1,0 +1,22 @@
+{
+  "voice": "TODO",
+  "place": {
+    "address": {"number": "TODO", "street": "TODO"},
+    "pin": "TODO",
+    "pinLabel": "TODO",
+    "areaName": "TODO",
+    "areaWards": ["TODO"],
+    "wardLabel": "TODO",
+    "pois": [{"match": "TODO", "label": "TODO", "icon": "park", "chip": "TODO"}]
+  },
+  "sections": [
+    {"kind": "hook", "kicker": "TODO", "title": "TODO", "lines": [{"text": "TODO"}]},
+    {"kind": "area3d", "kicker": "TODO", "title": "TODO", "lines": [{"text": "TODO"}]},
+    {"kind": "photo", "title": "TODO", "photo": "TODO", "lines": [{"text": "TODO"}]},
+    {"kind": "location", "title": "TODO", "lines": [{"text": "TODO"}]},
+    {"kind": "costs", "title": "TODO", "lines": [{"text": "TODO"}],
+     "rows": [{"icon": "bolt", "name": "TODO", "price": "TODO", "unit": "TODO", "at": 0.5}]},
+    {"kind": "end", "title": "TODO", "lines": [{"text": "TODO"}],
+     "cta": {"title": "TODO", "address": "TODO"}}
+  ]
+}

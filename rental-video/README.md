@@ -15,8 +15,11 @@ What a video can contain (section `kind` in listing.json):
   listing, shorter (`city3d/template.html`, `scripts/city3d.py`; distances from the OSRM demo server, district outlines
   in `assets/city/hcm_districts.json` from OSM historic boundaries, refreshed by `scripts/fetch_city.py`).
 
-The 3D sections are rendered as silent clips during `build` (one HyperFrames worker: more workers give blank WebGL
-frames) and played inside the Remotion video. They re-render only when their scene or length changes.
+The 3D sections render as silent clips during `build`. The inline renderer reuses MV Maker's
+local Three.js and Playwright packages when installed. Run `npm ci --prefix skills/mv-maker/motion --ignore-scripts`
+from the repository root and set `CHROME_PATH` if Chrome or Edge is not detected.
+Only the repository templates and JSON data are loaded. Without the motion packages, the
+original single-worker HyperFrames path remains available. The standalone 3D tour still uses HyperFrames.
 
 ## Use
 
@@ -26,10 +29,21 @@ python make.py new|locate|osm|tts|check|retake|build|sheet|render <slug>
 python make.py area3d <slug> [--render]      # standalone 3D diorama cut
 ```
 
-`SKILL.md` is the agent workflow (Vietnamese). `listings/` holds two worked examples (photos, voice and renders are
-not committed).
+`SKILL.md` is the agent workflow (Vietnamese). `new` copies the blank
+`listing-template.json`. Keep all filled listings and media in Video Studio.
 
-Machine paths are environment variables: `VIENEU_PY`, `WHISPER_PY`, `FFMPEG_DIR`. Background music is not
-included: put a WAV at `assets/audio/music.wav`.
+For Video Studio, pass the absolute episode directory instead of the slug. Use the
+MV Maker launcher to get it with `episode path <channel> [topic] <episode>`. Put
+`listing.json` and `img/` directly in the episode and the WAV files in the channel's
+`assets/audio/`. The shared renderer writes to the episode's own `build/` and `out/`.
+Keep the original exports separately before rendering a revision. For a new listing,
+use `python rental-video/make.py new "<absolute-episode-directory>"` from the repository
+root, then fill in the blank fields locally. Provide the WAV effects used by the chosen
+sections (`click.wav`, `pop.wav`, `ding.wav`, `whoosh.wav`). Do not commit channel assets,
+completed JSON files, generated workspaces or renders.
+
+The voice worker reuses the local or shared VieNeu interpreter registered with MV Maker.
+Machine overrides are environment variables: `VIENEU_PY`, `WHISPER_PY`, `FFMPEG_DIR`. Background music is not
+included: supply your own licensed `music.wav` and sound effects in `assets/audio/`.
 
 Map data © OpenStreetMap contributors (ODbL).

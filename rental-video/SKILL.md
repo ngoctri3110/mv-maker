@@ -1,17 +1,21 @@
 ---
 name: video-phong-tro
-description: "Làm video dọc 9:16 (TikTok/Reels/Shorts) giới thiệu phòng trọ, nhà, căn hộ cho thuê kiểu bản đồ minh họa: bản đồ OSM thật zoom vào địa chỉ, các mốc gần đó, ảnh phòng có chú thích nội thất, bảng chi phí, giọng đọc VieNeu và phụ đề karaoke. Dùng khi người dùng gửi ảnh phòng + địa chỉ/kịch bản và muốn clip giới thiệu nhà/phòng cho thuê, video đăng tin, hoặc nhắc tới listing-video / phong-tro-govap."
+description: "Làm video dọc 9:16 (TikTok/Reels/Shorts) giới thiệu phòng trọ, nhà, căn hộ cho thuê kiểu bản đồ minh họa: bản đồ OSM thật zoom vào địa chỉ, các mốc gần đó, ảnh phòng có chú thích nội thất, bảng chi phí, giọng đọc VieNeu và phụ đề karaoke. Dùng khi người dùng gửi ảnh phòng + địa chỉ/kịch bản và muốn clip giới thiệu nhà/phòng cho thuê, video đăng tin, hoặc nhắc tới listing-video."
 ---
 
 # Video giới thiệu phòng cho thuê (bản đồ + ảnh + giọng VieNeu)
 
-`BASE = D:/2027/ytbclaude/listing-video`. Gọi `python D:/2027/ytbclaude/listing-video/make.py <lệnh> <slug>` từ bất kỳ đâu.
-Không cần `cd` hay `PYTHONUTF8`. Dưới đây `make.py` là viết tắt của đường dẫn đầy đủ đó.
+Dùng thư mục rental-video của bản MV Maker dùng chung. Với Video Studio, lấy đường dẫn tuyệt đối
+bằng lệnh `mv episode path <kênh> [chủ-đề] <tập>` của MV Maker rồi truyền đường dẫn có dấu nháy
+thay cho <slug> khi gọi `python rental-video/make.py`. Nhạc và hiệu ứng nằm trong assets/audio/
+của kênh. Không chạy `mv new` trong tập đã có listing.json.
 
-Mỗi căn là một thư mục `listings/<slug>/` gồm `listing.json` và `img/*.jpg`. Lệnh `python make.py` lo hết phần còn lại:
-lấy dữ liệu OSM, tạo giọng, canh thời gian, dựng hình, chuẩn hóa âm lượng. Video ra tại `listings/<slug>/out/<slug>.mp4`.
+Với tin mới, lấy thư mục từ `mv topic new <kênh> <chủ-đề>` rồi thêm `episodes/<mã-tập>`.
+Chạy `python rental-video/make.py new "<đường-dẫn-tuyệt-đối-của-tập>"` từ gốc repo.
+Các lệnh sau dùng cùng đường dẫn thay cho <slug>. Mỗi tập có `listing.json`, `img/`,
+`build/` và `out/`. Tên ngắn <slug> chỉ dành cho bố cục cũ `listings/<slug>/`.
 
-Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`. Đọc file này trước khi viết căn mới.
+Dùng `listing-template.json` làm mẫu trống. Đặt dữ liệu riêng trong Video Studio.
 
 ## Tiết kiệm token (quan trọng)
 
@@ -28,9 +32,9 @@ Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`.
    - kịch bản, hoặc danh sách: nội thất, tiện ích, chi phí, lời kêu gọi.
    - Không bịa giá thuê hay số điện thoại. Không có thì không đưa vào video.
 2. `make.py new <slug>`: tạo `listing.json` có sẵn cấu trúc đoạn của mẫu, mọi chữ riêng của căn là `"TODO"`.
-   - Lệnh build từ chối chạy khi còn `TODO`, nên không lọt địa chỉ hay giá của căn Gò Vấp.
+   - Lệnh build từ chối chạy khi còn `TODO`, hãy điền dữ liệu đã xác nhận.
    - Bỏ đoạn nào không cần.
-   - Chép ảnh vào `listings/<slug>/img/` và đặt tên ngắn: `1.jpg`, `2.jpg`...
+   - Chép ảnh vào `img/` của tập và đặt tên ngắn: `1.jpg`, `2.jpg`...
 3. `make.py locate <slug>`: tìm `place.address` trong OSM rồi in tọa độ. Chép vào `place.pin`. Không thấy thì hỏi người dùng tọa độ (Google Maps, nhấn giữ). Không dùng dịch vụ geocode khác.
 4. `make.py osm <slug>`: tải OSM quanh ghim (một lần, có cache) và in ra:
    - các phường quanh đó (dấu `*` là phường chứa ghim);
@@ -50,7 +54,7 @@ Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`.
    - Lệnh chỉ cần `osm`, không cần giọng. Xem **một ảnh** `build/area3d_sheet.jpg`.
    - `make.py area3d <slug> --render` ghi `out/<slug>-3d.mp4`, khoảng 30–35 s, 1 phút render, rồi tự kiểm tra từng khung và chuẩn hóa âm lượng.
 10. **Lồng 3D vào video chính**: thêm một section `{"kind": "area3d", ...}` (kicker, title, lines, chips).
-   - `build` tự render cảnh 3D nhanh (nhà -> 3-4 tiện ích gần nhất -> toàn cảnh) đúng độ dài giọng của section vào `build/public/area3d.mp4`, không tiếng; chỉ render lại khi cảnh đổi.
+   - `build` tự render cảnh 3D nhanh (nhà -> 3-4 tiện ích gần nhất -> toàn cảnh) theo độ dài giọng của section vào `build/public/clipN.mp4`, không tiếng; chỉ render lại khi cảnh đổi.
    - Ghi `place.approx: true` khi địa chỉ chỉ là khu vực (nhãn ghi "khoảng X km"). `area3d.homeTitle` đặt tên trên nhà.
    - Section `end` cần 2 dòng: dòng đầu hiện ảnh, dòng cuối hiện bản đồ + CTA.
 11. **Bản đồ khối TP.HCM (so sánh quãng đường)**: section `{"kind": "city3d", "mode": "far"|"near", "beats": {...}}` + khối `city` ở cấp listing:
@@ -67,7 +71,7 @@ Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`.
   - `pin` [lat, lon], `address` {number, street};
   - `pinLabel`: nhãn trên ghim;
   - `areaName`, `areaWards`: các phường mới hợp thành quận cũ, tên đúng như lệnh `osm` in ra;
-  - `wardLabel`: sau sáp nhập 2025 viết tên phường mới, phường cũ để trong ngoặc, ví dụ "P. An Nhơn (P.5 cũ)";
+  - `wardLabel`: dùng tên phường đã xác minh, có thể thêm tên cũ trong ngoặc.
   - `near` {match, label, icon}: mốc sát bên, không bắt buộc;
   - `pois` [{match | kind, icon, label, chip}]: nên dùng `match` = một phần tên OSM. `kind` một mình sẽ lấy mốc gần nhất cùng loại, có thể sai nhãn.
   - Sau khi build, xem dòng `poi 'nhãn' = OSM 'tên'` để chắc nhãn đúng chỗ.
@@ -105,4 +109,4 @@ Mẫu đầy đủ, đã ra video thật: `listings/govap-416-dqh/listing.json`.
 - Bản 3D: trang là `area3d/template.html` (Three.js, chạy bằng HyperFrames), bố cục và thời gian nằm ở `scripts/area3d.py`.
   - Thêm mô hình mới: viết một hàm `makeX()` trong template, rồi thêm vào `MODEL` trong area3d.py.
   - Render luôn chạy 1 worker: chạy nhiều worker sẽ ra khung trắng.
-- Thêm loại cảnh hay hiệu ứng mới: sửa `src/Video.tsx` và `make.py`, rồi chạy lại `listings/govap-416-dqh` (`go` rồi xem sheet) để chắc mẫu cũ không hỏng.
+- Thêm loại cảnh hay hiệu ứng mới: sửa `src/Video.tsx` và `make.py`, rồi chạy kiểm thử bằng dữ liệu giả lập.

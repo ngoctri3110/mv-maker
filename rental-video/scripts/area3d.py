@@ -296,10 +296,9 @@ def prepare(lst, d, m, errors, inline=None, out=None):
     for f in ("hyperframes.json", "package.json"):
         shutil.copy(TEMPLATE / f, out / f)
     (out / "meta.json").write_text(json.dumps({"id": f"{lst.slug}-3d", "name": f"{lst.slug}-3d"}, indent=2), encoding="utf-8")
-    for f in ("music.wav", "whoosh.wav"):
-        src = ROOT / "assets" / "audio" / f
-        if not (out / "assets" / f).exists():
-            shutil.copy(src, out / "assets" / f)
+    if not inline:
+        for f in ("music.wav", "whoosh.wav"):
+            shutil.copy2(lst.audio_assets / f, out / "assets" / f)
     (out / "assets" / "area.js").write_text("window.AREA = " + json.dumps(area, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     (out / "assets" / "show.js").write_text("window.SHOW = " + json.dumps(show, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 
@@ -355,17 +354,21 @@ def frame_spikes(mp4, ffmpeg):
                         "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-"],
                        capture_output=True, text=True)
     v = [float(x.split("=")[1]) for x in r.stdout.splitlines() if "YAVG" in x]
-    bad = [i for i in range(1, len(v) - 1) if abs(v[i] - (v[i - 1] + v[i + 1]) / 2) > 25]
+    # A lost WebGL context can leave a whole clip black, including both endpoints.
+    bad = [i for i, y in enumerate(v) if y <= 17 or y >= 234 or
+           (0 < i < len(v) - 1 and abs(y - (v[i - 1] + v[i + 1]) / 2) > 25)]
     return bad, len(v)
 
 
-def render(out, mp4, ffmpeg):
+def render(out, mp4, ffmpeg, strict=False):
     # one worker: with several, some Chrome workers capture a frame before WebGL has drawn it
     r = hf(out, "render", "--workers", "1", "-o", str(mp4))
     if r.returncode or not mp4.exists():
         print(r.stdout[-2000:], r.stderr[-2000:])
         raise SystemExit("ERROR: area3d render failed")
     bad, n = frame_spikes(mp4, ffmpeg)
+    if strict and (not n or bad):
+        raise SystemExit(f"Invalid 3D clip: {n} frames, blank or flashing frames at {bad[:8]}")
     if bad:
         print(f"PROBLEM: {len(bad)} of {n} frames look blank (first: {bad[:8]}) - render again")
     else:

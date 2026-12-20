@@ -93,9 +93,12 @@ mv episode path room-tours go-vap 001-balcony
   On resume, use `episode path` and pass its output as the quoted project argument to
   `mv status` and subsequent commands.
 
-If a specialized workflow already manages its own data, link to that location from the
-index and use its own commands. For example, the rental-video tool uses
-`listings/<slug>/listing.json` and `make.py`. Do not run `mv new` inside a listing.
+For a rental listing, create the channel or topic first. Use its printed directory and
+append `episodes/<slug>`. From the full checkout run
+`python rental-video/make.py new "<absolute-episode-directory>"` for a blank template.
+Keep the filled listing, photos and renders inside that episode. Link it from the channel
+index. Use `mv episode path` to find it later and `make.py` for listing operations.
+Do not run `mv new` inside a listing. For an existing storyboard, use `mv status` as usual.
 
 ## Preserve finished work
 

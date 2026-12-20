@@ -1,7 +1,7 @@
 """Listing video pipeline: listing.json + photos -> 9:16 map-explainer MP4.
 
 Usage (any Python 3.10+, from this folder):
-  python make.py new      <slug>            start listings/<slug>/ from the example
+  python make.py new      <slug>            start listings/<slug>/ from the blank template
   python make.py locate   <slug>            find place.address {number, street} in OSM, print the pin
   python make.py osm      <slug> [--force]  fetch OSM around the pin, print wards + POI candidates
   python make.py tts      <slug>            VieNeu voice for every line (keeps wavs whose text is unchanged)
@@ -30,10 +30,22 @@ import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-YT = ROOT.parent
-TTS_PY = Path(os.environ.get("VIENEU_PY", YT / "hai-nhan-vat" / "tts-venv" / "Scripts" / "python.exe"))
-WHISPER_PY = Path(os.environ.get("WHISPER_PY", "D:/2027/mv-maker/skills/mv-maker/.venv/Scripts/python.exe"))
-FFMPEG_DIR = Path(os.environ.get("FFMPEG_DIR", "D:/2026/ytdownload/ffmpeg/bin"))
+
+
+def voice_python():
+    if os.environ.get("VIENEU_PY"):
+        return Path(os.environ["VIENEU_PY"])
+    shared = Path(os.environ.get("MV_MAKER_HOME", Path.home() / ".mv-maker"))
+    for config in (ROOT.parent / "skills/mv-maker/runtime.json", shared / "resources.json"):
+        if config.is_file():
+            exe = json.loads(config.read_text(encoding="utf-8")).get("vieneu_python")
+            if exe and Path(exe).is_file():
+                return Path(exe)
+    return Path(sys.executable)
+
+
+WHISPER_PY = Path(os.environ.get("WHISPER_PY", sys.executable))
+FFMPEG_DIR = Path(os.environ.get("FFMPEG_DIR", str(Path(shutil.which("ffmpeg") or "ffmpeg").parent)))
 OVERPASS = "https://overpass-api.de/api/interpreter"
 CITY_BBOX = "10.35,106.35,11.20,107.05"  # Ho Chi Minh City, used only by `locate`
 
@@ -70,8 +82,16 @@ def die(msg):
 # ---------------------------------------------------------------- files
 class L:
     def __init__(self, slug):
-        self.slug = slug
-        self.dir = ROOT / "listings" / slug
+        path = Path(slug)
+        if not path.is_absolute() and (path.name != str(slug) or path.name in ("", "..")):
+            die("use a single listing slug or an absolute episode directory")
+        self.dir = ROOT / "listings" / path
+        self.slug = self.dir.name
+        self.audio_assets = ROOT / "assets" / "audio"
+        if path.is_absolute() and self.dir.parent.name == "episodes":
+            owner = self.dir.parent.parent
+            channel = owner.parent.parent if owner.parent.name == "topics" else owner
+            self.audio_assets = channel / "assets" / "audio"
         self.json = self.dir / "listing.json"
         self.img = self.dir / "img"
         self.build = self.dir / "build"
@@ -212,41 +232,13 @@ def kind_of(t):
 
 
 # ---------------------------------------------------------------- commands
-TODO_KEYS = {"text", "title", "kicker", "label", "chip", "pinLabel", "wardLabel", "areaName", "sub", "name", "price",
-             "unit", "match", "address", "number", "street"}
-
-
-def placeholders(x):
-    """The example listing with every place-specific string replaced by TODO (structure, icons and kinds kept)."""
-    if isinstance(x, dict):
-        out = {}
-        for k, v in x.items():
-            if k == "tts":
-                continue
-            if k == "pin":
-                out[k] = "TODO"
-            elif k == "areaWards":
-                out[k] = ["TODO"]
-            elif k == "at" and isinstance(v, str):
-                out[k] = "TODO"
-            elif k in TODO_KEYS and isinstance(v, str):
-                out[k] = "TODO"
-            else:
-                out[k] = placeholders(v)
-        return out
-    if isinstance(x, list):
-        return [placeholders(v) for v in x]
-    return x
-
-
 def cmd_new(lst: L):
     if lst.json.exists():
         die(f"{lst.json} already exists")
     lst.img.mkdir(parents=True, exist_ok=True)
-    ex = json.loads((ROOT / "listings" / "govap-416-dqh" / "listing.json").read_text(encoding="utf-8"))
-    lst.save(placeholders(ex))
+    shutil.copyfile(ROOT / "listing-template.json", lst.json)
     print(f"created {lst.dir}\n- put photos in {lst.img}\n- fill every TODO in listing.json"
-          " (filled example: listings/govap-416-dqh/listing.json); drop sections you do not need")
+          " and drop sections you do not need")
 
 
 def cmd_locate(lst: L):
@@ -262,7 +254,7 @@ out center;"""
         lat, lon = (e["lat"], e["lon"]) if e["type"] == "node" else (e["center"]["lat"], e["center"]["lon"])
         t = e.get("tags", {})
         print(f"{lat:.7f}, {lon:.7f}  {t.get('addr:housenumber')} {t.get('addr:street')}  {t.get('name', '')}")
-    print('-> put the right one into place.pin, e.g. "pin": [10.8338409, 106.6848937]')
+    print('-> put the right one into place.pin, e.g. "pin": [latitude, longitude]')
 
 
 def cmd_osm(lst: L, force=False):
@@ -347,7 +339,7 @@ def cmd_tts(lst: L):
         print(f"VieNeu: {len(jobs)} line(s)...")
         job = lst.build / "tts_jobs.json"
         job.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
-        r = subprocess.run([str(TTS_PY), str(ROOT / "scripts" / "tts_worker.py"), str(job)],
+        r = subprocess.run([str(voice_python()), str(ROOT / "scripts" / "tts_worker.py"), str(job)],
                            env={**os.environ, "PYTHONUTF8": "1"})
         if r.returncode:
             die("TTS failed")
@@ -411,7 +403,7 @@ def cmd_retake(lst: L, n_line: int, tries: int):
     tmp.mkdir(parents=True)
     jobs = [{"text": ln.get("tts") or ln["text"], "voice": d["voice"], "out": str(tmp / f"t{k}.wav")} for k in range(tries)]
     (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
-    subprocess.run([str(TTS_PY), str(ROOT / "scripts" / "tts_worker.py"), str(tmp / "jobs.json")], check=True)
+    subprocess.run([str(voice_python()), str(ROOT / "scripts" / "tts_worker.py"), str(tmp / "jobs.json")], check=True)
     files = ([cur] if cur.exists() else []) + [Path(j["out"]) for j in jobs]
     res = {Path(r["file"]).name if Path(r["file"]) != cur else "current": r["text"] for r in whisper(files)}
     best, best_r = "current", -1
@@ -771,10 +763,16 @@ def cmd_build(lst: L):
             loc_ev["hiEnd"] = total
 
     # ---- public dir (img, voice, audio) and photo sizes
+    required = {"music.wav", *(name + ".wav" for name, _, _ in sfx)}
+    missing_audio = sorted(f for f in required if not (lst.audio_assets / f).is_file())
+    if missing_audio:
+        die(f"missing audio in {lst.audio_assets}: {', '.join(missing_audio)}")
     lst.public.mkdir(parents=True, exist_ok=True)
-    for src, dst in ((ROOT / "assets" / "audio", lst.public / "audio"), (lst.img, lst.public / "img")):
+    for src, dst in ((lst.audio_assets, lst.public / "audio"), (lst.img, lst.public / "img")):
         dst.mkdir(exist_ok=True)
         for f in src.iterdir():
+            if src == lst.audio_assets and f.name not in required:
+                continue
             t = dst / f.name
             if f.is_file() and (not t.exists() or t.stat().st_mtime < f.stat().st_mtime):
                 shutil.copy2(f, t)
@@ -816,14 +814,28 @@ def clip3d(lst: L, d, m, i, s, dur):
     if errs:
         die(f"section {i + 1} ({s['kind']}): " + "; ".join(errs))
     files = [f for f in ("index.html", "assets/show.js", "assets/area.js") if (out / f).exists()]
-    h = hashlib.sha1(b"".join((out / f).read_bytes() for f in files)).hexdigest()
+    motion = ROOT.parent / "skills" / "mv-maker" / "motion"
+    inline = ROOT / "scripts" / "inline.mjs"
+    local = all((motion / "node_modules" / name / "package.json").is_file()
+                for name in ("three", "playwright-core"))
+    renderer = inline.read_bytes() + (motion / "package-lock.json").read_bytes() if local else area3d.HF.encode()
+    h = hashlib.sha256(renderer + b"".join((out / f).read_bytes() for f in files)).hexdigest()
     mp4, stamp = lst.public / f"clip{i + 1}.mp4", out / ".rendered"
     if mp4.exists() and stamp.exists() and stamp.read_text() == h:
         print(f"clip{i + 1} ({s['kind']}): unchanged")
         return
     print(f"clip{i + 1} ({s['kind']}): rendering {dur:.1f} s (1 worker, a few minutes)...")
     tmp = lst.build / f"clip{i + 1}_render.mp4"
-    area3d.render(out, tmp, str(FFMPEG_DIR / "ffmpeg"))
+    if local:
+        ffmpeg = str(FFMPEG_DIR / "ffmpeg")
+        subprocess.run(["node", str(inline), s["kind"], str(out),
+                        str(tmp), ffmpeg], check=True)
+        spikes, count = area3d.frame_spikes(tmp, ffmpeg)
+        if spikes or abs(count - round(dur * FPS)) > 1:
+            die(f"check clip {i + 1}: {count} frames, brightness spikes at {spikes[:8]}")
+        print(f"{count} frames checked")
+    else:
+        area3d.render(out, tmp, str(FFMPEG_DIR / "ffmpeg"), strict=True)
     shutil.copy(tmp, mp4)
     stamp.write_text(h)
 

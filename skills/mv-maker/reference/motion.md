@@ -88,7 +88,7 @@ mv explain projects/story 2d-long-form/videos/episode/story.json --audio voice.w
 mv explain projects/tech episode/timing.json --style swiss-grid
 mv explain projects/science episode/script.json --timing src/episodes/example/timing.json --audio-dir public
 mv explain projects/reel reel/film.json --audio mix.wav --format 9:16
-mv explain projects/area rental-video/listings/govap-416-dqh/listing.json
+mv explain projects/area "<episode>/listing.json"
 ```
 
 Override companions with `--timing`, `--beats` or `--lyrics`. A lyric file has `lines` with `text`,
