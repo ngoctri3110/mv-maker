@@ -19,5 +19,6 @@ link() {
 [ "$ONLY" = "all" ] || [ "$ONLY" = "claude" ] && link "$HOME/.claude/skills/mv-maker"
 [ "$ONLY" = "all" ] || [ "$ONLY" = "codex" ] && link "$HOME/.agents/skills/mv-maker"
 chmod +x "$SRC/mv" "$SRC/setup.sh" 2>/dev/null || true
-"$SRC/mv" --help >/dev/null
+"$SRC/mv" workspace show
+echo '[mv] To remember a different video folder, run the launcher with: workspace set "<directory>"'
 echo "[mv] Done. Restart Claude Code / Codex, or run: $SRC/mv demo story"

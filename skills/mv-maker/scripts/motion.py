@@ -14,6 +14,8 @@ import tempfile
 import threading
 
 import yaml
+
+import workspace
 import explainer_catalog as EC
 
 ROOT = Path(__file__).resolve().parents[1] / "motion"
@@ -163,7 +165,8 @@ def styles(a):
     gallery = a.action == "gallery"
     if not gallery and a.target not in STYLES:
         raise ValueError("mv styles preview <style> (mv styles list)")
-    out = Path(a.out or ("projects/motion-gallery/index.html" if gallery else f"projects/motion-gallery/{a.target}.mp4"))
+    default = "index.html" if gallery else f"{a.target}-{a.format.replace(':', 'x')}.mp4"
+    out = Path(a.out) if a.out else workspace.location()[0] / "previews" / "local" / default
     if out.suffix.lower() != (".html" if gallery else ".mp4") or out.exists() and not a.force:
         raise ValueError("choose a new output (.html for gallery, .mp4 for preview) or use --force")
     out.parent.mkdir(exist_ok=True, parents=True)

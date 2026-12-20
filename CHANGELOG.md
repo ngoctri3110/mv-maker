@@ -4,6 +4,11 @@
 
 ### Added
 
+- A persistent per-user video workspace, channel and topic folders, and indexed episodes.
+  Use `mv workspace show` to locate the library and `mv workspace set <directory>` to remember it.
+  Motion episodes use `mv episode explain` directly. Both explainer commands support `--check`
+  to inspect resolved templates before creating a project. Previews now live under the workspace.
+
 - Disk usage reports, preview-first cache cleanup and verified, deduplicated demo archives.
   `mv doctor --share-runtime` registers an existing Python and portable tools for other checkouts.
   `mv demo all --force --temporary` keeps review strips and releases test media.

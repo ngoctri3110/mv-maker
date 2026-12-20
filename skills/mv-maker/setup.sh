@@ -23,8 +23,10 @@ done
 if [ "$SCOPE" = "shared" ]; then VENV="${MV_MAKER_HOME:-$HOME/.mv-maker}/venv"; else VENV=.venv; fi
 [ -d "$VENV" ] || { mkdir -p "$(dirname "$VENV")"; "$PY" -m venv "$VENV"; }
 if [ -x "$VENV/bin/python" ]; then VPY="$VENV/bin/python"; else VPY="$VENV/Scripts/python.exe"; fi
+: > "$VENV/.mv-installing"
 "$VPY" -m pip install --upgrade pip -q
 "$VPY" -m pip install -r requirements.txt -q
+rm -f "$VENV/.mv-installing"
 [ "$SCOPE" = "shared" ] && printf '%s' "$(cd "$(dirname "$VPY")" && pwd)/$(basename "$VPY")" > runtime.txt
 if ! "$VPY" scripts/mv.py fonts; then
   echo "[mv] WARNING: font pack download failed; install later with: mv fonts" >&2

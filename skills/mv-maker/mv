@@ -9,10 +9,12 @@ RT=""
 [ -f "$D/runtime.txt" ] && RT="$(head -n1 "$D/runtime.txt" | tr -d '\r')"
 REGISTERED=""
 [ -f "$BASE/runtime.txt" ] && REGISTERED="$(head -n1 "$BASE/runtime.txt" | tr -d '\r')"
-PY="$(pick "$MV_PYTHON" "$RT" "$D/.venv/bin/python" "$D/.venv/Scripts/python.exe" "$REGISTERED" "$SHARED/bin/python" "$SHARED/Scripts/python.exe")"
+LOCAL="$(pick "$D/.venv/bin/python" "$D/.venv/Scripts/python.exe")"
+if [ -f "$D/.venv/.mv-installing" ]; then LOCAL=""; fi
+PY="$(pick "$MV_PYTHON" "$RT" "$LOCAL" "$REGISTERED" "$SHARED/bin/python" "$SHARED/Scripts/python.exe")"
 if [ -z "$PY" ]; then
-  echo "[mv] first run - installing dependencies into this skill folder (see: mv doctor --use-shared to share one runtime)..."
-  sh "$D/setup.sh" || exit 1
+  echo "[mv] first run - installing dependencies into this skill folder (see: mv doctor --use-shared to share one runtime)..." >&2
+  sh "$D/setup.sh" >&2 || exit 1
   PY="$(pick "$D/.venv/bin/python" "$D/.venv/Scripts/python.exe")"
 fi
 exec "$PY" "$D/scripts/mv.py" "$@"

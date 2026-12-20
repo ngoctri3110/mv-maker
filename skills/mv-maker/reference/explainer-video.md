@@ -6,6 +6,22 @@ These are additional to the eight local styles. Use the full checkout including
 `vendor/explainer-video`. The integration uses the same local Node, Chromium, Three.js and FFmpeg
 setup as [motion scenes](motion.md). No external server or API is needed for the animations.
 
+## Short path for one video
+
+Start with a named ID or `mv styles recommend "<topic>" --provider explainer`.
+Keep the `explainer:` prefix. Some bare names are legacy aliases for different local
+designs. Check the corresponding `styles/<id>/STYLE.md` under the vendor folder.
+A gallery is optional. Reuse existing previews when format and source match.
+Use `mv workspace show` to locate the preview directory. The examples below use explicit
+demo paths. For user work substitute the path returned by `mv workspace path <slug>`.
+
+Run `mv explain "<project>" "<config>" --check` before creating the project. For a channel,
+use `mv episode explain <channel> [topic] <episode> "<config>" --check` instead. This
+resolves styles and validates the script without synthesizing audio or running a browser.
+Check the original/adapt mode and source ranges. Repeat with the same options without
+`--check` to create the project. Inspect the actual proxy with the user's text and framing.
+An original template preview alone cannot validate an adapted scene.
+
 ## Find a template
 
 Run from the repository root. Substitute `skills/mv-maker/mv` or `skills\mv-maker\mv.cmd` for `mv`.
@@ -21,7 +37,7 @@ mv styles preview explainer:llm-transformer-3d --format 9:16 --duration 6
 mv styles recommend "neural network attention" --provider explainer
 ```
 
-Open `projects/explainer/gallery-all.html` in Chrome or Edge. Search by ID or subject, filter by
+Open `<workspace>/previews/explainer/gallery-all.html` in Chrome or Edge. Search by ID or subject, filter by
 collection, click a poster to play the original scene and use the player's timeline, aspect switch
 and safe-zone guide. Only the open preview runs. Copy a command for a silent MP4 at 24 fps.
 Preview uses the template's duration unless `--duration` retimes it. Use `--out` for a different

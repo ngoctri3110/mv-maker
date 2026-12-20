@@ -17,6 +17,7 @@ foreach ($t in $targets) {
     New-Item -ItemType Junction -Path $t -Target $src | Out-Null
     Write-Host "[mv] linked $t -> $src"
 }
-& (Join-Path $src "mv.cmd") --help | Out-Null
+& (Join-Path $src "mv.cmd") workspace show
 if ($LASTEXITCODE -ne 0) { throw "MV Maker runtime check failed" }
+Write-Host '[mv] To remember a different video folder, run the launcher with: workspace set "<directory>"'
 Write-Host "`n[mv] Done. Restart Claude Code / Codex, then ask: 'make a lyric video from my poster' or run: $src\mv.cmd demo story"

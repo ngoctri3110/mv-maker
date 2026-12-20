@@ -16,6 +16,8 @@ skills/mv-maker/motion/node_modules/
 
 # user work: audio, footage, renders
 projects/
+# Local studio if explicitly placed inside the checkout
+/Video Studio/
 
 # local agent wiring (install.ps1 / install.sh create links in the home folder instead)
 .claude/

@@ -10,9 +10,9 @@ From the repository root with Node 20+, Chrome/Edge, Python dependencies and FFm
 if detection fails. The renderer loads its own JS modules, Three.js and optional Be Vietnam Pro font from disk.
 The browser receives a JSON description. Project HTML and JS are never executed.
 
-Use the usual launcher for `mv`. On Windows, substitute `skills\mv-maker\mv.cmd`.
+Use the usual launcher for `mv`. Replace demo paths with `mv workspace path <slug>` output for user work. On Windows, substitute `skills\mv-maker\mv.cmd`.
 
-For the 132 additional templates, use `mv styles gallery --provider explainer` and the
+For the 132 additional templates, use `mv styles recommend "<topic>" --provider explainer` and the
 [Explainer library guide](explainer-video.md). The plain commands below use the eight local designs.
 
 ```sh
@@ -26,7 +26,7 @@ mv render projects/network --mode proxy --format 16:9
 mv render projects/network --mode proxy --format 9:16
 ```
 
-The self-contained gallery shows two stills per style in `projects/motion-gallery/index.html`.
+The self-contained gallery shows two stills per style in `<workspace>/previews/local/index.html`.
 A preview is a silent four-second MP4. Use `--out` to change the path, `--force` to replace it.
 Recommendations use tempo, genre and lyric availability. They never change the project.
 

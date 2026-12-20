@@ -4,11 +4,12 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
 
 ## Using it (any agent: Codex, Claude Code, others)
 - The skill lives in `skills/mv-maker/`. When the user asks for a music video, lyric video, fan edit,
-  "video lyric", or to cut clips to a song, **read `skills/mv-maker/SKILL.md` and follow its workflow**
+  "video lyric", an explainer, motion graphics, channel setup, episode management or cuts to a song, **read `skills/mv-maker/SKILL.md` and follow its workflow**
   (it has two approval gates - do not skip them).
 - Run the tool with `skills/mv-maker/mv <cmd>` (macOS/Linux/Git-Bash) or `skills\mv-maker\mv.cmd <cmd>` (Windows).
   The first run installs Python deps into `skills/mv-maker/.venv`; Python 3.10+ is required. FFmpeg is required for analysis/rendering and `mv doctor` reports it when absent.
-- User projects go in `projects/<slug>/` (git-ignored).
+- Use `mv workspace show` and `mv workspace path <slug>` for new one-offs. For channels, topics and series, follow
+  [the workspace guide](skills/mv-maker/reference/workspaces.md) and preserve existing project locations.
 - Smoke test: `skills/mv-maker/mv demo story`.
 
 ## Developing it

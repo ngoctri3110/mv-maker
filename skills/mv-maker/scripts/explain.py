@@ -194,6 +194,9 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         group = collection or row.get("collection") or data.get("collection")
         default = "explainer:auto" if group else ("system-flow" if opts.get("items") else "swiss-grid")
         key = style or row.get("style") or data.get("style") or default
+        if isinstance(key, str) and key in motion.ALIASES:
+            print(f"[mv] WARN scene {i+1}: {key} selects local {motion.ALIASES[key]}. "
+                  f"Use explainer:{key} for the original template.")
         if key == "explainer:auto":
             topic = " ".join([opts["title"], narration, str(row.get("detail", "")), str(row.get("topic", ""))])
             key = catalog.rank(topic, group, previous)[0]
@@ -201,6 +204,9 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         opts["style"] = key
         if str(key).startswith(catalog.PREFIX):
             opts.update({k: row[k] for k in catalog.CONTROLS if k in row})
+        elif catalog.CONTROLS.intersection(row):
+            raise ValueError(f"scene {i+1}: {key} is local. Use an explainer:<id> for "
+                             + ", ".join(sorted(catalog.CONTROLS.intersection(row))))
         elif style and style != "metric-poster":
             opts.pop("values", None)
         if lyrics and is_film:
@@ -210,7 +216,10 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         if "react" in data:
             opts.setdefault("react", data["react"])
         sid = f"M{i+1:03d}"
-        sb["sources"][sid] = {"motion": motion.normalize(opts)}
+        try:
+            sb["sources"][sid] = {"motion": motion.normalize(opts)}
+        except ValueError as exc:
+            raise ValueError(f"scene {i+1} ({key}): {exc}") from exc
         shot = dict(id=sid, start=clock, end=end, layers=[dict(src=sid)])
         if narration or row.get("title"):
             shot["tts"] = narration or str(row["title"])
@@ -286,6 +295,17 @@ def create(a):
                                                   collection=getattr(a, "collection", None))
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid explainer input ({exc}); see reference/motion.md") from exc
+    if getattr(a, "check", False):
+        print(f"[mv] {sb['format']} | {len(sb['shots'])} scenes | {sb['shots'][-1]['end']:.2f}s"
+              + (" (estimated)" if estimated or use_tts else ""))
+        for sid, src in list(sb["sources"].items())[:12]:
+            opts = src["motion"]
+            print(f"{sid} {opts['style']} {opts.get('mode', 'local')} "
+                  f"source={opts.get('source_range', 'full')}")
+        if len(sb["shots"]) > 12:
+            print(f"... {len(sb['shots']) - 12} more scenes validated")
+        print("[mv] Plan only. Audio, browser and rendered frames have not been checked.")
+        return
     root.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
         stage = Path(tmp)

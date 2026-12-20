@@ -130,6 +130,8 @@ TOPICS = {
     "macbook-3d-showcase": "product|san pham|ra mat|laptop|macbook",
     "magnates-corkboard": "crime|case file|investigation|dieu tra|vu an",
     "3d-globe-network": "global|globe|world map|ban do the gioi|toan cau",
+    "spotlight-map-flyover": "map flyover|ban do|flyover|logistics|van chuyen",
+    "heritage-architecture-walk": "kien truc co|kien truc 3d|toa nha|heritage architecture|architecture tour",
     "metro-line-growth": "metro|tau dien|subway",
     "wealth-compounding": "compound interest|lai kep|dau tu|investment",
     "nasa-cosmos-sim": "space|vu tru|planet|hanh tinh|solar system",

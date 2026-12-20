@@ -1,31 +1,55 @@
 ---
 name: mv-maker
-description: Turn a song (audio + lyrics + the user's scene ideas, or just a cover/poster image) into a music video or lyric video for TikTok/Reels/Shorts/YouTube - beat/lyric analysis, lyric timing, technique proposals from the song's meaning, storyboard for approval, sourcing clips from YouTube/TikTok, and FFmpeg rendering with soft split-screens, overlays, film looks, beat-synced effects, animated lyric styles (karaoke, kinetic stack, neon, scrolling) and poster-player lyric videos. Use when the user wants a music video, lyric video, fan edit, a lyric video from a poster/cover image, or to cut clips to a song - in any language.
+description: Create music videos, lyric and poster videos, fan edits, beat-synced clips, 2D or 3D explainers and narrated motion graphics. Use for MV Maker workspace setup, video channels, topics, episodes, Explainer Video templates, storyboards and rendering in any language.
 ---
 
 # MV Maker
 
-For motion graphics, 2D or 3D explainers, technical or AI walkthroughs, and ytbclaude scripts, read
-[`reference/motion.md`](reference/motion.md). Use `mv styles gallery` to compare layouts and
-`mv explain <project> <config>` for an editable timeline. Start from the script and supplied narration,
-a silent timeline or local Vietnamese speech. When VieNeu narration is requested, read
-[`reference/vieneu.md`](reference/vieneu.md), check `mv voices`, then add `--tts` to `mv explain`.
-Use `mv tts <project>` after editing shot narration. Skip song analysis for silent or speech-timed
-projects. Preserve the approval gates below.
-For factual content, check the claims and mark any illustrative numbers before requesting approval.
+**Tool.** `SKILL_DIR` is this file's directory (`${CLAUDE_SKILL_DIR}` when available).
+Use the absolute launcher path, `SKILL_DIR/mv` or `SKILL_DIR\mv.cmd` on Windows, shown as `mv`.
+Quote paths. First launch bootstraps Python dependencies and fonts (Python 3.10+).
+FFmpeg is required for analysis and rendering.
 
-For original Explainer Video animations, read [`reference/explainer-video.md`](reference/explainer-video.md).
-Use `mv styles list --provider explainer` or `mv styles gallery --collection ai-dev`. Choose an
-explicit `explainer:<id>` or use `explainer:auto` in a script, review the concrete choices and
-inspect the relevant source windows. Keep the template credits with the export.
+## Start or resume
 
-Storyboard-driven pipeline. **`storyboard.yaml` is the contract**: the human approves it, the renderer executes it.
-Never download footage or render a final before the storyboard is approved.
+- On first use in a session for project work, run `mv workspace show`. For a new project
+  with the default location and no stated preference, offer the displayed folder or a custom
+  directory once. Save the choice with `mv workspace set "<directory>"` (including an accepted
+  default). Reuse saved or environment settings. Respect explicit project paths. Never move work
+  or change preferences just to resume, answer a question or inspect a template.
+- For channels, read [workspaces.md](reference/workspaces.md). Read only the selected
+  CHANNEL.md and TOPIC.md as context. For organization alone, stop after setup.
+  For one-offs use `mv workspace path <slug>`. For existing episodes use
+  `mv episode path <channel> [topic] <episode>`. Run `mv status "<p>"` before editing.
+  Never reinitialize an existing project or infer approval from files on disk.
+- Follow the machine check below. Confirm missing essentials only: audience, aspect, length,
+  audio, required footage and reference or template. Record choices in the project.
+  For music episodes use `mv episode new <channel> [topic] <episode>` instead of `mv new`.
+  For explainers use the route below in place of steps 1–3.
 
-**Tool.** `SKILL_DIR` = the folder of this SKILL.md (in Claude Code: `${CLAUDE_SKILL_DIR}`). Run `SKILL_DIR/mv <cmd>`
-(macOS/Linux/Git-Bash) or `SKILL_DIR\mv.cmd <cmd>` (Windows) - below, `mv`. First run installs Python deps + fonts into
-`SKILL_DIR/.venv` (Python 3.10+; FFmpeg required for analysis/rendering - `mv doctor` reports it). Projects:
-`projects/<slug>/`. "Does it work?" → `mv demo story` (or `all`: synthetic media only).
+## Explainers and narrated motion
+
+1. Read [motion.md](reference/motion.md). For the Explainer Video library, read
+   [explainer-video.md](reference/explainer-video.md). Check the installation includes
+   `vendor/explainer-video`. For local Vietnamese speech consult [vieneu.md](reference/vieneu.md)
+   and check `mv voices` before adding `--tts`.
+2. Honor a requested template by exact `explainer:<id>`. Otherwise shortlist with
+   `mv styles recommend "<topic>" --provider explainer`. Compare up to three plausible
+   candidates. Read only relevant STYLE.md files. Use a gallery when requested or useful.
+   Check one `mv styles preview explainer:<id> --format <aspect> --duration 3` for visual fit.
+   Use `original` for native art and labels, `adapt` for custom overlays. Verify facts and imagery.
+   Changing labels cannot relocate a map or rebuild a specific building. If no style fits,
+   explain the gap and offer a suitable footage or custom scene approach.
+3. Keep the input script outside the new destination. Run `mv explain "<p>" "<config>" --check`
+   or `mv episode explain <channel> [topic] <episode> "<config>" --check` with the intended options.
+   Resolve style, mode, source window and aspect mismatches before removing `--check`.
+   Skip `mv new` and `episode new` here. Both populate the required empty destination.
+4. Continue at step 4. Inspect proxy frames at the intended aspect including opening,
+   peak motion, labels and closing. Compare with the brief, fix affected scenes and preserve
+   credits. For repeated failures, isolate one scene before retrying full renders.
+
+**Approval gates.** Show storyboard and proxy for approval. Present selected footage and licenses
+for approval before downloading. Never fetch footage or render a final before storyboard approval.
 
 **Work lean** (same quality, far fewer tokens):
 - For disk reporting and cleanup, read [storage.md](reference/storage.md). Preview with `mv clean <project>`
@@ -58,7 +82,7 @@ Lyrics stay exactly as sung; pick fonts that cover the lyric language. `look_for
 **0. Machine check → GATE 0** (first use on a machine): `mv doctor`, report briefly, ask before installing anything -
 details and the duplicate-install check in `reference/setup.md`.
 
-**1. Intake.** `mv new projects/<slug>`; collect only what is missing: audio (`audio/`), lyrics, scene ideas, full song
+**1. Intake.** Run `mv new <project>` only for a new, unused path. Collect only what is missing: audio (`audio/`), lyrics, scene ideas, full song
 or a short cut. **Platforms first, before any footage** (`mv platforms --for <list>`, `platforms.md`): versions (one per
 aspect ratio + a short cut where a platform caps length), master `format:`, which source footage fits, safe zones, hook
 - set `platforms:` / `format:`. **Video type**: A footage MV · B lyric video · C poster player (only a cover → C).

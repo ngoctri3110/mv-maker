@@ -9,6 +9,11 @@ Subcommands:
   clean    <project> [--apply]       preview or remove known intermediate caches, preserving NLE shots
   demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|lyric-mirror|shaders|3d|all]
                                      build + render a demo with synthetic media
+  workspace show | set <directory> | path <slug>   locate projects across sessions
+  episode  explain <channel> [topic] <episode> <config>  create a motion episode directly
+  channel  new <channel> | list      manage channels and shared assets (optional --root DIR)
+  topic    new <channel> <topic> | list <channel>
+  episode  new|path <channel> [topic] <episode> | list <channel> [topic]
   new      <project>                 create a project skeleton
   explain  <project> <config>        turn a script or ytbclaude timeline into editable motion scenes
   voices   [--tts-python path]       list local VieNeu preset voices
@@ -82,6 +87,7 @@ except ImportError:  # pragma: no cover
     sys.exit("Missing PyYAML - run setup.ps1 (or pip install -r requirements.txt)")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workspace as WS  # noqa: E402
 import lyrics as LY  # noqa: E402
 import doctor as DR  # noqa: E402
 import fonts as FT  # noqa: E402
@@ -1965,6 +1971,11 @@ class Renderer:
 # --------------------------------------------------------------------------- commands
 def cmd_new(a):
     root = Path(a.project)
+    create_project(root)
+    print(f"[mv] created {root} (audio/, sources/, refs/, brief.md, lyrics.txt, storyboard.yaml)")
+
+
+def create_project(root):
     for d in ("audio", "sources", "refs"):
         (root / d).mkdir(parents=True, exist_ok=True)
     sb = root / "storyboard.yaml"
@@ -1980,7 +1991,6 @@ def cmd_new(a):
         "# Lyrics - one SUNG line per text line, in singing order; write repeats out in full (no 'Chorus x2').\n"
         "# [Section] lines mark sections. 'original line | translation' adds a sub-line (bilingual).\n"
         "[Verse 1]\n", encoding="utf-8")
-    print(f"[mv] created {root} (audio/, sources/, refs/, brief.md, lyrics.txt, storyboard.yaml)")
 
 
 def cmd_analyze(a):
@@ -3342,30 +3352,40 @@ def cmd_status(a):
     nl = len((yaml.safe_load(lf.read_text(encoding="utf-8")) or {}).get("lines", [])) if lf.exists() else 0
     has_txt = (root / "lyrics.txt").exists()
     L.append(f"lyrics: {nl} timed lines" if nl else ("lyrics: lyrics.txt only (mv align)" if has_txt else "lyrics: none"))
+    quoted = f'"{root}"'
     nxt = None
     if not au:
         nxt = "put the audio in audio/"
     elif not data:
-        nxt = f"mv analyze {root} --lyrics"
+        nxt = f"mv analyze {quoted} --lyrics"
     if not sbp.exists():
         L.append("storyboard: none")
-        nxt = nxt or f"write storyboard.yaml (or mv auto {root} --plan plan.yaml / --template ...)"
+        nxt = nxt or f"write storyboard.yaml (or mv auto {quoted} --plan plan.yaml / --template ...)"
         print("\n".join(L + [f"NEXT: {nxt}"]))
         return
     p = Project(root)
     sb = p.sb
     if not sb.get("audio") and any((src or {}).get("motion") for src in p.sources.values()):
         L[1] = "audio: silent motion project"
+        if not data:
+            L[2] = "timing: storyboard"
         nxt = None
     elif str(sb.get("audio", "")).startswith("audio/vieneu/"):
         L[1] = f"audio: VieNeu ({sb['audio']})"
         if not data:
             L[2] = "timing: measured speech durations"
-        nxt = None if (root / sb["audio"]).is_file() else f"mv tts {root}"
+        nxt = None if (root / sb["audio"]).is_file() else f"mv tts {quoted}"
     dur = tsec(p.shots[-1]["end"]) - tsec(p.shots[0]["start"])
     L.append(f"storyboard: {len(p.shots)} shots, {fmt_t(dur)}, format {sb.get('format', '9:16')}"
              + "".join(f", {k} {sb[k]}" for k in ("genre", "preset", "theme") if sb.get(k))
              + (f", platforms {sb['platforms']}" if sb.get("platforms") else ""))
+    if sb.get("audio") == "audio/narration.wav" and any((src or {}).get("motion") for src in p.sources.values()):
+        L[2] = "timing: narration"
+        nxt = None if (root / sb["audio"]).is_file() else "restore audio/narration.wav"
+    styles = list(dict.fromkeys(src["motion"]["style"] + "/" + src["motion"].get("mode", "local")
+                                for src in p.sources.values() if (src or {}).get("motion")))
+    if styles:
+        L.append("styles: " + ", ".join(styles[:5]) + (f" (+{len(styles)-5})" if len(styles) > 5 else ""))
     need, wait, wan, have = [], [], [], 0
     for sid, info in p.sources.items():
         info = info or {}
@@ -3408,19 +3428,19 @@ def cmd_status(a):
         if todo:
             nxt = "write `look_for` for the TODO shots (or a plan.yaml + mv auto --plan --force)"
         elif not md.exists() or md.stat().st_mtime < sm:
-            nxt = f"mv review {root}, then show storyboard.md + proxy animatic (GATE 1)"
+            nxt = f"mv review {quoted}, then show storyboard.md + proxy animatic (GATE 1)"
         elif wan:
-            nxt = f'after storyboard approval: mv wan "{root}"'
+            nxt = f'after storyboard approval: mv wan "{quoted}"'
         elif need:
-            nxt = f"find footage: mv scout {root} (or mv ingest your clips) -> GATE 2"
+            nxt = f"find footage: mv scout {quoted} (or mv ingest your clips) -> GATE 2"
         elif wait:
-            nxt = f"after the user approves the list: mv fetch {root}"
+            nxt = f"after the user approves the list: mv fetch {quoted}"
         elif pending:
-            nxt = f"mv match {root}"
+            nxt = f"mv match {quoted}"
         elif not any("proxy" in f.name for f in outs) or any(f.stat().st_mtime < sm for f in outs):
-            nxt = f"mv render {root} --mode proxy, then mv proof {root}"
+            nxt = f"mv render {quoted} --mode proxy, then mv proof {quoted}"
         elif not any("final" in f.name for f in outs):
-            nxt = f"look at mv proof {root}; when approved: mv render {root} --mode final (+ other --format / --cut versions)"
+            nxt = f"look at mv proof {quoted}; when approved: mv render {quoted} --mode final (+ other --format / --cut versions)"
         else:
             nxt = "done - deliver out/*.mp4 and out/credits.txt"
     print("\n".join(L + [f"NEXT: {nxt}"]))
@@ -4713,18 +4733,24 @@ def main():
     s.add_argument("project"); speech_options(s)
     s.add_argument("--force", action="store_true", help="re-synthesize even cached recordings")
     s.set_defaults(fn=cmd_motion)
+    def explain_options(s):
+        s.add_argument("--check", action="store_true", help="resolve scene styles and timings without writing or rendering")
+        s.add_argument("config", help="script, story, timing, listing or film file")
+        tracks = s.add_mutually_exclusive_group()
+        tracks.add_argument("--audio", help="local mixed narration or music file")
+        tracks.add_argument("--audio-dir", help="root for relative WAV files from scene timing")
+        tracks.add_argument("--tts", action="store_true", help="synthesize VieNeu narration and use measured durations")
+        speech_options(s)
+        s.add_argument("--timing"); s.add_argument("--beats"); s.add_argument("--lyrics")
+        s.add_argument("--style", help="local name, explainer:<id> or explainer:auto")
+        s.add_argument("--collection", help="limit automatic selection to one Explainer collection")
+        s.add_argument("--format", choices=list(FORMATS))
+
     s = sub.add_parser("explain", help="create an editable explainer project from YAML/JSON or ytbclaude")
-    s.add_argument("project"); s.add_argument("config", help="script, story, timing, listing or film file")
-    tracks = s.add_mutually_exclusive_group()
-    tracks.add_argument("--audio", help="local mixed narration or music file")
-    tracks.add_argument("--audio-dir", help="root for relative WAV files from scene timing")
-    tracks.add_argument("--tts", action="store_true", help="synthesize VieNeu narration and use measured durations")
-    speech_options(s)
-    s.add_argument("--timing"); s.add_argument("--beats"); s.add_argument("--lyrics")
-    s.add_argument("--style", help="local name, explainer:<id> or explainer:auto")
-    s.add_argument("--collection", help="limit automatic selection to one Explainer collection")
-    s.add_argument("--format", choices=list(FORMATS))
+    s.add_argument("project")
+    explain_options(s)
     s.set_defaults(fn=cmd_motion)
+    WS.register(sub, create_project, explain_options, cmd_motion)
     s = sub.add_parser("new"); s.add_argument("project"); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("analyze"); s.add_argument("project"); s.add_argument("--audio")
     s.add_argument("--lyrics", action="store_true"); s.add_argument("--model", default="auto")

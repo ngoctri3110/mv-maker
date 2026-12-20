@@ -11,7 +11,7 @@ if (-not $hasFfmpeg) {
     Write-Host "     winget install --id Gyan.FFmpeg -e"
 }
 $py = $null
-foreach ($c in @("py -3", "python")) {
+foreach ($c in @("py -3.12", "python", "py -3")) {
     try { & ([scriptblock]::Create("$c -c `"import sys; assert sys.version_info >= (3, 10)`"")) 2>$null; if ($LASTEXITCODE -eq 0) { $py = $c; break } } catch {}
 }
 if (-not $py) { Write-Host "[mv] Python 3.10+ not found. Install from https://www.python.org/ or: winget install Python.Python.3.12"; exit 1 }
@@ -20,10 +20,13 @@ $venv = if ($Scope -eq "shared") { Join-Path $sharedHome "venv" } else { Join-Pa
 $vpy = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path $vpy)) { & ([scriptblock]::Create("$py -m venv `"$venv`"")) }
 if (-not (Test-Path $vpy)) { throw "Could not create Python environment at $venv" }
+$marker = Join-Path $venv ".mv-installing"
+New-Item -ItemType File -Path $marker -Force | Out-Null
 & $vpy -m pip install --upgrade pip -q
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed in $venv" }
 & $vpy -m pip install -r requirements.txt -q
 if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed in $venv" }
+Remove-Item -LiteralPath $marker -Force
 if ($Scope -eq "shared") { Set-Content -Path (Join-Path $PSScriptRoot "runtime.txt") -Value $vpy -Encoding ascii -NoNewline }
 try {
     & $vpy scripts\mv.py fonts

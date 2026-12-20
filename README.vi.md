@@ -29,6 +29,12 @@ dựng storyboard, chọn cảnh, thêm hiệu ứng và render.
 3. Lần đầu dùng, agent chạy `mv doctor` và **hỏi** trước khi cài thêm phần tùy chọn (vd. `match` - chọn cảnh theo mô
    tả, khoảng 1-4 GB).
 
+**Nơi lưu dự án.** Trong ví dụ dưới đây, `mv` là cách viết tắt của `skills\mv-maker\mv.cmd` trên Windows hoặc `./skills/mv-maker/mv` trên macOS/Linux. Chọn thư mục cá nhân bằng `mv workspace set "<thư mục>"`.
+`mv workspace show` cho biết nơi lưu đang dùng. Lựa chọn này dùng lại được ở các phiên sau.
+
+**Làm nhiều kênh hoặc nhiều tập?** Dùng chung một bản cài MV Maker. Xem [Cách lưu tệp theo kênh, chủ đề và video](docs/quan-ly-du-an.md)
+để chọn nơi lưu, tạo hồ sơ kênh và mở lại đúng tập đang dựng.
+
 **Bạn đưa** - đường dẫn audio, cộng với những gì bạn có:
 | Bạn đưa | Agent làm |
 |---|---|
@@ -45,7 +51,7 @@ tưởng cảnh, **nền tảng đăng** (xem bên dưới), cả bài hay bản
 (2) danh sách clip (kèm lưu ý bản quyền) trước khi tải.
 
 **Ví dụ câu lệnh**
-> Làm MV TikTok 9:16 cho `D:\nhac\bai.mp3`, clip của tôi ở `D:\clips`. Bài ballad buồn về chia tay, điệp khúc muốn cảnh mưa và đường phố đêm.
+> Làm MV TikTok 9:16 cho `nhac/bai.mp3`, clip của tôi ở `clips/`. Bài ballad buồn về chia tay, điệp khúc muốn cảnh mưa và đường phố đêm.
 
 > Làm video lyric punk cho `song.mp3`, không có footage, phong cách grunge.
 
@@ -88,7 +94,7 @@ npm.cmd ci --prefix skills/mv-maker/motion --ignore-scripts
 .\skills\mv-maker\mv.cmd render projects/transformer --mode proxy
 ```
 
-Mở `projects/explainer/gallery-all.html`, tìm theo tên hoặc nhóm và bấm vào ảnh để xem chuyển động.
+Mở `<workspace>/previews/explainer/gallery-all.html`, tìm theo tên hoặc nhóm và bấm vào ảnh để xem chuyển động.
 Các nhóm gồm `product`, `shorts`, `ai-dev`, `investigations`, `business`, `science`, `mindset` và `cinema`.
 Với kịch bản tiếng Việt, thêm `--style explainer:auto --collection ai-dev --tts` vào lệnh `explain`
 để chọn mẫu theo từ khóa và căn thời lượng theo VieNeu. Có thể bỏ `--collection` để tìm trong cả 8 nhóm.
@@ -112,7 +118,7 @@ npm.cmd ci --prefix skills/mv-maker/motion --ignore-scripts
 .\skills\mv-maker\mv.cmd render projects/network --mode proxy --format 9:16
 ```
 
-Mở `projects/motion-gallery/index.html` để xem mẫu ngang và dọc. Ví dụ mặc định không có âm thanh.
+Mở `<workspace>/previews/local/index.html` để xem mẫu ngang và dọc. Ví dụ mặc định không có âm thanh.
 Thêm `--audio voice.wav` vào lệnh `explain` để dùng bản thu. Nếu mỗi cảnh có một tệp WAV, dùng
 `--timing timing.json --audio-dir public` với tên tệp tương đối trong từng cảnh.
 

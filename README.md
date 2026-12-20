@@ -34,6 +34,12 @@ does the analysis, storyboard, footage choice, effects and rendering.
 3. On first use the agent runs `mv doctor` and **asks** before installing optional extras (e.g. `match`, semantic
    footage matching, ~1-4 GB).
 
+**Choose a local library.** Here `mv` means `skills\mv-maker\mv.cmd` on Windows or `./skills/mv-maker/mv` on macOS/Linux. Run `mv workspace show` and save your preferred directory with
+`mv workspace set "<directory>"`. Later sessions reuse this choice. Existing projects stay in place.
+
+**Making a series?** Use one installation for all channels. See [Organize channels, topics and videos](skills/mv-maker/reference/workspaces.md)
+for a folder layout, a channel brief and commands to start or resume an episode.
+
 **What you give** - the audio path, plus anything you have:
 | You give | The agent makes |
 |---|---|
@@ -50,7 +56,7 @@ and scene ideas, **the platforms** (see below), full song or a short cut, MV wit
 searched or downloaded; (2) the footage list (with a copyright note) before downloading.
 
 **Example prompts**
-> Make a 9:16 TikTok MV for `D:\music\song.mp3`, my clips are in `D:\clips`. A sad break-up ballad; rain and night streets in the chorus.
+> Make a 9:16 TikTok MV for `music/song.mp3`, my clips are in `clips/`. A sad break-up ballad; rain and night streets in the chorus.
 
 > Make a punk lyric video for `song.mp3` - no footage, grunge style.
 
@@ -251,7 +257,7 @@ This links `skills/mv-maker` into `~/.claude/skills/` (Claude Code) and `~/.agen
 and checks the launcher, running setup only if no runtime is available.
 
 ### Work inside the repo
-Open the clone in Claude Code or Codex: `AGENTS.md` / `CLAUDE.md` point the agent at the skill. Your projects go in `projects/` (git-ignored).
+Open the clone in Claude Code or Codex: `AGENTS.md` / `CLAUDE.md` point the agent at the skill. One-off projects can use `projects/` (git-ignored). Channels default to `~/Video Studio/` outside the clone.
 
 ### Try it
 ```bash
@@ -290,6 +296,12 @@ The agent then follows the workflow in [`skills/mv-maker/SKILL.md`](skills/mv-ma
 | Command | Does |
 |---|---|
 | `mv doctor [--quick] [--install ids]` | machine check, benchmark, profile, install approved upgrades |
+| `mv workspace show` / `set <directory>` / `path <slug>` | inspect or save the workspace, resolve a one-off project |
+| `mv episode explain <channel> [topic] <episode> <config> [--check]` | validate scene choices or create a new motion episode directly |
+| `mv channel new <channel>` / `mv channel list` | create or list channels under `--root`, `MV_WORKSPACE`, saved preference or `~/Video Studio` |
+| `mv topic new <channel> <topic>` / `mv topic list <channel>` | create or list topics |
+| `mv episode new <channel> [topic] <episode>` | create a project and index entry, including missing parents |
+| `mv episode list <channel> [topic]` / `mv episode path <channel> [topic] <episode>` | list projects or print one absolute path |
 | `mv new projects/x` | project skeleton (`audio/ sources/ lyrics.txt brief.md storyboard.yaml`) |
 | `mv analyze projects/x [--lyrics]` | tempo, beats, sections (+ Whisper word timing) |
 | `mv align projects/x` | your `lyrics.txt` + Whisper timing → `lyrics.yaml` |

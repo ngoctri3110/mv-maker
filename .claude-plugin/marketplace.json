@@ -1,13 +1,13 @@
 {
   "name": "mv-maker",
-  "description": "MV Maker - music video & lyric video skill for Claude Code",
+  "description": "MV Maker - music, lyrics, explainers and video workspaces",
   "owner": { "name": "Tri Nguyen" },
   "plugins": [
     {
       "name": "mv-maker",
       "source": "./",
-      "description": "Turn a song into a music video or lyric video with FFmpeg: storyboard-first workflow, soft split-screens, beat-synced effects, animated lyrics and poster-player lyric videos.",
-      "version": "0.12.0",
+      "description": "Make music videos, lyric videos and narrated 2D/3D explainers. Manage local channels, topics and episodes, preview templates and review storyboards.",
+      "version": "0.13.0",
       "license": "MIT"
     }
   ]

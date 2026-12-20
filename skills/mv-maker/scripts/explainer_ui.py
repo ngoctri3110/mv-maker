@@ -12,6 +12,8 @@ import tempfile
 
 import yaml
 
+import workspace
+
 import explainer_catalog as catalog
 import motion
 
@@ -185,7 +187,7 @@ def styles(a):
             print(json.dumps({**row, "sampledLabels": json.loads(labels.read_text(encoding="utf-8")),
                               "payload": row["id"] in catalog.PAYLOAD_STYLES}, ensure_ascii=False, indent=2))
         return
-    dest = Path(a.out or Path("projects/explainer") / default).resolve()
+    dest = (Path(a.out) if a.out else workspace.location()[0] / "previews" / "explainer" / default).resolve()
     if dest.suffix.lower() != Path(default).suffix or dest.exists() and not a.force:
         raise ValueError(f"choose an unused {Path(default).suffix} output or pass --force")
     dest.parent.mkdir(exist_ok=True, parents=True)
