@@ -1,7 +1,15 @@
 # rental-video
 
-A vertical (9:16) promo video for a room or flat to rent, built from one `listings/<slug>/listing.json`, the room
-photos and a voice script. Separate from the MV Maker skill. It lives here only to keep the method under version control.
+Build a vertical (9:16) room or apartment ad from an episode's `listing.json`, room
+photos and a voice script. MV Maker selects the sections using the
+[rental guide](../skills/mv-maker/reference/rentals.md). Run `mv rental` to check
+the renderer location. Existing `listings/<slug>/` directories still work.
+
+To start with a 90-degree camera sweep, put `area3d` first in `sections` and set
+`"area3d": {"openingOrbit": true}` at the top level. The default inline shot
+dives toward the building. The standalone tour keeps its closing orbit.
+For a photo or price presentation without a map, omit `place` and use just
+`photo`, `tiles` (icons with text) or `costs`. Skip `locate` and `osm` in that case.
 
 What a video can contain (section `kind` in listing.json):
 

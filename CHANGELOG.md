@@ -4,6 +4,10 @@
 
 ### Added
 
+- Rental ad routing, a read-only `mv rental` source check and an optional opening
+  camera orbit for inline area3d tours. Copied skills can plan without a renderer.
+  Photo and price presentations can omit the map and address.
+
 - A persistent per-user video workspace, channel and topic folders, and indexed episodes.
   Use `mv workspace show` to locate the library and `mv workspace set <directory>` to remember it.
   Motion episodes use `mv episode explain` directly. Both explainer commands support `--check`

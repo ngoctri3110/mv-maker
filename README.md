@@ -40,6 +40,10 @@ does the analysis, storyboard, footage choice, effects and rendering.
 **Making a series?** Use one installation for all channels. See [Organize channels, topics and videos](skills/mv-maker/reference/workspaces.md)
 for a folder layout, a channel brief and commands to start or resume an episode.
 
+**Advertising a rental?** Run `mv rental` to locate the [rental templates](skills/mv-maker/reference/rentals.md).
+Use area3d for a building and nearby amenities, city3d for trip comparisons in Ho Chi Minh City,
+or photos for interiors. Rendering requires the full checkout.
+
 **What you give** - the audio path, plus anything you have:
 | You give | The agent makes |
 |---|---|

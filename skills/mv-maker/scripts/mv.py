@@ -10,6 +10,7 @@ Subcommands:
   demo     [story|blur|lyric-poster|lyric-styles|lyric-edit|pro|genre-mv|lyric-kinetic|lyric-template|lyric-mirror|shaders|3d|all]
                                      build + render a demo with synthetic media
   workspace show | set <directory> | path <slug>   locate projects across sessions
+  rental                             check rental-video source availability
   episode  explain <channel> [topic] <episode> <config>  create a motion episode directly
   channel  new <channel> | list      manage channels and shared assets (optional --root DIR)
   topic    new <channel> <topic> | list <channel>
@@ -88,6 +89,7 @@ except ImportError:  # pragma: no cover
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workspace as WS  # noqa: E402
+import rental  # noqa: E402
 import lyrics as LY  # noqa: E402
 import doctor as DR  # noqa: E402
 import fonts as FT  # noqa: E402
@@ -4704,6 +4706,8 @@ def main():
             pass
     ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("rental", help="locate rental-video templates without opening listings")
+    s.set_defaults(fn=lambda a: rental.check())
     s = sub.add_parser("storage", help="report disk use by project, including caches and runtimes")
     s.add_argument("path", nargs="?", help="project or parent directory (default: projects)")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=storage.command)

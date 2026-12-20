@@ -140,9 +140,22 @@ Ghi đầy đủ `explainer:<id>` nếu muốn mẫu gốc. Chế độ `origina
 dùng chữ tùy chỉnh. Lệnh kiểm tra chưa chạy giọng đọc hoặc dựng hình. Cần xem bản nháp
 trước khi duyệt. Mở lại bằng `episode path` và `status`.
 
-**Riêng công cụ `rental-video`** dùng `listings/<slug>/listing.json`
-và `make.py`. Giữ cấu trúc đó và ghi đường dẫn thật tới tin đăng vào danh sách tập.
+## Clip cho thuê phòng
+
+Chạy `mv rental` để kiểm tra bộ mẫu. Nếu chỉ chép thư mục skill, bạn vẫn có thể
+lên kịch bản. Để dựng, dùng bản cài liên kết với repo đầy đủ hoặc đặt `MV_RENTAL_DIR`
+trỏ đến đường dẫn tuyệt đối của thư mục `rental-video` trong repo đó.
+
+Với tin mới, dùng `mv topic new cho-thue-phong go-vap` rồi nối `episodes/001` vào đường
+dẫn chủ đề trả về. Từ gốc repo chạy `python rental-video/make.py new "<đường dẫn tuyệt đối của tập>"`.
+Điền `listing.json`, chép ảnh vào `img/` và ghi liên kết vào `index.md` của kênh.
+Mở lại bằng `mv episode path cho-thue-phong go-vap 001`. Giữ tin cũ ở vị trí ban đầu.
 Không chạy `mv new` trong thư mục tin đăng.
+
+Mẫu mặc định có cảnh `area3d`, ảnh và bảng giá. Để mở bằng góc quay quanh nhà,
+đặt cảnh `area3d` đầu tiên và thêm `"area3d": {"openingOrbit": true, "floors": 5}`
+ở cấp ngoài cùng của tin nếu nhà có 5 tầng. Mô hình chỉ minh họa. Xác minh vị trí
+và tiện ích trước khi dựng. Xem [hướng dẫn chi tiết](../rental-video/SKILL.md).
 
 ## Khi hoàn thành hoặc đổi máy
 

@@ -35,6 +35,10 @@ dựng storyboard, chọn cảnh, thêm hiệu ứng và render.
 **Làm nhiều kênh hoặc nhiều tập?** Dùng chung một bản cài MV Maker. Xem [Cách lưu tệp theo kênh, chủ đề và video](docs/quan-ly-du-an.md)
 để chọn nơi lưu, tạo hồ sơ kênh và mở lại đúng tập đang dựng.
 
+**Làm clip cho thuê phòng?** Chạy `mv rental` để tìm bộ mẫu trong bản cài. Agent đề xuất
+`area3d` cho tòa nhà và tiện ích, `city3d` khi so sánh quãng đường tại TP.HCM hoặc chỉ
+ảnh khi giới thiệu nội thất. Xem [hướng dẫn tin cho thuê](docs/quan-ly-du-an.md#clip-cho-thuê-phòng).
+
 **Bạn đưa** - đường dẫn audio, cộng với những gì bạn có:
 | Bạn đưa | Agent làm |
 |---|---|

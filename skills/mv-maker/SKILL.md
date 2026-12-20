@@ -1,6 +1,6 @@
 ---
 name: mv-maker
-description: Create music videos, lyric and poster videos, fan edits, beat-synced clips, 2D or 3D explainers and narrated motion graphics. Use for MV Maker workspace setup, video channels, topics, episodes, Explainer Video templates, storyboards and rendering in any language.
+description: Create room and apartment rental ads, property listing videos, 3D building and neighborhood tours, commute comparisons, music videos, lyric and poster videos, fan edits, beat-synced clips, 2D or 3D explainers and narrated motion graphics. Use for MV Maker workspace setup, video channels, topics, episodes, Explainer Video templates, storyboards and rendering in any language.
 ---
 
 # MV Maker
@@ -9,6 +9,18 @@ description: Create music videos, lyric and poster videos, fan edits, beat-synce
 Use the absolute launcher path, `SKILL_DIR/mv` or `SKILL_DIR\mv.cmd` on Windows, shown as `mv`.
 Quote paths. First launch bootstraps Python dependencies and fonts (Python 3.10+).
 FFmpeg is required for analysis and rendering.
+
+## Rental listings (route first)
+
+For a room, house or apartment for rent, use [the rental guide](reference/rentals.md)
+before music or Explainer workflows. Default to the rental-video **area3d** neighborhood
+tour with room photos and confirmed costs. Use **city3d** for comparing trips in Ho Chi
+Minh City, **photo** for photos only. Use **tiles** for icon and text cards.
+Respect requests to omit maps.
+For advice only, answer from that guide. Before claiming a template is installed,
+run `python "<SKILL_DIR>/scripts/rental.py"` (standard library only) or `mv rental`.
+If the check fails, still recommend the right section and explain what is missing.
+Never search other checkouts, old listings or personal media for a template.
 
 ## Start or resume
 

@@ -3,6 +3,9 @@
 This repository is **MV Maker**, an agent skill that turns a song into a music video or lyric video.
 
 ## Using it (any agent: Codex, Claude Code, others)
+- For room or apartment rental ads, read `skills/mv-maker/SKILL.md` and
+  [the rental guide](skills/mv-maker/reference/rentals.md) first. Use the blank
+  rental-video template from this checkout. Never search other projects for listings.
 - The skill lives in `skills/mv-maker/`. When the user asks for a music video, lyric video, fan edit,
   "video lyric", an explainer, motion graphics, channel setup, episode management or cuts to a song, **read `skills/mv-maker/SKILL.md` and follow its workflow**
   (it has two approval gates - do not skip them).

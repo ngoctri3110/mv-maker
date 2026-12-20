@@ -17,6 +17,14 @@ Các lệnh sau dùng cùng đường dẫn thay cho <slug>. Mỗi tập có `li
 
 Dùng `listing-template.json` làm mẫu trống. Đặt dữ liệu riêng trong Video Studio.
 
+Với tin mới, dùng mẫu trống `listing-template.json`, không tìm tin cũ làm mẫu.
+Mặc định đề xuất `area3d` → ảnh phòng → chi phí khi có vị trí và tiện ích đã xác minh.
+So sánh hành trình tại TP.HCM dùng `city3d`. Chỉ chiếu ảnh thì mỗi ảnh dùng một cảnh `photo`.
+`tiles` là thẻ biểu tượng và chữ. Nếu chỉ dùng ảnh hoặc bảng giá, bỏ khối `place`
+và bỏ qua hai bước `locate`, `osm`.
+Nếu người dùng không muốn bản đồ, bỏ cả thẻ kết có bản đồ. Duyệt kịch bản và bản xem trước
+với người dùng trước khi xuất bản cuối.
+
 ## Tiết kiệm token (quan trọng)
 
 - **Không đọc** `src/*.tsx`, `build/osm_raw.json` hay `build/props.json`. Mọi thứ của một căn nằm trong `listing.json`. Lỗi cấu hình được `make.py build` in ra thành từng dòng `PROBLEM: ...`.
@@ -79,6 +87,9 @@ Dùng `listing-template.json` làm mẫu trống. Đặt dữ liệu riêng tron
   - `title`: tối đa 15 ký tự, mặc định "Đi đâu cũng gần";
   - `kicker`;
   - `floors`: số tầng, 2..9, mặc định 5;
+  - `openingOrbit`: đặt `true` để mở cảnh 3D trong video chính bằng góc quay 90° quanh nhà.
+    Đặt section `area3d` đầu tiên nếu muốn mở clip bằng cảnh này. Dành khoảng 10 giây cho
+    ba tiện ích. Mặc định máy quay lao xuống từ trên cao. Bản 3D độc lập giữ cách quay cũ;
   - `features`: tối đa 3 thẻ ngắn cắm quanh tòa nhà. Mặc định tự lấy từ icon elevator, finger, sun, scooter, washer, clock, line;
   - `homeTitle`, `homeTag`.
   - Mô hình 3D có sẵn cho icon/kind: mall, supermarket, market, school, plane/airport, hospital, park, station, court. Loại khác dùng một tòa nhà chung.

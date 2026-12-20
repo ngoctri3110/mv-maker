@@ -141,9 +141,9 @@ def schedule(stops):
             "end": round(end, 3), "dur": round(dur, 2), "whoosh": whoosh, "dips": dips}
 
 
-def schedule_inline(stops, dur):
-    """Quick tour for a section of the listing video: dive to the room, hop to as many places as fit in `dur`
-    seconds (at least 1.35 s each), then rise to a high view of every route. No hook, tags or end card.
+def schedule_inline(stops, dur, opening_orbit=False):
+    """Dive to the room or orbit it first, then visit nearby places and show all routes.
+    No hook, tags or end card.
     Drops the stops that do not fit and returns (schedule, kept stops)."""
     keys = []
 
@@ -151,14 +151,22 @@ def schedule_inline(stops, dur):
         keys.append({"t": round(t, 3), "pos": r3(pos), "tgt": r3(tgt), "ease": ease})
 
     home_arrive, home_hold, final = min(1.7, 0.2 * dur), min(0.7, 0.08 * dur), min(1.9, 0.2 * dur)
+    if opening_orbit:
+        home_arrive, home_hold = 0, min(3.8, 0.36 * dur)
     n = max(1, min(len(stops), int((dur - home_arrive - home_hold - final) // 1.1)))
     stops = order_stops(sorted(stops, key=lambda s: math.hypot(*s["at"]))[:n])
     per = (dur - home_arrive - home_hold - final) / n
     fly, hold = per * 0.62, per * 0.38
-    key(0, [-1.8, 16, 12.5], [-1.8, 0, -1.2], False)
-    hp, ht = [-0.55, 2.7, 4.6], [0.05, 0.7, 0.4]
-    key(home_arrive, hp, ht)
-    key(home_arrive + home_hold, [hp[0] + 0.3, hp[1], hp[2] - 0.15], ht, False)
+    if opening_orbit:
+        for i in range(5):
+            angle = (i - 2) * math.pi / 8
+            key(home_hold * i / 4, [4.6 * math.sin(angle), 3.2, 4.6 * math.cos(angle)],
+                [0, 0.7, 0], False)
+    else:
+        key(0, [-1.8, 16, 12.5], [-1.8, 0, -1.2], False)
+        hp, ht = [-0.55, 2.7, 4.6], [0.05, 0.7, 0.4]
+        key(home_arrive, hp, ht)
+        key(home_arrive + home_hold, [hp[0] + 0.3, hp[1], hp[2] - 0.15], ht, False)
     t, cur = home_arrive + home_hold, [0.0, 0.0]
     for s in stops:
         x, z = s["at"]
@@ -242,7 +250,10 @@ def prepare(lst, d, m, errors, inline=None, out=None):
         if mv > 400:
             print(f"area3d: '{s['title']}' moved {mv:.0f} m on the map to make room (its label keeps the real {s['km']} km)")
     if inline:
-        sch, stops = schedule_inline(stops, inline)
+        orbit = cfg.get("openingOrbit", False)
+        if not isinstance(orbit, bool):
+            errors.append("area3d.openingOrbit must be true or false")
+        sch, stops = schedule_inline(stops, inline, orbit is True)
     else:
         stops = order_stops(stops)
         sch = schedule(stops)

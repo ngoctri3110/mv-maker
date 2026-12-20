@@ -1,11 +1,11 @@
 {
   "name": "mv-maker",
-  "version": "0.13.0",
-  "description": "Make music videos, lyric videos and narrated 2D/3D explainers. Manage local channels, topics and episodes, preview templates and review storyboards.",
+  "version": "0.14.0",
+  "description": "Make rental ads with 3D maps, music videos, lyric videos and narrated 2D/3D explainers. Manage local channels, topics and episodes, preview templates and review storyboards.",
   "author": { "name": "Tri Nguyen" },
   "license": "MIT",
   "icon": ".claude-plugin/icon.png",
   "homepage": "https://github.com/ngoctri3110/mv-maker",
   "repository": "https://github.com/ngoctri3110/mv-maker",
-  "keywords": ["video", "music-video", "lyric-video", "ffmpeg", "tiktok", "youtube", "karaoke", "storyboard", "explainer", "motion-graphics"]
+  "keywords": ["video", "music-video", "lyric-video", "ffmpeg", "tiktok", "youtube", "karaoke", "storyboard", "explainer", "motion-graphics", "rental-video", "3d-map"]
 }

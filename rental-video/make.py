@@ -538,7 +538,8 @@ def cmd_build(lst: L):
     left = lst.json.read_text(encoding="utf-8").count('"TODO"')
     if left:
         die(f"listing.json still has {left} TODO value(s): fill them first")
-    if not isinstance(d.get("place", {}).get("pin"), list):
+    needs_map = any(s.get("kind") in ("area", "location", "end", *CLIP_KINDS) for s in d["sections"])
+    if needs_map and not isinstance(d.get("place", {}).get("pin"), list):
         die("place.pin missing")
     # ---- timeline
     lines, li = [], 0
@@ -617,10 +618,10 @@ def cmd_build(lst: L):
             errors.append(f"{where}: tone '{t}' unknown ({', '.join(sorted(TONES))})")
 
     # ---- map + places
-    m = build_map(lst, d) if lst.osm.exists() else None
-    if m is None:
+    m = build_map(lst, d) if needs_map and lst.osm.exists() else None
+    if needs_map and m is None:
         errors.append(f"no OSM data (python make.py osm {lst.slug})")
-    pl = d["place"]
+    pl = d["place"] if needs_map else {}
     sfx = []
     out_secs = []
     loc_ev = None

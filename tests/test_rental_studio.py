@@ -49,6 +49,71 @@ class StudioTests(unittest.TestCase):
              ":(glob)**/listing.json"], cwd=ROOT, env=env)
         self.assertFalse(files, "Private listing data must stay in Video Studio")
 
+    def test_renderer_lookup_ignores_unrelated_working_directory(self):
+        script = ROOT.parent / "skills/mv-maker/scripts/rental.py"
+        copy = self.root / "copy/scripts/rental.py"
+        copy.parent.mkdir(parents=True)
+        shutil.copyfile(script, copy)
+        env = os.environ.copy()
+        env.pop("MV_RENTAL_DIR", None)
+
+        def check(path):
+            return subprocess.run([sys.executable, str(path)], cwd=ROOT, env=env,
+                                  capture_output=True, text=True)
+
+        self.assertIn(str(ROOT), check(script).stdout)
+        self.assertIn("Planning only", check(copy).stderr)
+        env["MV_RENTAL_DIR"] = "."
+        self.assertNotEqual(check(copy).returncode, 0)
+        env["MV_RENTAL_DIR"] = str(ROOT)
+        self.assertIn(str(ROOT), check(copy).stdout)
+
+    def test_photo_only_build_ignores_stale_map_and_needs_no_pin(self):
+        line = {"text": "Interior"}
+        data = {"voice": "demo", "sections": [
+            {"kind": "photo", "photo": "room.jpg", "lines": [line]}]}
+        self.lst.save(data)
+        for folder in (self.lst.img, self.lst.voice, self.lst.audio_assets):
+            folder.mkdir(parents=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=64x64",
+                        "-frames:v", "1", str(self.lst.img / "room.jpg")], check=True)
+        voice = self.lst.voice / make.voice_name(0, line, data["voice"])
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1",
+                        str(voice)], check=True)
+        shutil.copyfile(voice, self.lst.audio_assets / "music.wav")
+        self.lst.osm.write_text("stale cache", encoding="utf-8")
+        make.cmd_build(self.lst)
+        props = json.loads(self.lst.props.read_text(encoding="utf-8"))
+        self.assertIsNone(props["map"])
+        self.assertEqual(props["cams"], [])
+        self.assertEqual(props["sections"][0]["photo"], "room.jpg")
+        data["sections"].append({"kind": "location", "lines": [line]})
+        self.lst.save(data)
+        with self.assertRaises(SystemExit):
+            make.cmd_build(self.lst)
+
+    def test_opening_orbit_keeps_requested_stops_and_duration(self):
+        data = {"place": {"pinLabel": "Demo"}, "sections": [],
+                "area3d": {"openingOrbit": True, "floors": 5}}
+        sample = {"roads": [], "water": [], "street": [], "wards": [], "pois": [
+            {"icon": icon, "label": icon, "km": 0.6, "p": pos}
+            for icon, pos in zip(("school", "market", "supermarket"),
+                                 ([600, 100], [-400, 500], [-100, -600]))]}
+        errors = []
+        _, show = area.prepare(self.lst, data, sample, errors, inline=10)
+        self.assertEqual(errors, [])
+        self.assertEqual(show["dur"], 10)
+        self.assertEqual({s["model"] for s in show["stops"]}, {"school", "market", "supermarket"})
+        keys = show["keys"]
+        self.assertTrue(all(a["t"] < b["t"] for a, b in zip(keys, keys[1:])))
+        opening = [k for k in keys if k["t"] <= show["stops"][0]["route"][0]]
+        self.assertLess(opening[0]["pos"][0], 0)
+        self.assertGreater(opening[-1]["pos"][0], 0)
+        self.assertTrue(all(k["tgt"] == opening[0]["tgt"] for k in opening))
+        del data["area3d"]["openingOrbit"]
+        _, original = area.prepare(self.lst, data, sample, errors, inline=10)
+        self.assertGreater(original["home"]["arrive"], 0)
+
     def test_new_from_clean_install_and_existing_episode(self):
         renderer = self.root / "renderer"
         renderer.mkdir()
