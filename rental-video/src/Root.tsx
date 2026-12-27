@@ -1,9 +1,12 @@
-import { Composition } from "remotion";
+import { Composition, Still } from "remotion";
+import { CastSheet } from "./Chibi";
 import { Listing, ListingProps } from "./Video";
 import { FPS } from "./timeline";
 
 // Props come from listings/<slug>/build/props.json (python make.py build <slug>).
 export const RemotionRoot: React.FC = () => (
+  <>
+  <Still id="CastSheet" component={CastSheet} width={1200} height={1800} />
   <Composition
     id="Listing"
     component={Listing}
@@ -14,4 +17,5 @@ export const RemotionRoot: React.FC = () => (
     defaultProps={{} as ListingProps}
     calculateMetadata={({ props }) => ({ durationInFrames: props.totalFrames ?? 60 })}
   />
+  </>
 );

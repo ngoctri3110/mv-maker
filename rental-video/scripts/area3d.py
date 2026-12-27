@@ -240,7 +240,7 @@ def prepare(lst, d, m, errors, inline=None, out=None):
     approx = bool(pl.get("approx"))
     stops = []
     for p in m["pois"][:MAX_STOPS]:
-        stops.append({"model": model_of(p["icon"]), "title": p["label"], "sub": km_text(p["km"], approx), "tag": "từ phòng trọ",
+        stops.append({"model": model_of(p["icon"]), "title": p["label"], "sub": km_text(p["km"], approx), "tag": cfg.get("distanceFrom", "từ phòng trọ"),
                       "at": warp(p["p"]), "real": warp(p["p"]), "km": p["km"]})
     if not stops:
         errors.append("area3d: place.pois is empty - nothing to fly to")

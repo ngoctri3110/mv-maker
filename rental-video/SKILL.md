@@ -99,6 +99,7 @@ với người dùng trước khi xuất bản cuối.
 
 | kind | dùng cho | trường riêng |
 |---|---|---|
+| `chat` | đối thoại kiểu tin nhắn, mỗi câu một bong bóng | `chat` {name, sub}; mỗi câu thêm `side` left/right, `photo` (không bắt buộc) |
 | `hook` | mở đầu, quạt ảnh | `photos` (tối đa 5, ảnh cuối nằm trên cùng), `stamp` {text, at} |
 | `area` | bản đồ quận, tên các phường | (không có) |
 | `photo` | một ảnh lớn | `photo`, `pos` ("x% y%"), `zoom`, `stamps` [{text, color, at, x, y, rot}], `callouts` [{icon, text, x, y, at}] với x, y là tỉ lệ 0..1 trên ảnh gốc (build báo nếu điểm rơi ra ngoài phần ảnh bị cắt), `card: "solar"` |
@@ -107,9 +108,12 @@ với người dùng trước khi xuất bản cuối.
 | `costs` | bảng giá | `rows` [{icon, name, price, unit, at}], `badge` {icon, text, at} |
 | `end` | kêu gọi liên hệ | `photo`, `pos`, `cta` {icon, title, sub, address} |
 
+- Đối thoại nhiều giọng: mỗi câu trong `lines` có thể ghi `voice` riêng, `who` (nhãn tên cạnh phụ đề) và `whoTone`.
+- Ảnh ngang 4:3: `frame: [1000, 750]` hiện trọn ảnh. `moves` [{at, x, y, z}] đẩy máy quay tới điểm x, y (0..1) với độ phóng z.
+- `area3d.distanceFrom`: chữ dưới số km, ví dụ "từ CV Làng Hoa" khi ghim không phải địa chỉ nhà.
 - `at` là **cụm từ trong câu thoại của chính đoạn đó**, ví dụ "máy lạnh": phần tử bật lên đúng lúc giọng đọc tới cụm đó. Cũng có thể ghi `[câu, tỉ lệ]` hoặc một số 0..1.
 - `tone` / `color`: accent, accentDeep, hot, green, blue, purple, pink, ink.
-- Icon có sẵn: ac, fridge, wardrobe, bed, sun, solar, elevator, finger, clock, washer, line, bolt, drop, service, scooter, home, mall, school, market, plane, court, check, sparkle, chat, pin. Cần icon khác thì vẽ thêm vào `src/Icons.tsx` (SVG khung 100x100).
+- Icon có sẵn: ac, fridge, wardrobe, bed, sun, solar, elevator, finger, clock, washer, line, bolt, drop, service, scooter, home, mall, school, market, plane, court, check, sparkle, chat, pin, money, park, hospital, supermarket, tv, kitchen, sink, shower, balcony. Cần icon khác thì vẽ thêm vào `src/Icons.tsx` (SVG khung 100x100).
 
 ## Luật
 
@@ -121,3 +125,33 @@ với người dùng trước khi xuất bản cuối.
   - Thêm mô hình mới: viết một hàm `makeX()` trong template, rồi thêm vào `MODEL` trong area3d.py.
   - Render luôn chạy 1 worker: chạy nhiều worker sẽ ra khung trắng.
 - Thêm loại cảnh hay hiệu ứng mới: sửa `src/Video.tsx` và `make.py`, rồi chạy kiểm thử bằng dữ liệu giả lập.
+
+## Duo style (two chibi characters)
+
+`"style": "duo"` at the top of `listing.json` switches to the character look: two original chibi characters stand left and
+right, talk with their mouths following the voice, and one content card sits above them, with pill captions and a step bar
+below. Listings without `style` keep the map look. Code: `src/Duo.tsx` (layout), `src/Chibi.tsx` (characters).
+
+- `cast`: `{"<who>": {"char": "khach"|"ban"|"vy", "side": "left"|"right"}}`. Every line needs a `who` listed here. Two people on
+  the same side take turns: the stage swaps when the other one first speaks in a section.
+- Section: `step` (name in the step bar; sections sharing it form one step), `accent` (part of the title shown in green).
+- Line: `mood` smile/happy/worried/wow, `pose` idle/point/wave/think/cheer/open/hip/phone/clipboard, `other` {mood, pose} for the
+  listener, `bubble` (short speech bubble, `\n` breaks; use it in sections without `chips`).
+- Kinds: hook, chat, tiles, photo, area3d, city3d, end. `chat` shows `items` as cards (`"bad": true` = red cross) and then the
+  line's `photo`. `chips` become check pills between the characters (5 at most). Set photo `frame` to `[900, 675]`.
+- A hook with `"photos": []` opens on the district map with a cross popping on each area ward, so the room stays a surprise.
+- Preview the characters: `npx remotion still src/index.ts CastSheet cast.png`. Keep new characters original: a sample video
+  is a guide to layout and pacing, never a source of its characters, badge or handle.
+
+Any line may set `pitch` (semitones, -6..6; formants move too, so +1..+3 gives a smaller, cuter voice) and `tempo` (1.1 = 10%
+faster), applied after VieNeu. Keep both constant per character. Above +2 the Southern voices start to lose consonants: run
+`check` after a change. A tested cute Southern pair: "Thục Đoan" pitch 2, and "Mỹ Duyên" pitch 1 tempo 1.18.
+
+### Effects (duo style, `src/Fx.tsx`)
+
+- Photo section `reveal`: whip, iris, flip, zoom, flash, or `{"type": "door", "at": "<phrase>"}` (double door that rattles, then
+  opens on the phrase; `door` = the sign on it). Keep one door per video, for the first look at the room.
+- Any section `fx`: `[{"type", "at", "x", "y"}]` with confetti, sparkle, hearts, rays, petals, coins, shake, flash.
+- Line `emote` (and `other.emote`): `!`, `!!`, `?`, `?!`, heart, star above the head. Chat line `locked`: its photo stays blurred
+  behind a padlock with that text, to save the room for the door.
+- Sounds come with the effects and are synthesised by `scripts/sfx.py` into the build folder.
