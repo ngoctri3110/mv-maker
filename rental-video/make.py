@@ -50,7 +50,7 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 CITY_BBOX = "10.35,106.35,11.20,107.05"  # Ho Chi Minh City, used only by `locate`
 
 FPS, LEAD, GAP, TAIL = 30, 8, 8, 30
-KINDS = {"hook", "area", "photo", "location", "tiles", "costs", "end", "area3d", "city3d"}
+KINDS = {"chat", "hook", "area", "photo", "location", "tiles", "costs", "end", "area3d", "city3d"}
 CLIP_KINDS = ("area3d", "city3d")  # sections shown as a rendered 3D clip
 TONES = {"accent", "accentDeep", "hot", "green", "blue", "purple", "pink", "ink"}
 WARD_TINTS = ["#FFB300", "#2F7DE1", "#1FA37A", "#7A4FD6", "#D63F8C", "#E8453C", "#00A3B4", "#8D6E63"]
@@ -72,6 +72,17 @@ for _st in (sys.stdout, sys.stderr):
         _st.reconfigure(encoding="utf-8", errors="replace")
     except AttributeError:
         pass
+
+
+# duo style (src/Duo.tsx, src/Chibi.tsx)
+CHARS = {"khach", "ban", "vy"}
+MOODS = {"smile", "happy", "worried", "wow"}
+POSES = {"idle", "point", "wave", "think", "cheer", "open", "hip", "phone", "clipboard"}
+FX = {"confetti": [["fx_tada", 0, 0.5]], "sparkle": [["fx_sparkle", 0, 0.3]], "hearts": [["pop", 0, 0.3]], "rays": [], "petals": [],
+      "coins": [["ding", 0, 0.35]], "shake": [["fx_boom", 0, 0.4]], "flash": [["fx_riser", -26, 0.35], ["fx_sparkle", 0, 0.35]]}
+REVEALS = {"whip", "iris", "flip", "zoom", "door", "flash"}
+EMOTES = {"!", "?", "!!", "?!", "heart", "star"}
+DUO_KINDS = {"hook", "chat", "tiles", "photo", "area3d", "city3d", "end"}
 
 
 def die(msg):
@@ -119,7 +130,9 @@ def all_lines(d):
 
 
 def voice_name(i, ln, voice):
-    h = hashlib.sha1(f"{voice}|{ln.get('tts') or ln['text']}".encode()).hexdigest()[:6]
+    voice = ln.get("voice") or voice  # a line may have its own speaker
+    fx = "".join(f"|{k}{ln[k]}" for k in ("pitch", "tempo") if ln.get(k))
+    h = hashlib.sha1(f"{voice}|{ln.get('tts') or ln['text']}{fx}".encode()).hexdigest()[:6]
     return f"l{i + 1:02d}_{h}.wav"
 
 
@@ -323,6 +336,20 @@ out geom;"""
         print("\nNamed places within 250 m (for place.near): " + " | ".join(named[:12]))
 
 
+def voice_fx(wav: Path, ln):
+    """Line fields `pitch` (semitones, formants move too: a smaller, cuter voice) and `tempo` (1.1 = 10% faster)."""
+    pitch, tempo = float(ln.get("pitch") or 0), float(ln.get("tempo") or 1)
+    if not pitch and tempo == 1:
+        return
+    if not (-6 <= pitch <= 6 and 0.7 <= tempo <= 1.4):
+        die(f"pitch must be -6..6 semitones and tempo 0.7..1.4 (got {pitch}, {tempo})")
+    tmp = wav.with_suffix(".fx.wav")
+    subprocess.run([str(FFMPEG_DIR / "ffmpeg"), "-v", "error", "-y", "-i", str(wav), "-af",
+                    f"rubberband=pitch={2 ** (pitch / 12):.5f}:tempo={tempo}:formant=shifted:pitchq=quality",
+                    "-c:a", "pcm_s16le", str(tmp)], check=True)
+    tmp.replace(wav)
+
+
 def cmd_tts(lst: L):
     d = lst.data()
     lst.voice.mkdir(parents=True, exist_ok=True)
@@ -331,18 +358,22 @@ def cmd_tts(lst: L):
         f = lst.voice / voice_name(i, ln, d["voice"])
         keep.add(f.name)
         if not f.exists():
-            jobs.append({"text": ln.get("tts") or ln["text"], "voice": d["voice"], "out": str(f)})
+            jobs.append({"text": ln.get("tts") or ln["text"], "voice": ln.get("voice") or d["voice"], "out": str(f), "fx": ln})
     for f in lst.voice.glob("l*.wav"):
         if f.name not in keep:
             f.unlink()
     if jobs:
         print(f"VieNeu: {len(jobs)} line(s)...")
         job = lst.build / "tts_jobs.json"
-        job.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+        job.write_text(json.dumps([{k: v for k, v in j.items() if k != "fx"} for j in jobs], ensure_ascii=False), encoding="utf-8")
         r = subprocess.run([str(voice_python()), str(ROOT / "scripts" / "tts_worker.py"), str(job)],
                            env={**os.environ, "PYTHONUTF8": "1"})
         if r.returncode:
+            for j in jobs:  # a raw take must not pass for a finished one on the next run
+                Path(j["out"]).unlink(missing_ok=True)
             die("TTS failed")
+        for j in jobs:
+            voice_fx(Path(j["out"]), j["fx"])
     total = sum(seconds(lst.voice / n) for n in keep)
     print(f"voice ok: {len(keep)} lines, {total:.1f}s")
 
@@ -401,9 +432,11 @@ def cmd_retake(lst: L, n_line: int, tries: int):
     tmp = lst.build / "retake"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    jobs = [{"text": ln.get("tts") or ln["text"], "voice": d["voice"], "out": str(tmp / f"t{k}.wav")} for k in range(tries)]
+    jobs = [{"text": ln.get("tts") or ln["text"], "voice": ln.get("voice") or d["voice"], "out": str(tmp / f"t{k}.wav")} for k in range(tries)]
     (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
     subprocess.run([str(voice_python()), str(ROOT / "scripts" / "tts_worker.py"), str(tmp / "jobs.json")], check=True)
+    for j in jobs:
+        voice_fx(Path(j["out"]), ln)
     files = ([cur] if cur.exists() else []) + [Path(j["out"]) for j in jobs]
     res = {Path(r["file"]).name if Path(r["file"]) != cur else "current": r["text"] for r in whisper(files)}
     best, best_r = "current", -1
@@ -532,8 +565,41 @@ def pin_at(sx, sy, z):
     return {"x": round(-(sx - 540) / z, 1), "y": round(-(sy - 960) / z, 1), "z": z}
 
 
+def mouth_track(p: Path, frames: int):
+    """Loudness of a voice wav as one digit (0-9) per video frame: drives the mouth of the duo characters."""
+    import array
+    with wave.open(str(p)) as w:
+        rate, ch, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        raw = w.readframes(w.getnframes())
+    if width != 2:
+        return ""
+    a = array.array("h", raw)[::ch]
+    step = rate / FPS
+    rms = []
+    for k in range(frames):
+        part = a[int(k * step):int((k + 1) * step)]
+        rms.append(math.sqrt(sum(v * v for v in part) / len(part)) if len(part) else 0)
+    top = sorted(rms)[int(len(rms) * 0.92)] or 1
+    return "".join(str(min(9, int(9 * min(1, v / top)))) for v in rms)
+
+
+def duo_backgrounds(lst: L, photos):
+    """Small pre-blurred 9:16 copies of the photos: cheaper than a CSS blur on every frame."""
+    out = lst.public / "bg"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in sorted(set(photos)):
+        src, dst = lst.img / name, out / (Path(name).stem + ".jpg")
+        if src.exists() and (not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime):
+            subprocess.run([str(FFMPEG_DIR / "ffmpeg"), "-v", "error", "-y", "-i", str(src), "-vf",
+                            "scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=22",
+                            "-frames:v", "1", "-q:v", "2", str(dst)], check=True)
+
+
 def cmd_build(lst: L):
     d = lst.data()
+    duo = d.get("style") == "duo"
+    if d.get("style") not in (None, "duo"):
+        errors.append(f"style '{d['style']}' unknown (leave it out, or \"duo\")")
     icons = icon_names()
     left = lst.json.read_text(encoding="utf-8").count('"TODO"')
     if left:
@@ -556,9 +622,29 @@ def cmd_build(lst: L):
                 sec = max(1.0, len(ln["text"]) / 15)
             else:
                 sec = seconds(f)
-            lines.append({"id": f"l{li + 1:02d}", "audio": f"voice/{f.name}", "text": ln["text"], "seconds": sec})
+            lines.append({"id": f"l{li + 1:02d}", "audio": f"voice/{f.name}", "text": ln["text"], "seconds": sec,
+                          **({"who": ln["who"], "whoTone": ln.get("whoTone")} if ln.get("who") else {})})
             s["_lines"].append(li)
             li += 1
+    if duo:
+        cast = d.get("cast") or {}
+        for who, c in cast.items():
+            if c.get("char") not in CHARS or c.get("side") not in ("left", "right"):
+                errors.append(f"cast '{who}': needs char {sorted(CHARS)} and side left/right")
+        flat = [ln for s in d["sections"] for ln in s.get("lines", [])]
+        for n, (x, ln) in enumerate(zip(lines, flat), 1):
+            if ln.get("who") not in cast:
+                errors.append(f"line {n}: who '{ln.get('who')}' is not in cast")
+            for part in (ln, ln.get("other") or {}):
+                if part.get("mood", "smile") not in MOODS or part.get("pose", "idle") not in POSES:
+                    errors.append(f"line {n}: mood is one of {sorted(MOODS)}, pose one of {sorted(POSES)}")
+            for part in (ln, ln.get("other") or {}):
+                if part.get("emote") and part["emote"] not in EMOTES:
+                    errors.append(f"line {n}: emote is one of {sorted(EMOTES)}")
+            x.update({k: ln[k] for k in ("mood", "pose", "other", "bubble", "emote") if k in ln})
+            f = lst.voice / Path(x["audio"]).name
+            if f.exists():
+                x["mouth"] = mouth_track(f, math.ceil(x["seconds"] * FPS))
     cur = LEAD
     for x in lines:
         x["dur"] = math.ceil(x["seconds"] * FPS)
@@ -622,7 +708,7 @@ def cmd_build(lst: L):
     if needs_map and m is None:
         errors.append(f"no OSM data (python make.py osm {lst.slug})")
     pl = d["place"] if needs_map else {}
-    sfx = []
+    sfx, fx = [], []
     out_secs = []
     loc_ev = None
     by_kind = {}
@@ -637,16 +723,24 @@ def cmd_build(lst: L):
              "start": s["start"], "end": s["end"], "lines": s["_lines"]}
         if i:
             sfx.append(["whoosh", s["start"], 0.3])
-        for key in ("photo", "pos", "zoom", "card", "layout", "cta"):
+        for key in ("photo", "pos", "zoom", "card", "layout", "cta", "frame", "chat", "accent", "step"):
             if key in s:
                 o[key] = s[key]
         if "photo" in s:
             chk_photo(s["photo"], where)
         if k == "hook":
-            o["photos"] = s.get("photos") or sorted(p.name for p in lst.img.glob("*.jpg"))[:5]
+            o["photos"] = [] if duo and s.get("photos") == [] else s.get("photos") or sorted(p.name for p in lst.img.glob("*.jpg"))[:5]
             for p in o["photos"]:
                 chk_photo(p, where)
             sfx += [["pop", 6 + n * 7, 0.25] for n in range(len(o["photos"]))]
+            if duo and not o["photos"]:
+                if m is None:
+                    errors.append(f"{where}: \"photos\": [] opens on the map, which needs place.pin and OSM data")
+                else:  # one cross per area ward, same times as MapHook in Duo.tsx
+                    n_w = sum(w["gv"] for w in m["wards"])
+                    hits = [round(4 + n * (s["end"] - s["start"]) * 0.62 / max(1, n_w)) for n in range(n_w)]
+                    sfx += [["pop", h, 0.25] for h in hits] + [["fx_boom", h + 3, 0.22] for h in hits]
+                    fx += [{"type": "shake", "at": h + 3} for h in hits]
         if s.get("stamp") and k in ("hook",) + CLIP_KINDS:
             o["stamp"] = {**s["stamp"], "at": resolve(s, s["stamp"].get("at", 0.5), "stamp")}
             sfx.append(["ding", o["stamp"]["at"], 0.35])
@@ -662,6 +756,21 @@ def cmd_build(lst: L):
                 errors.append(f"{where}: mode must be far or near")
             if k == "city3d" and not d.get("city"):
                 errors.append(f"{where}: listing needs a \"city\" block (from, dests)")
+        if k == "chat":
+            # one bubble per line (its who/side/photo), shown when the line starts
+            o["bubbles"] = []
+            for ln, li in zip(s.get("lines", []), s["_lines"]):
+                if ln.get("photo"):
+                    chk_photo(ln["photo"], where)
+                chk_tone(ln.get("whoTone"), where)
+                at = lines[li]["from"]
+                o["bubbles"].append({"text": ln["text"], "who": ln.get("who", ""), "tone": ln.get("whoTone"),
+                                     "side": ln.get("side", "left"), "photo": ln.get("photo"),
+                                     **({"locked": ln["locked"]} if ln.get("locked") else {}), "at": at})
+                sfx.append(["pop", at, 0.3])
+        if s.get("moves"):
+            # camera pushes inside the photo: z = scale, x, y = 0..1 point of the whole photo brought to the centre
+            o["moves"] = [{**mv, "at": resolve(s, mv.get("at"), "move")} for mv in s["moves"]]
         for key in ("stamps", "callouts", "items", "rows"):
             if key in s:
                 o[key] = []
@@ -679,14 +788,17 @@ def cmd_build(lst: L):
             o["badge"] = {**s["badge"], "at": resolve(s, s["badge"].get("at", 0.8), "badge")}
             chk_icon(s["badge"].get("icon", "check"), where)
             sfx.append(["ding", o["badge"]["at"], 0.5])
+        if ("callouts" in s or "moves" in s) and "photo" in s and (lst.img / s["photo"]).exists():
+            o["photoSize"] = photo_size(lst.img / s["photo"])
         if "callouts" in s and "photo" in s and (lst.img / s["photo"]).exists():
-            iw, ih = o["photoSize"] = photo_size(lst.img / s["photo"])
+            iw, ih = photo_size(lst.img / s["photo"])
             px, py = [float(v.rstrip("%")) / 100 for v in s.get("pos", "50% 50%").split()]
-            sc = max(900 / iw, 850 / ih)
+            fw, fh = s.get("frame", [900, 850])
+            sc = max(fw / iw, fh / ih)
             for c in s["callouts"]:
-                x = c["x"] * iw * sc - (iw * sc - 900) * px
-                y = c["y"] * ih * sc - (ih * sc - 850) * py
-                if not (20 <= x <= 880 and 20 <= y <= 830):
+                x = c["x"] * iw * sc - (iw * sc - fw) * px
+                y = c["y"] * ih * sc - (ih * sc - fh) * py
+                if not (20 <= x <= fw - 20 and 20 <= y <= fh - 20):
                     errors.append(f"{where}: callout '{c['text']}' falls outside the visible crop of {s['photo']}"
                                   f" (x,y are 0..1 of the whole photo; change them or `pos`)")
         if k == "location":
@@ -722,6 +834,28 @@ def cmd_build(lst: L):
         if k == "end":
             o["lastLine"] = lines[s["_lines"][-1]]["from"]
             chk_icon((s.get("cta") or {}).get("icon", "chat"), where)
+        if duo and s.get("reveal"):
+            rv = s["reveal"] if isinstance(s["reveal"], dict) else {"type": s["reveal"]}
+            if rv.get("type") not in REVEALS or k != "photo":
+                errors.append(f"{where}: reveal is for photo sections, one of {sorted(REVEALS)}")
+            o["reveal"] = {"type": rv.get("type"), "at": resolve(s, rv["at"], "reveal") if "at" in rv else s["start"]}
+            if s.get("door"):
+                o["door"] = s["door"]
+            if rv.get("type") == "door":
+                at = o["reveal"]["at"]
+                sfx += [["fx_riser", max(0, at - 27), 0.45], ["fx_boom", at, 0.4], ["fx_sparkle", at + 8, 0.4]]
+                fx.append({"type": "shake", "at": at})
+        for e in s.get("fx", []) if duo else []:
+            if e.get("type") not in FX:
+                errors.append(f"{where}: fx is one of {sorted(FX)}")
+                continue
+            f = resolve(s, e["at"], "fx") if "at" in e else s["start"]
+            fx.append({**e, "at": f})
+            sfx += [[name, max(0, f + dt), v] for name, dt, v in FX[e["type"]]]
+        if duo and s.get("accent") and s["accent"] not in s.get("title", ""):
+            errors.append(f"{where}: accent '{s['accent']}' is not part of the title")
+        if duo and k not in DUO_KINDS:
+            errors.append(f"{where}: kind not available in the duo style ({', '.join(sorted(DUO_KINDS))})")
         out_secs.append(o)
     for c in pl.get("pois", []):
         chk_icon(c.get("icon", "pin"), "place.pois")
@@ -764,7 +898,7 @@ def cmd_build(lst: L):
             loc_ev["hiEnd"] = total
 
     # ---- public dir (img, voice, audio) and photo sizes
-    required = {"music.wav", *(name + ".wav" for name, _, _ in sfx)}
+    required = {"music.wav", *(name + ".wav" for name, _, _ in sfx if not name.startswith("fx_"))}
     missing_audio = sorted(f for f in required if not (lst.audio_assets / f).is_file())
     if missing_audio:
         die(f"missing audio in {lst.audio_assets}: {', '.join(missing_audio)}")
@@ -778,11 +912,22 @@ def cmd_build(lst: L):
             if f.is_file() and (not t.exists() or t.stat().st_mtime < f.stat().st_mtime):
                 shutil.copy2(f, t)
 
+    synth = sorted({name for name, _, _ in sfx if name.startswith("fx_")})
+    if synth:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import sfx as synth_sfx
+        for name in synth:
+            if not (lst.public / "audio" / f"{name}.wav").exists():
+                synth_sfx.write(name, lst.public / "audio" / f"{name}.wav")
+    if duo:
+        duo_backgrounds(lst, [n for s in out_secs for n in [s.get("photo"), *s.get("photos", [])] if n])
     props = {"totalFrames": total, "lines": lines, "sections": out_secs, "map": m, "cams": keys, "loc": loc_ev,
              "tint": tint, "sfx": sorted(sfx, key=lambda x: x[1]),
              "place": {"pinLabel": pl.get("pinLabel", ""), "wardLabel": pl.get("wardLabel", ""),
                        "street": pl.get("address", {}).get("street", ""), "nearLabel": (pl.get("near") or {}).get("label", ""),
                        "nearIcon": (pl.get("near") or {}).get("icon", "pin"), "areaName": pl.get("areaName", "")}}
+    if duo:
+        props.update(style="duo", cast=cast, fx=sorted(fx, key=lambda e: e["at"]))
     lst.props.write_text(json.dumps(props, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"props: {len(lines)} lines, {len(out_secs)} sections, {total} frames ({total / FPS:.1f}s)")
     if m:
@@ -939,6 +1084,9 @@ def cmd_area3d(lst: L, do_render=False):
 
 
 def main():
+    if sys.argv[1:] and sys.argv[1] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
     if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(1)

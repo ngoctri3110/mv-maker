@@ -4,7 +4,7 @@ import { C, clamp, fontFamily, SAFE } from "./theme";
 import { GAP, TimedScene } from "./timeline";
 
 type Word = { text: string; start: number; end: number };
-type Page = { words: Word[]; start: number; end: number };
+type Page = { words: Word[]; start: number; end: number; who?: string; whoTone?: string };
 
 const MAX_WORDS = 5;
 
@@ -43,7 +43,7 @@ const buildPages = (scene: TimedScene): Page[] => {
     const size = Math.ceil(clause.length / count);
     for (let i = 0; i < clause.length; i += size) {
       const chunk = clause.slice(i, i + size);
-      pages.push({ words: chunk, start: chunk[0].start, end: 0 });
+      pages.push({ words: chunk, start: chunk[0].start, end: 0, who: scene.who, whoTone: scene.whoTone });
     }
   }
   pages.forEach((p, i) => {
@@ -52,13 +52,38 @@ const buildPages = (scene: TimedScene): Page[] => {
   return pages;
 };
 
-export const Captions: React.FC<{ scenes: TimedScene[] }> = ({ scenes }) => {
+export const Captions: React.FC<{ scenes: TimedScene[]; pill?: boolean }> = ({ scenes, pill }) => {
   const frame = useCurrentFrame();
   const pages = useMemo(() => scenes.flatMap(buildPages), [scenes]);
   const page = pages.find((p) => frame >= p.start && frame < p.end);
   if (!page) return null;
 
+  const color = page.whoTone && page.whoTone in C ? C[page.whoTone as keyof typeof C] : C.accentDeep;
+  if (pill)
+    return (
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1436, display: "flex", justifyContent: "center", fontFamily }}>
+        <div
+          style={{
+            display: "flex", gap: 12, padding: "12px 30px", borderRadius: 22, background: "#FFFFFF", boxShadow: "0 8px 26px rgba(20,32,46,0.16)",
+            fontWeight: 800, fontSize: 44, lineHeight: 1.2, whiteSpace: "nowrap",
+            scale: interpolate(frame, [page.start, page.start + 5], [0.94, 1], { ...clamp, easing: Easing.out(Easing.back(2)) }),
+          }}
+        >
+          {page.words.map((w, i) => (
+            <span key={i} style={{ color: frame >= w.start && frame < w.end ? color : C.ink }}>{w.text}</span>
+          ))}
+        </div>
+      </div>
+    );
   return (
+    <>
+    {page.who ? (
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1240, display: "flex", justifyContent: "center" }}>
+        <div style={{ fontFamily, fontWeight: 800, fontSize: 30, color: "#fff", background: color, padding: "4px 22px", borderRadius: 24, border: "4px solid #fff" }}>
+          {page.who}
+        </div>
+      </div>
+    ) : null}
     <div
       style={{
         position: "absolute",
@@ -85,10 +110,11 @@ export const Captions: React.FC<{ scenes: TimedScene[] }> = ({ scenes }) => {
       }}
     >
       {page.words.map((w, i) => (
-        <span key={i} style={{ color: frame >= w.start && frame < w.end ? C.accentDeep : C.ink }}>
+        <span key={i} style={{ color: frame >= w.start && frame < w.end ? color : C.ink }}>
           {w.text}
         </span>
       ))}
     </div>
+    </>
   );
 };

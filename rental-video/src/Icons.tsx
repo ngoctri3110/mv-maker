@@ -5,7 +5,7 @@ export type IconName =
   | "ac" | "fridge" | "wardrobe" | "bed" | "sun" | "solar" | "elevator" | "finger" | "clock"
   | "washer" | "line" | "bolt" | "drop" | "service" | "scooter" | "home" | "mall" | "school"
   | "market" | "plane" | "court" | "check" | "sparkle" | "chat" | "pin" | "hospital" | "park" | "supermarket"
-  | "money";
+  | "money" | "tv" | "kitchen" | "sink" | "shower" | "balcony";
 
 const S = { stroke: "#15171C", strokeWidth: 4, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
@@ -215,6 +215,40 @@ const shapes: Record<IconName, React.ReactNode> = {
       <path d="M50 42 v16" />
       <circle cx="22" cy="50" r="3" fill="#FFFFFF" stroke="none" />
       <circle cx="78" cy="50" r="3" fill="#FFFFFF" stroke="none" />
+    </g>
+  ),
+  tv: (
+    <g {...S}>
+      <rect x="6" y="18" width="88" height="54" rx="6" fill="#2B2F38" />
+      <path d="M18 62 L42 28" stroke="#8FA3BF" />
+      <path d="M50 72 v14 M30 88 h40" />
+    </g>
+  ),
+  kitchen: (
+    <g {...S}>
+      <path d="M14 44 h62 v26 a14 14 0 0 1 -14 14 H28 a14 14 0 0 1 -14 -14 Z" fill="#E8453C" />
+      <path d="M76 50 h16 M10 44 h70" />
+      <path d="M32 32 q-6 -8 0 -16 M48 32 q-6 -8 0 -16 M64 32 q-6 -8 0 -16" fill="none" />
+    </g>
+  ),
+  sink: (
+    <g {...S}>
+      <path d="M58 52 V26 a14 14 0 0 0 -28 0 v8" fill="none" strokeWidth="8" />
+      <path d="M8 52 h84 l-8 34 H16 Z" fill="#CFD6DE" />
+    </g>
+  ),
+  shower: (
+    <g {...S}>
+      <path d="M18 92 V24 a14 14 0 0 1 14 -14 h18 a14 14 0 0 1 14 14 v6" fill="none" />
+      <path d="M42 46 a22 18 0 0 1 44 0 Z" fill="#CFD6DE" />
+      <path d="M48 58 v10 M64 58 v10 M80 58 v10 M56 76 v10 M72 76 v10" stroke="#2F7DE1" />
+    </g>
+  ),
+  balcony: (
+    <g {...S}>
+      <rect x="24" y="8" width="52" height="50" fill="#BFE3FF" />
+      <path d="M50 8 v50" />
+      <path d="M6 54 h88 M10 54 v36 M26 54 v36 M42 54 v36 M58 54 v36 M74 54 v36 M90 54 v36 M6 90 h88" />
     </g>
   ),
   pin: (

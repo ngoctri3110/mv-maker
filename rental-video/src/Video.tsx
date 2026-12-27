@@ -4,16 +4,23 @@ import { AbsoluteFill, Easing, Img, interpolate, OffthreadVideo, Sequence, stati
 import { Captions } from "./Captions";
 import { Icon, IconName } from "./Icons";
 import { BaseMap, Cam, centroid, MapData, Pill, project, Pt, ScreenPath } from "./Map";
+import { CharId } from "./Chibi";
+import { FxEvent, Reveal } from "./Fx";
 import { C, clamp, fontFamily } from "./theme";
+import { Duo } from "./Duo";
 import { TimedScene } from "./timeline";
 
 // Mọi thứ riêng của một căn (chữ, ảnh, mốc thời gian, camera) đến từ props.json do make.py dựng.
 // Không sửa file này cho một căn cụ thể: sửa listing.json.
 
 type Chip = { icon: IconName; text: string; at: number };
-type Section = {
-  kind: "hook" | "area" | "photo" | "location" | "tiles" | "costs" | "end" | "area3d" | "city3d";
+export type Section = {
+  kind: "chat" | "hook" | "area" | "photo" | "location" | "tiles" | "costs" | "end" | "area3d" | "city3d";
   clip?: string;
+  accent?: string;
+  reveal?: Reveal;
+  door?: string;
+  step?: string;
   kicker: string;
   title: string;
   tone?: string;
@@ -27,10 +34,14 @@ type Section = {
   layout?: "rows" | "grid";
   photos?: string[];
   photoSize?: [number, number];
+  frame?: [number, number];
+  moves?: { at: number; x: number; y: number; z: number }[];
+  chat?: { name: string; sub?: string };
+  bubbles?: { text: string; who: string; tone?: string; side: "left" | "right"; photo?: string; locked?: string; at: number }[];
   stamp?: { text: string; at: number; color?: string };
   stamps?: { text: string; at: number; color?: string; x?: number; y?: number; rot?: number }[];
   callouts?: { icon: IconName; text: string; x: number; y: number; at: number; side?: "left" | "right" }[];
-  items?: { icon: IconName; text: string; at: number; tone?: string }[];
+  items?: { icon: IconName; text: string; at: number; tone?: string; bad?: boolean }[];
   rows?: { icon: IconName; name: string; price: string; unit?: string; at: number }[];
   badge?: { icon?: IconName; text: string; at: number };
   cta?: { icon?: IconName; title: string; sub?: string; address?: string };
@@ -52,6 +63,9 @@ type LocEv = {
   tintTo: number;
 };
 export type ListingProps = {
+  style?: "duo";
+  fx?: FxEvent[];
+  cast?: Record<string, { char: CharId; side: "left" | "right" }>;
   totalFrames: number;
   lines: TimedScene[];
   sections: Section[];
@@ -64,16 +78,16 @@ export type ListingProps = {
 };
 
 // ---------- chuyển động ----------
-const pop = (f: number, s: number, d = 9) =>
+export const pop = (f: number, s: number, d = 9) =>
   interpolate(f, [s, s + d], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.8)) });
-const ease = (f: number, a: number, b: number) =>
+export const ease = (f: number, a: number, b: number) =>
   b <= a ? (f >= a ? 1 : 0) : interpolate(f, [a, b], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-const fadeIO = (f: number, a: number, b: number, d = 8) =>
+export const fadeIO = (f: number, a: number, b: number, d = 8) =>
   b - a <= 2 * d ? 0 : interpolate(f, [a, a + d, b - d, b], [0, 1, 1, 0], clamp);
-const tone = (t?: string, dflt: string = C.accent) => (t && t in C ? C[t as keyof typeof C] : dflt);
+export const tone = (t?: string, dflt: string = C.accent) => (t && t in C ? C[t as keyof typeof C] : dflt);
 const vis = (p: number) => Math.min(1, Math.max(0, p * 3));
 
-const camAt = (keys: [number, Cam][], f: number): Cam => {
+export const camAt = (keys: [number, Cam][], f: number): Cam => {
   if (keys.length === 0) return { x: 0, y: 0, z: 0.3 };
   if (keys.length === 1) return keys[0][1];
   let i = 0;
@@ -162,22 +176,22 @@ const ChipCard: React.FC<{ f: number; from: number; to: number; chips: Chip[]; t
 
 const Photo: React.FC<{
   src: string; x: number; y: number; w: number; h: number; pos?: string; zoom?: number; rot?: number;
-  children?: React.ReactNode; style?: React.CSSProperties;
-}> = ({ src, x, y, w, h, pos = "50% 50%", zoom = 1, rot = 0, children, style }) => (
+  children?: React.ReactNode; style?: React.CSSProperties; view?: string;
+}> = ({ src, x, y, w, h, pos = "50% 50%", zoom = 1, rot = 0, children, style, view }) => (
   <div
     style={{
       position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 30, overflow: "hidden",
       border: "10px solid #FFFFFF", boxShadow: "0 24px 60px rgba(0,0,0,0.28)", transform: `rotate(${rot}deg)`, ...style,
     }}
   >
-    <div style={{ position: "absolute", inset: 0, transform: `scale(${zoom})`, transformOrigin: "50% 45%" }}>
+    <div style={{ position: "absolute", inset: 0, transform: view ?? `scale(${zoom})`, transformOrigin: view ? "0 0" : "50% 45%" }}>
       <Img src={staticFile(`img/${src}`)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: pos }} />
       {children}
     </div>
   </div>
 );
 
-const Stamp: React.FC<{ f: number; at: number; text: string; color: string; x: number; y: number; rot?: number }> = ({ f, at: a, text, color, x, y, rot = -8 }) => {
+export const Stamp: React.FC<{ f: number; at: number; text: string; color: string; x: number; y: number; rot?: number }> = ({ f, at: a, text, color, x, y, rot = -8 }) => {
   const p = interpolate(f, [a, a + 6], [2.2, 1], { ...clamp, easing: Easing.out(Easing.quad) });
   return (
     <div
@@ -263,6 +277,55 @@ const HookScene: React.FC<SceneP> = ({ f, s, P }) => {
   );
 };
 
+// Khung chat điện thoại: mỗi câu thoại là một bong bóng, tin cũ trôi lên khi tin mới tới
+const ChatScene: React.FC<SceneP> = ({ f, s }) => {
+  const o = s.start === 0 ? interpolate(f, [s.end - 8, s.end], [1, 0], clamp) : fadeIO(f, s.start, s.end);
+  if (o <= 0) return null;
+  const bubbles = s.bubbles ?? [];
+  return (
+    <AbsoluteFill style={{ opacity: o, fontFamily }}>
+      <div
+        style={{
+          position: "absolute", left: 80, top: 430, width: 920, height: 790, borderRadius: 44, background: "#FFFFFF", overflow: "hidden",
+          boxShadow: "0 24px 60px rgba(0,0,0,0.24)", display: "flex", flexDirection: "column",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "20px 32px", borderBottom: "3px solid #E9ECF0", background: "#fff", zIndex: 1 }}>
+          <div style={{ width: 72, height: 72, borderRadius: 36, background: tone(s.tone), display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 900, fontSize: 38 }}>
+            {(s.chat?.name ?? "").trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
+          </div>
+          <div>
+            <div style={{ fontWeight: 900, fontSize: 38, color: C.ink, lineHeight: 1.1 }}>{s.chat?.name}</div>
+            {s.chat?.sub ? <div style={{ fontWeight: 700, fontSize: 25, color: C.dim }}>{s.chat.sub}</div> : null}
+          </div>
+        </div>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "0 32px 28px", background: "#F3F5F8" }}>
+          {bubbles.map((b, k) => {
+            if (f < b.at - 4 && !(k === 0 && s.start === 0)) return null;
+            const p = k === 0 && s.start === 0 ? 1 : pop(f, b.at - 4, 10);
+            const right = b.side === "right";
+            return (
+              <div
+                key={k}
+                style={{
+                  flexShrink: 0, alignSelf: right ? "flex-end" : "flex-start", maxWidth: 700, marginTop: 20, padding: b.photo ? 14 : "18px 28px",
+                  borderRadius: 34, borderBottomRightRadius: right ? 8 : 34, borderBottomLeftRadius: right ? 34 : 8,
+                  background: right ? tone(b.tone) : "#FFFFFF", color: right ? "#fff" : C.ink, boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
+                  fontWeight: 700, fontSize: 37, lineHeight: 1.25, opacity: vis(p), transform: `scale(${0.7 + 0.3 * p})`,
+                  transformOrigin: right ? "right bottom" : "left bottom",
+                }}
+              >
+                {b.photo ? <Img src={staticFile(`img/${b.photo}`)} style={{ width: 560, height: 220, objectFit: "cover", borderRadius: 24, display: "block", marginBottom: 12 }} /> : null}
+                <div style={{ padding: b.photo ? "0 14px 6px" : 0 }}>{b.text}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const AreaOverlay: React.FC<SceneP> = ({ f, s, P, cam }) => {
   const o = fadeIO(f, s.start, s.end);
   if (o <= 0) return null;
@@ -284,8 +347,8 @@ const AreaOverlay: React.FC<SceneP> = ({ f, s, P, cam }) => {
 };
 
 // Khung ảnh chuẩn của các cảnh ảnh: 900x850 tại (90, 420)
-const PW = 900, PH = 850;
-const PhotoScene: React.FC<SceneP> = ({ f, s }) => {
+export const PhotoScene: React.FC<SceneP & { cy?: number }> = ({ f, s, cy = 845 }) => {
+  const [PW, PH] = s.frame ?? [900, 850];
   const o = fadeIO(f, s.start, s.end);
   if (o <= 0 || !s.photo) return null;
   const pos = s.pos ?? "50% 50%";
@@ -294,9 +357,19 @@ const PhotoScene: React.FC<SceneP> = ({ f, s }) => {
   const sc = Math.max(PW / iw, PH / ih);
   const P2 = (x: number, y: number): Pt => [x * iw * sc - (iw * sc - PW) * px, y * ih * sc - (ih * sc - PH) * py];
   const z0 = s.zoom ?? 1;
+  // camera trong ảnh: đi lần lượt qua các điểm `moves`, không lộ mép ảnh
+  let v = { x: PW / 2, y: PH / 2, z: z0 + 0.06 * ease(f, s.start, s.end) };
+  for (const m of s.moves ?? []) {
+    const [mx, my] = P2(m.x, m.y);
+    const t = ease(f, m.at - 6, m.at + 26);
+    v = { x: v.x + (mx - v.x) * t, y: v.y + (my - v.y) * t, z: v.z + (m.z - v.z) * t };
+  }
+  const edge = (c: number, size: number) => Math.min(0, Math.max(size - size * v.z, size / 2 - c * v.z));
+  const view = s.moves ? `translate(${edge(v.x, PW)}px, ${edge(v.y, PH)}px) scale(${v.z})` : undefined;
+  const pz = view ? 1 / v.z : 1;
   return (
     <AbsoluteFill style={{ opacity: o, transform: `translateY(${(1 - o) * 40}px)` }}>
-      <Photo src={s.photo} x={90} y={420} w={PW} h={PH} pos={pos} zoom={z0 + 0.06 * ease(f, s.start, s.end)}>
+      <Photo src={s.photo} x={540 - PW / 2} y={cy - PH / 2} w={PW} h={PH} pos={pos} zoom={z0 + 0.06 * ease(f, s.start, s.end)} view={view}>
         {(s.callouts ?? []).map((it) => {
           const p = P2(it.x, it.y);
           const side = it.side ?? (it.x < 0.5 ? "left" : "right");
@@ -306,10 +379,10 @@ const PhotoScene: React.FC<SceneP> = ({ f, s }) => {
               <div
                 style={{
                   position: "absolute", left: p[0] - 16, top: p[1] - 16, width: 32, height: 32, borderRadius: 16,
-                  background: C.accent, border: "5px solid #fff", transform: `scale(${sp})`,
+                  background: C.accent, border: "5px solid #fff", transform: `scale(${sp * pz})`,
                 }}
               />
-              <Pill x={p[0] + (side === "left" ? 30 : -30)} y={p[1] < 90 ? p[1] + 50 : p[1] - 50} anchor={side} scale={sp} size={30}>
+              <Pill x={p[0] + (side === "left" ? 30 : -30) * pz} y={p[1] < 90 ? p[1] + 50 * pz : p[1] - 50 * pz} anchor={side} scale={sp * pz} size={30}>
                 <Icon name={it.icon} size={40} />
                 {it.text}
               </Pill>
@@ -474,25 +547,26 @@ const LocationOverlay: React.FC<SceneP> = ({ f, s, P, cam }) => {
   );
 };
 
-const TilesScene: React.FC<SceneP> = ({ f, s }) => {
+const TilesScene: React.FC<SceneP> = ({ f, s, P }) => {
   const o = fadeIO(f, s.start, s.end);
   if (o <= 0) return null;
   const items = s.items ?? [];
   const n = items.length;
+  const tag = s.lines.some((i) => P.lines[i].who) ? 60 : 0; // chừa chỗ cho nhãn tên người nói
   const tones = [C.blue, C.green, C.hot, C.accent, C.purple, C.pink];
   if (s.layout === "grid") {
     const rowsN = Math.ceil(n / 2);
-    const h = rowsN === 1 ? 740 : (780 - 40 * (rowsN - 1)) / rowsN;
+    const h = rowsN === 1 ? 740 : (780 - tag - 40 * (rowsN - 1)) / rowsN;
     return (
       <AbsoluteFill style={{ opacity: o }}>
         {items.map((it, k) => (
           <Tile key={k} icon={it.icon} text={it.text} s={pop(f, it.at, 10)} x={k % 2 ? 560 : 60} y={470 + Math.floor(k / 2) * (h + 40)} w={460} h={h}
-            iconSize={rowsN === 1 ? 300 : 170} tone={tone(it.tone, tones[k % tones.length])} />
+            iconSize={rowsN === 1 ? 300 : rowsN === 2 ? 170 : 110} tone={tone(it.tone, tones[k % tones.length])} />
         ))}
       </AbsoluteFill>
     );
   }
-  const h = n <= 3 ? 245 : (830 - 30 * (n - 1)) / n;
+  const h = n <= 3 ? 245 : (830 - tag - 30 * (n - 1)) / n;
   return (
     <AbsoluteFill style={{ opacity: o }}>
       {items.map((it, k) => (
@@ -608,7 +682,7 @@ const Clip3DScene: React.FC<SceneP> = ({ f, s }) => {
   );
 };
 
-const Soundtrack: React.FC<{ P: ListingProps }> = ({ P }) => (
+export const Soundtrack: React.FC<{ P: ListingProps }> = ({ P }) => (
   <>
     <Audio
       src={staticFile("audio/music.wav")}
@@ -629,7 +703,7 @@ const Soundtrack: React.FC<{ P: ListingProps }> = ({ P }) => (
 );
 
 // ---------- ráp ----------
-const DIMMED = new Set(["hook", "photo", "tiles", "costs"]);
+const DIMMED = new Set(["chat", "hook", "photo", "tiles", "costs"]);
 const dimFor = (P: ListingProps, g: number) => {
   if (g < 6) return 0;
   const s = P.sections.find((x) => g >= x.start && g < x.end) ?? P.sections[P.sections.length - 1];
@@ -638,6 +712,7 @@ const dimFor = (P: ListingProps, g: number) => {
 };
 
 const SCENES: Record<Section["kind"], React.FC<SceneP>> = {
+  chat: ChatScene,
   hook: HookScene,
   area: AreaOverlay,
   photo: PhotoScene,
@@ -654,6 +729,7 @@ export const Listing: React.FC<ListingProps> = (P) => {
   if (!P.lines) {
     return <AbsoluteFill style={{ background: C.land, fontFamily, fontSize: 40, padding: 80 }}>Chạy python make.py build &lt;slug&gt;</AbsoluteFill>;
   }
+  if (P.style === "duo") return <Duo {...P} />;
   const cam = camAt(P.cams, f);
   let dim = 0;
   for (let k = 0; k < 10; k++) dim += dimFor(P, f - k) / 10;

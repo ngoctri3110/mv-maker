@@ -4,6 +4,11 @@
 
 ### Added
 
+- Rental videos: `"style": "duo"`, two original chibi characters that talk (mouth follows the voice), gesture and
+  react beside the room photos. Also per-line voices, chat scenes and camera moves inside a photo.
+  Reveals (a door that opens on a spoken phrase, whip, iris, flip), confetti and other effects with synthesised sounds,
+  a map opening without room photos, and `pitch` / `tempo` per line.
+
 - Rental ad routing, a read-only `mv rental` source check and an optional opening
   camera orbit for inline area3d tours. Copied skills can plan without a renderer.
   Photo and price presentations can omit the map and address.
