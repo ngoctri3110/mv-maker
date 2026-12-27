@@ -121,6 +121,16 @@ class ProofTests(unittest.TestCase):
             label = (root / "work" / "l009.txt").read_text(encoding="utf-8")
             self.assertTrue(label.startswith("S9  0:18.0"))
 
+    def test_phrases_use_word_times_or_estimates(self):
+        timed = dict(text="Go now, stay", start=1, end=4, words=[["Go", 1, 1.4], ["now,", 1.5, 2], ["stay", 3, 4]])
+        self.assertEqual([(p["text"], p["start"], p["approx"]) for p in assist.phrases([timed])],
+                         [("Go now,", 1.0, False), ("stay", 3.0, False)])
+        plain = assist.phrases([dict(text="Một hai, ba bốn", start=10, end=18)])
+        self.assertEqual([p["text"] for p in plain], ["Một hai,", "ba bốn"])
+        self.assertEqual([p["approx"] for p in plain], [False, True])
+        self.assertAlmostEqual(plain[1]["start"], 14.5)
+        self.assertEqual(len(assist.phrases([dict(text="x " * 20, start=0, end=5)])), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

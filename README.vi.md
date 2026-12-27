@@ -1,5 +1,8 @@
 # MV Maker
 
+**Dựng podcast ngắn** — [Quy trình từ tập phỏng vấn đến gói đăng](docs/podcast-series.vi.md)
+gồm tiếng gốc, phụ đề Việt, trích dẫn, minh họa động và đoạn kết bằng nhạc và chữ.
+
 **Biến một bài hát thành MV ca nhạc hoặc video lyric bằng AI agent** - skill cho **Claude Code** và **OpenAI Codex**
 (dùng được với mọi agent đọc được `SKILL.md` và chạy được lệnh shell), dựng bằng FFmpeg. [English](README.md)
 

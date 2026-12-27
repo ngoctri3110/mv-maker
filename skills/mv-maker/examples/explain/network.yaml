@@ -46,3 +46,14 @@ scenes:
     title: Test beyond the lab
     detail: Check the predictions against real labels.
     seconds: 3
+  - style: story-diorama
+    kicker: "09 / RECAP"
+    title: Each step rests on the last
+    items: [Request, Model, Scores, Check]
+    cues: [0.5, 1.1, 1.7, 2.3]
+    seconds: 3
+  - style: story-cast
+    title: Your turn
+    cast: [{name: Guide, look: ky-su}]
+    acting: [{at: 0, mood: happy, do: wave}, {at: 1.5, do: explain}]
+    seconds: 3

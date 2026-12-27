@@ -100,13 +100,21 @@ def detect_cuts(rgb, fps: float) -> tuple[list[int], list[float]]:
     px = np.zeros(len(g), np.float32)
     px[1:] = np.abs(g[1:].astype(np.float32) - g[:-1]).mean(axis=(1, 2)) / 255
     score = 0.6 * d + 0.4 * np.minimum(px * 3, 1)
+    # Flat motion-graphic cards can have identical grayscale values across a hard
+    # color cut. Normalizing two constant frames also erases their differences.
+    card_cut = np.zeros(len(g), dtype=bool)
+    if rgb.ndim == 4:
+        flat = g.std(axis=(1, 2)) < 3
+        colors = rgb.mean(axis=(1, 2))
+        card_cut[1:] = flat[1:] & flat[:-1] & (np.abs(np.diff(colors, axis=0)).max(axis=1) > 70)
+        score[card_cut] = 1
     cuts, last = [], -999
     med = float(np.median(score)) if len(score) else 0
     thr = max(0.22, med * 5)
     for i in range(1, len(score)):
         lo, hi = max(1, i - 2), min(len(score), i + 3)
         if score[i] >= thr and score[i] == score[lo:hi].max() and i - last >= max(2, int(fps * 0.12)):
-            if same_shot(g[i - 1], g[i]) or i / fps < 0.15:   # a zoom pulse / shake on the beat; the fade-in
+            if (not card_cut[i] and same_shot(g[i - 1], g[i])) or i / fps < 0.15:
                 continue
             j = i                                 # a gradual transition (dissolve, zoom) counts from where it starts
             while j - 1 > last and score[j - 1] > thr * 0.35 and i - j < fps * 0.4:

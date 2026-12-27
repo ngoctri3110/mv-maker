@@ -1,6 +1,6 @@
 ---
 name: mv-maker
-description: Create room and apartment rental ads, property listing videos, 3D building and neighborhood tours, commute comparisons, music videos, lyric and poster videos, fan edits, beat-synced clips, 2D or 3D explainers and narrated motion graphics. Use for MV Maker workspace setup, video channels, topics, episodes, Explainer Video templates, storyboards and rendering in any language.
+description: Create podcast and interview shorts with translated captions, evidence and kinetic endings, room and apartment rental ads, property listing videos, 3D building and neighborhood tours, commute comparisons, music videos, lyric and poster videos, fan edits, beat-synced clips, 2D or 3D explainers and narrated motion graphics. Use for MV Maker workspace setup, video channels, topics, episodes, Explainer Video templates, storyboards and rendering in any language.
 ---
 
 # MV Maker
@@ -39,9 +39,33 @@ Never search other checkouts, old listings or personal media for a template.
   For music episodes use `mv episode new <channel> [topic] <episode>` instead of `mv new`.
   For explainers use the route below in place of steps 1–3.
 
+## Editing presets and local reference learning
+
+For multi-cut Dossier interviews, read [Dossier](reference/dossier.md) and
+[the podcast series guide](reference/podcast-series.md). Resume with
+`mv status "<p>" --dossier` when a starter storyboard is also present.
+For a short music-only takeaway derived from the conversation, use
+`mv editorial "<p>" --init --kinetic` on a new brief. Keep original voices,
+distinguish the host's premise from the guest's answer, and time translated captions
+to the audible words. Review the actual joins with `mv dossier "<p>" --listen`.
+Use a fresh `--mode final --bundle v01` after approval. Do not publish automatically.
+For a story-led edit, start with `mv editorial <p> --init` only on a new brief.
+Write the viewer's question, check each claim against its source, and map the
+hook, open question, evidence, turn and payoff to cuts. Review the resulting
+timeline with `mv editorial <p>` and keep the editor's closing question separate
+from the interviewee's words. Avoid promises about audience retention.
+Check the source timestamps, project documents and original speech. Preview with
+`mv dossier <p> --sheet` and `mv dossier <p>` before the final mode. Retain the approval gates below.
+For a simple Dossier hook, Blockbuster, Triangle, Heatmap, Mosaic or Fight Edits, use
+[editing presets](reference/edit-styles.md) and `mv auto`. For a reusable style from local
+reference videos, run `mv learn-style <video> ... -o <style.yaml>`, then apply the file with
+`mv auto <project> --plan <style.yaml>`. Inspect the proxy against the reference before
+approval. Keep the same storyboard and footage gates below.
+
 ## Explainers and narrated motion
 
-1. Read [motion.md](reference/motion.md). For the Explainer Video library, read
+1. Read [motion.md](reference/motion.md). For a narrated story or 3D scene also read
+   [story-craft.md](reference/story-craft.md) (depth, light, timing to words, the `story-diorama` style, talking characters with `story-cast`). For the Explainer Video library, read
    [explainer-video.md](reference/explainer-video.md). Check the installation includes
    `vendor/explainer-video`. For local Vietnamese speech consult [vieneu.md](reference/vieneu.md)
    and check `mv voices` before adding `--tts`.
@@ -56,7 +80,8 @@ Never search other checkouts, old listings or personal media for a template.
    or `mv episode explain <channel> [topic] <episode> "<config>" --check` with the intended options.
    Resolve style, mode, source window and aspect mismatches before removing `--check`.
    Skip `mv new` and `episode new` here. Both populate the required empty destination.
-4. Continue at step 4. Inspect proxy frames at the intended aspect including opening,
+4. Continue at step 4. Run `mv proof "<p>" --beats` to check each phrase against its picture.
+   Inspect proxy frames at the intended aspect including opening,
    peak motion, labels and closing. Compare with the brief, fix affected scenes and preserve
    credits. For repeated failures, isolate one scene before retrying full renders.
 

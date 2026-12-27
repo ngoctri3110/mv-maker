@@ -1,5 +1,10 @@
 # MV technique catalogue
 
+For interview edits, see [Podcast series](podcast-series.md). Dossier can animate
+an ordered sample from columns to a row (`distribution`) and turn a shared number
+into a short three-beat closing question (`kinetic`). Use these only when the
+spoken point benefits from the visual comparison.
+
 Use this to PROPOSE techniques from the song's meaning (see SKILL.md step 3). Every proposal = technique ID +
 one line tying it to the lyric/emotion, written in the user's language. ✅ = `mv` renders it ·
 🛠 = manual in CapCut/Resolve, or extend `scripts/mv.py`.
@@ -14,7 +19,7 @@ graphic contrast is the point, e.g. "you / me", before / after, a beat-heavy dan
 
 - **M-STOMP** uses `motion.style: kinetic-stomp` with `lyrics: true` for a short hook. Use `swiss-grid` for longer lines.
 - **M-PAPER** uses `paper-story` for a walking figure or `vintage-collage` for an illustrated memory.
-- **M-EXPLAIN** uses `system-flow` for a request path, `neural-3d` for a stylized network, `city-route` for a schematic trip and `metric-poster` for supplied numbers. See [motion.md](motion.md).
+- **M-EXPLAIN** uses `system-flow` for a request path, `neural-3d` for a stylized network, `city-route` for a schematic trip `metric-poster` for supplied numbers and `story-diorama` for steps that build on each other. **M-CAST** uses `story-cast` for characters who talk and react ([story craft](story-craft.md)). See [motion.md](motion.md).
 
 ## 1. Composition - two or more videos in one frame
 | ID | Name | Meaning / when to use | storyboard | |
@@ -80,6 +85,11 @@ Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the c
 
 | ID | Look | Emotion | fx |
 |---|---|---|---|
+| L-MOSAIC | Tile reveal | Uncover footage through a staggered grid of square tiles | `fx: [mosaic]` or `mosaic:0.45` in seconds |
+| D-DOC | Dossier document insert | Zoom to a source line, sweep a highlight over the original pixels | [Dossier views](dossier.md) `paper`, `negative`, `number` |
+| D-RACK | Dossier focus pull | Shift focus from the live foreground to a source, or place type behind the speaker | [Dossier views](dossier.md) `rack`, `behind` |
+| D-CUE | Interview cutaway | Switch framing, timed words and indexed local B-roll without cutting the voice | [Dossier cues](dossier.md) |
+| D-LOOP | Closing question | Fade from the last answer to an attributed viewer question, then back to the first frame | [Editorial planning](dossier.md#editorial-planning) |
 | L-GRADE | Colour grade preset | One consistent, graded look across all shots | `grade:<name>` |
 | C-LETTERBOX | Cinema bars | "This is a film", ballads, storytelling | `letterbox:0.1` |
 | L-LEAK | Light leak | Warm memories, film, love | `leak:0.4` |
@@ -172,3 +182,84 @@ Finishing: `letterbox[:0.1]` cinema bars · `open[:1.6]` bars parting from the c
 ## Platform specs
 See `reference/platforms.md` (TikTok, Reels, Facebook, Shorts, YouTube: format, length, safe zones, hook, loudness)
 and `mv platforms`. Plan the platforms before choosing footage.
+
+### Tech Motion pilot (landscape)
+Use Node 22+, the motion Playwright setup, Chrome or Edge, FFmpeg and Be Vietnam Pro Bold.
+Run `node skills/mv-maker/motion/tech.mjs <project> [M001 M002 ...]` from the checkout.
+Use a dedicated project with an existing sources directory. This regenerates the selected
+M-numbered clips (all if omitted). Keep the 24 fps storyboard and JSON start times aligned.
+Clips have two extra frames for trim tolerance. Run review, proxy and proof after changes.
+The 1280 x 720 pilot leaves the bottom strip for separately timed captions.
+
+Use a UTF-8 tech.json object with brand, five chapters, duration in seconds (default 90)
+and scenes. Each scene is an array of kind, start seconds, title and its ordered inputs.
+The layouts and cue offsets are specific to the pilot. Preserve its order and timing for reuse.
+- prompt: stem, blank marker. kitchen: answer, two jar names. desktop: answer, battery label.
+- contrast: two contexts, shared term, two completions. Keep the common term centered.
+- send: question, answer, button. Show the click before the response.
+- journey: three stages and a follow-up. split: two roles, app name, output and interface labels.
+- context: three label/value pairs and a group label. Carry the network across the cut.
+- tokens: four fragments, caveat, definition. pieces: whole word, two pieces, space and punctuation labels, caveat.
+- ids: four strings, four illustrative IDs, caveat. seats: two numbers, two interests, takeaway.
+  Match the second ID to the first seat number. Retain the illustrative disclaimer.
+Inspect both extremes of zoom and intermediate frames. Treat speech pauses as reading time
+when the graphics still convey the current spoken idea.
+
+
+#### Dark token sequence
+Set tech.json style to token-dark for the 548-frame landscape demonstration.
+Use duration 22.833333333333332 and three scene entries with start times 0,
+7.666666666666667 and 14.333333333333334 seconds. Supply four words including
+the punctuation, four numeric illustrative IDs and nine labels in order:
+input, simplified segmentation, alternative, single part, two parts, space,
+punctuation, hypothetical IDs and disclaimer. The example splits the second
+word after three characters and follows its illustrative ID to a number line.
+Check the split and text widths manually for a new example. The layout is
+timed to this excerpt. Keep captions selectable to avoid covering the diagram.
+
+
+#### Quote workflow illustration
+The quote-flow option for the tech.mjs renderer is an episode-specific worked example.
+Use 11 measured cues, a copy array of title and script pairs, and the label array from
+the episode's tech.json. A dated inventory becomes 18 symbols worth ten items each.
+Six are reserved and three more are required to fulfill the request. Adjust all drawn
+quantities and spoken numbers together if the example changes. Use a separate display
+transcript for pronunciation overrides. Inspect the camera framing and subtitle tracks.
+
+
+#### Morning flight pilot
+The morning-flight option of tech.mjs uses a fixed set of 25 narrated cues, title and script
+pairs in copy, and a labels array in tech.json. Its 120-second landscape composition uses
+perspective-projected point clouds, a flight comparison and a triangular tool loop.
+Use the scene order in morning-flight.js. Times inside a cue are in seconds. Check the
+illustrative fares, arrival deadlines and time buffer against the script when editing.
+The 09:00 meeting requires landing by 07:30 given a 90-minute transfer. Optional Foley and
+selectable subtitles are mixed separately from the picture.
+
+#### Dawn illustrations for Morning Flight
+Set dawn to true in the morning-flight tech.json and include its art array of localized
+labels to use motion/dawn.js. The alternate pass replaces 12 of the 25 cues and keeps
+the original timing. It uses a layered sunrise, night office, isometric server stack,
+aircraft profile, timed transfer map, ticket and permission check. Keep the airport,
+meeting room and approval text in sync with the narration. Preview the cut inside
+the first cue at 1.87 seconds as well as the outer storyboard boundaries. The other
+13 cues use the original renderer. Omitting dawn keeps the first version intact.
+
+#### Morning flight 3D inserts
+The internal render.mjs job option laptopPlate applies only to macbook-3d-showcase.
+Use original mode. The sleep plate turns the display off. Reverse its 0–3.8 second
+range for a closing lid. The booking plate uses scene.items for three display strings
+(heading, date, submit button) and the 4.93–7.49 second source range. The optional
+cabinSky flag removes the ice ridges from aviation-design-chronicle in the cabin
+shot (5–10 seconds). Localize labels with replace. These are render job settings,
+not storyboard fields. Keep credits and inspect the footage after grading.
+
+#### Agent lab preview
+For the local tech.mjs renderer, agent-lab uses data.rows parallel to scenes, each with
+kind, title and three short detail strings. Chapter metadata is hidden. Set portrait to true for a
+720 by 1280 canvas. Landscape uses 1280 by 720. Use the flight episode examples for
+the fixed ticket, inventory and clock values. Keep localized titles and captions
+separate from pronunciation overrides. Test vertical caption wrapping and safe areas
+on the encoded preview. The illustration counts depend on the pilot sequence. Keep the camera fixed, omit
+channel labels, progress strips and decorative motion, and use timed reveals for
+meaningful changes in the diagram.

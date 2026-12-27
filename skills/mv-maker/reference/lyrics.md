@@ -3,7 +3,16 @@
 Lyrics are a design element, not an afterthought. Pick the style from the song's energy and the video type,
 then keep it consistent per section. Propose 2 options to the user (see SKILL.md step 3) with a one-line reason.
 
+Use `lyric_style: triangle` for talking heads. Words enter from the left, right and bottom
+in rotation. The lower word uses the accent color. Use timed words for speech, or the
+renderer will estimate timing within each line. Check long words and faces in the proxy.
+See [editing presets](edit-styles.md) for transcript input and Heatmap typography.
+
 ## Pipeline
+
+The [Dossier](dossier.md) renderer uses its own two-line timed cues and exports
+an SRT. Use `beats` for per-word emphasis offsets, and `hold` when the camera
+changes inside a phrase. These settings belong in dossier.yaml only.
 1. `lyrics.txt` - one SUNG line per text line, in singing order, repeats written out (no "Chorus x2").
    `[Chorus]` headers mark sections. `original line | translated line` adds a translation sub-line.
 2. `mv analyze <p> --lyrics` - Whisper word timestamps (approximate on sung vocals; use a demucs vocal stem if poor).

@@ -42,11 +42,11 @@ class MotionTests(unittest.TestCase):
         f = SKILL / "examples/explain/network.yaml"
         p = self.create(f)
         self.assertEqual(set(motion.STYLES), {s["motion"]["style"] for s in p.sources.values()})
-        self.assertEqual(p.shots[-1]["end"], 24)
+        self.assertEqual(p.shots[-1]["end"], 30)
         self.assertEqual(motion.recommend(self.project), ["system-flow", "neural-3d"])
         with self.assertRaisesRegex(ValueError, "empty"):
             self.create(f)
-        self.assertEqual((self.project / "storyboard.yaml").read_text(encoding="utf-8").count("motion:"), 8)
+        self.assertEqual((self.project / "storyboard.yaml").read_text(encoding="utf-8").count("motion:"), 10)
         mv.apply_cut(p, "1-2", snap=False)
         self.assertEqual(p.shots[0]["layers"][0]["_motion_window"], [0, 3])
         p.validate()
@@ -61,6 +61,20 @@ class MotionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.create(self.write("bad.json", {"scenes": [{"seconds": 0, "title": "Bad"}]}))
         self.assertFalse(self.project.exists())
+
+    def test_diorama_cues(self):
+        base = dict(title="Tower", style="story-diorama", items=["A", "B"])
+        self.assertEqual(motion.normalize({**base, "cues": [.5, 1.2]})["cues"], [.5, 1.2])
+        for bad in ([1], [2, 1], [1, 1], [-1, 1], "1,2", [True, 2]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "cues"):
+                motion.normalize({**base, "cues": bad})
+        with self.assertRaisesRegex(ValueError, "cues"):
+            motion.normalize(dict(title="Flow", style="system-flow", items=["A"], cues=[1]))
+        with self.assertRaisesRegex(ValueError, "scene ends"):
+            motion.render(None, {**base, "cues": [.5, 3]}, self.root, 320, 180, 10, 2, 0, None, False)
+        # Forcing another style over the project drops the cues instead of failing.
+        p = self.create(self.write("t.json", dict(scenes=[dict(seconds=2, **{**base, "cues": [.5, 1]})])), style="swiss-grid")
+        self.assertNotIn("cues", p.motion_opts("M001"))
 
     def test_story_sentence_ranges_and_untimed_heading(self):
         self.write("timing.json", dict(duration=6, sentences=[
@@ -148,7 +162,7 @@ class MotionTests(unittest.TestCase):
         import cv2
         gallery = self.root / "gallery.html"
         motion.styles(argparse.Namespace(action="gallery", target=None, out=gallery, force=False))
-        self.assertEqual(gallery.read_text(encoding="utf-8").count("data:image/jpeg;base64,"), 16)
+        self.assertEqual(gallery.read_text(encoding="utf-8").count("data:image/jpeg;base64,"), 20)
         p = self.create(self.write("scene.json", dict(scenes=[
             dict(title="Words", text="Hello", lyrics=True, seconds=.75, style="kinetic-stomp"),
             dict(title="Network", seconds=.75, style="neural-3d")])))

@@ -19,11 +19,15 @@ def _t(sec: float) -> str:
 
 # ----------------------------------------------------------------------------------------------- proof sheet
 def proof_sheet(video: Path, shots: list[dict], s0: float, duration: float, out: Path, work: Path, font: Path,
-                vertical: bool, per_page: int = 24) -> list[Path]:
+                vertical: bool, per_page: int = 24, phone: bool = False) -> list[Path]:
     """One frame from the middle of every shot, labelled `S07 1:23.4 lyric...`, tiled into as few images as possible.
-    Returns the page paths (refs/proof.jpg, refs/proof_2.jpg ...)."""
+    Returns the page paths (refs/proof.jpg, refs/proof_2.jpg ...). An entry with `_t` is sampled at that time.
+    phone=True uses tiles about as wide as the video on a phone."""
     tw, th = (180, 320) if vertical else (320, 180)
     cols = 8 if vertical else 4
+    if phone:
+        tw, th = (360, 640) if vertical else (400, 225)
+        cols, per_page = (6, 12) if vertical else (4, 16)
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
@@ -33,10 +37,10 @@ def proof_sheet(video: Path, shots: list[dict], s0: float, duration: float, out:
         chunk = shots[p0:p0 + per_page]
         for k, sh in enumerate(chunk):
             a, b = float(sh["_s"]), float(sh["_e"])
-            t = min(max(0.0, (a + b) / 2 - s0), max(0.0, duration - 0.05))
-            lab = str(sh.get("lyric") or sh.get("section") or "")[:20]
+            t = min(max(0.0, float(sh.get("_t", (a + b) / 2)) - s0), max(0.0, duration - 0.05))
+            lab = str(sh.get("lyric") or sh.get("section") or "")[:42 if phone else 20]
             (work / f"l{k:03d}.txt").write_text(f"{sh['id']}  {_t(a)}\n{lab}", encoding="utf-8", newline="\n")
-            fs = 13
+            fs = 15 if phone else 13
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-vf",
                             f"scale={tw}:{th},drawtext=fontfile=_f.ttf:textfile=l{k:03d}.txt:fontsize={fs}:"
                             f"fontcolor=yellow:line_spacing=2:x=4:y=4:box=1:boxcolor=black@0.6:boxborderw=3",
@@ -51,6 +55,27 @@ def proof_sheet(video: Path, shots: list[dict], s0: float, duration: float, out:
             f.unlink()
         pages.append(name)
     return pages
+
+
+def phrases(lines: list[dict], max_words: int = 9) -> list[dict]:
+    """Sung or spoken lines cut into phrases: at punctuation, or every max_words words. Uses word times when there are
+    any. Otherwise times are spread by text length and marked `approx`."""
+    out = []
+    for ln in lines:
+        a, b = float(ln["start"]), float(ln["end"])
+        timed = [(str(w[0]), float(w[1])) for w in ln.get("words") or []]
+        toks = timed or [(w, None) for w in str(ln["text"]).split()]
+        size = sum(len(w) + 1 for w, _ in toks) or 1
+        cur, pos, first = [], 0, a
+        for i, (w, t) in enumerate(toks):
+            if not cur:
+                first = t if t is not None else a + (b - a) * pos / size
+            cur.append(w)
+            pos += len(w) + 1
+            if i == len(toks) - 1 or len(cur) >= max_words or (len(cur) > 1 and re.search(r"[.,;:!?…]$", w)):
+                out.append({"text": " ".join(cur), "start": first, "approx": not timed and len(cur) <= i})
+                cur = []
+    return out
 
 
 # ----------------------------------------------------------------------------------------------- planning digest
@@ -145,7 +170,7 @@ def section_plan(plan: dict, label: str, occurrence: int, is_last: bool) -> dict
     ck = EC.canon(label)
     if ck and ck != label:
         keys += [f"{ck}@last" if is_last else None, f"{ck}@{occurrence}", ck]
-    merged: dict = {}
+    merged: dict = dict(secs.get("*") or {})
     for k in reversed([k for k in keys if k]):
         if k in secs:
             merged.update(secs[k] or {})

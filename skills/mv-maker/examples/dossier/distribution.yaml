@@ -1,0 +1,26 @@
+# Optional second timeline for the same synthetic interview.mp4.
+slug: ordered-sample
+video: interview.mp4
+rights: Synthetic test footage
+cuts:
+  - speaker: HOST
+    in: 0
+    duration: 2
+    cues:
+      - {at: 0, view: close, text: ["Which year", "is in the middle?"]}
+  - speaker: EDITOR
+    tag: HYPOTHETICAL
+    silent: true
+    duration: 9
+    cues:
+      - at: 0
+        view: distribution
+        bins: [4, 3, 2, 1]
+        text: ["Find the middle two", "Both are in B"]
+        beats: [6.3, 6.45, 6.6, 6.75]
+        color: "#80f5c6"
+  - speaker: HOST
+    in: 4
+    duration: 2
+    cues:
+      - {at: 0, view: close, text: ["Which measure", "did the headline use?"]}

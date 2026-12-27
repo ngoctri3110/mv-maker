@@ -4,6 +4,17 @@
 
 ### Added
 
+- Dossier podcast series workflow with timed kinetic endings, ordered sample illustrations,
+  edit-boundary listening reels, subtitle and source review, and versioned local release bundles.
+
+- `story-diorama` motion style: a full-frame 3D night set with depth layers, ink lines and lamplight, where each item
+  lands as a tier of a growing tower. Optional `cues` time the landings to the narration.
+- `story-cast` motion style: six original 3D characters with ten moods and fourteen moves in a room or lab. The mouth
+  follows the narration, acting lands on spoken words (`at: "@words"`), and a board can fill up on cue.
+  Example: `examples/explain/dialogue.yaml`. `story-diorama` cues accept words too.
+- `mv proof --beats`: one phone-size frame per sung or spoken phrase, to check that the picture matches its words.
+- A story craft guide for narrated scenes (`reference/story-craft.md`).
+
 - Rental videos, three-person drama: a third character on stage, split-screen quarrel and make-up scenes, a silent beat,
   a complaint counter and a hallway opening. `make.py new <episode> drama` starts from an acted template,
   `photos` imports pictures with a coordinate grid, `act` records several takes with emotions and keeps the liveliest
@@ -90,6 +101,10 @@
 
 ### Fixed
 
+- 1080-wide renders no longer have a thin black strip on the right edge with FFmpeg 8.0 (a YUV to RGB conversion bug
+  at widths that are not a multiple of 16). Cached shots render again once.
+- Harmless OpenCV 5 and Transformers warnings no longer show up in `mv doctor` and `mv align --ctc`, and
+  `rental-video/make.py --help` exits with 0.
 - `mv align --ctc` with the English model: letters are looked up in upper case (the model's vocabulary), weak-line
   report no longer crashes on unaligned lines, written words keep their spelling ("we'll", "feelin'"), and words the
   model has no letters for ("đê") keep their place, sharing the gap between their timed neighbours instead of being

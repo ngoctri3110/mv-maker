@@ -21,7 +21,7 @@ FONT_PACK = {
     "Dancing Script": ["dancingscript/DancingScript%5Bwght%5D.ttf"],
     "Pacifico": ["pacifico/Pacifico-Regular.ttf"],
 }
-LYRIC_STYLES = {"subtitle", "karaoke", "word", "typewriter", "stack", "neon", "scroll",
+LYRIC_STYLES = {"subtitle", "karaoke", "word", "typewriter", "stack", "neon", "scroll", "triangle",
                 "grunge", "paper", "marker", "stagger", "glide", "slam", "shine", "streak", "rise", "glint", "strike"}
 WORD_STYLES = {"shine", "streak", "rise", "glint", "strike"}   # per-letter / per-word lyric edits (lv-mirror family)
 SLAM_BGS = {"white", "black", "none", "knockout"}
@@ -349,6 +349,21 @@ class AssWriter:
                 self._slam(ln)
             elif st == "karaoke":
                 self._karaoke(ln, ar)
+            elif st == "triangle":
+                for j, (word, start, end) in enumerate(word_times(ln)):
+                    slot = (i + j) % 3
+                    width = self.sx1 - self.sx0
+                    x = self.sx0 + round(width * (0.22, 0.78, 0.5)[slot])
+                    y = round(self.H * self.top + (self.H * (1 - self.top) - self.mv) *
+                              (0.22, 0.52, 0.90)[slot])
+                    dx = round(width * (-0.12, 0.12, 0)[slot])
+                    dy = round(self.H * 0.07) if slot == 2 else 0
+                    size = round(min(self.lb * 0.082, width * 0.44 / max(1, len(word))))
+                    tags = rf"\an5\fs{size}\move({x+dx},{y+dy},{x},{y},0,130)\fad(35,80)"
+                    if slot == 2:
+                        tags += rf"\1c{ass_color(self.accent)}"
+                    self.add(start, min(ln["_end"], max(start + 0.24, end + 0.12)),
+                             "lyric", "{" + tags + "}" + _esc(word))
             elif st == "word":
                 self._reveal(ln, ar, per_char=False)
             elif st == "typewriter":

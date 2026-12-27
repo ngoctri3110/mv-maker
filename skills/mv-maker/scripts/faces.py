@@ -77,11 +77,18 @@ def _backend():
         _state["kind"] = None
         return None
     if hasattr(cv2, "FaceDetectorYN") and MODEL.exists():
+        log = getattr(getattr(cv2, "utils", None), "logging", None)
+        level = log.getLogLevel() if log else None
         try:
+            if log:   # OpenCV 5 warns that its new graph engine ignores the default target; harmless
+                log.setLogLevel(log.LOG_LEVEL_ERROR)
             _state["yn"] = cv2.FaceDetectorYN.create(str(MODEL), "", (320, 320), SCORE, NMS, 50)
             kind = "yunet"
         except Exception:  # noqa: BLE001 - a broken build or model file: use Haar
             kind = None
+        finally:
+            if log:
+                log.setLogLevel(level)
     if kind is None and hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
         cs = [cv2.CascadeClassifier(cv2.data.haarcascades + n)
               for n in ("haarcascade_frontalface_default.xml", "haarcascade_profileface.xml")]

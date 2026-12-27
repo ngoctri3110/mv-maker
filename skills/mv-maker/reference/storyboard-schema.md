@@ -1,9 +1,27 @@
 # storyboard.yaml schema
 
+Interview timelines live in separate files. See [the podcast schema](podcast-series.md)
+for `editorial.yaml` → `kinetic` (`at`, `label`, `pivot`), `dossier.yaml` → `rights`
+and the `distribution` cue with ordered `bins`. These fields are not read by `mv render`.
+
 Footage MVs: write a short `plan.yaml` (`plan-template.yaml`) and `mv auto <p> --plan plan.yaml` expands it into the
 shots below; edit single shots afterwards.
 
+For the six [editing presets](edit-styles.md), use `mv auto` for timing and source selection.
+The storyboard itself accepts `preset: dossier | blockbuster | triangle | heatmap | mosaic | fight-edits`
+for styling. Shot or layer `fx: [mosaic]` reveals a grid over 0.65 seconds. Use
+`fx: ["mosaic:0.4"]` for a shorter reveal. The lyric style `triangle` animates words at three positions.
+In a **plan only**, `sections: {"*": {shot_len: 2, shot_beats: 4}}` supplies defaults for every
+section. The beat value takes precedence when the target tempo is known. Set it to null
+to use seconds. Learned plans use one continuous section named verse.
+
 ## Top level
+
+Multi-cut Dossier uses a separate [dossier.yaml timeline](dossier.md) with an
+original audio window per cut. Its cues are not ordinary storyboard shot fields.
+The optional Dossier `editorial` file, `beat` and `fade` cut fields and derived
+reflection card are documented in [Editorial planning](dossier.md#editorial-planning).
+
 | field | default | meaning |
 |---|---|---|
 | `voice` | Hải Đăng | Local VieNeu preset name for `mv tts`. Individual shots can override it. |
@@ -122,10 +140,15 @@ shots:
 
 | Field | Meaning |
 | --- | --- |
-| `style` | Required. `kinetic-stomp`, `swiss-grid`, `paper-story`, `vintage-collage`, `system-flow`, `neural-3d`, `city-route` or `metric-poster`. |
-| `title` | Main text and fallback between cues. Required unless lyrics are enabled. |
+| `style` | Required. `kinetic-stomp`, `swiss-grid`, `paper-story`, `vintage-collage`, `system-flow`, `neural-3d`, `city-route`, `metric-poster`, `story-diorama` or `story-cast`. |
+| `title` | Main text and fallback between cues. Required unless lyrics are enabled. Optional in story-cast. |
 | `kicker`, `detail` | Optional heading and supporting text. |
-| `items` | Up to six short labels. Required for flow steps and chart categories. Optional for network and city captions. |
+| `items` | Up to six short labels. Required for flow steps and chart categories. Optional for network and city captions. One tier each in story-diorama, one board line each in story-cast. |
+| `cues` | story-diorama and story-cast. One per item, in order: seconds from the scene start or `"@words"` as written in the narration (`tts` when it differs from `text`). Default: evenly spread. |
+| `cast` | story-cast, required. One or two of `{name, look, voice, colors}`. `look`: linh, minh, bac-si, ky-su, ba, robot. `colors` overrides skin, hair, top, legs with #RRGGBB. In an input script `voice` becomes the shot voice when that member speaks. |
+| `speaker` | story-cast. The member whose mouth follows the narration. Leave it out for a silent scene. |
+| `acting` | story-cast. List of `{at, who, mood, do, look}`. `at` is seconds or `"@words"` (`"@words#2"` = second time). `who` defaults to the speaker. Names are in [story-craft.md](story-craft.md#characters). |
+| `set`, `framing` | story-cast. `room` (default) or `lab`. `auto` (default), `close`, `two` or `wide`. |
 | `values` | Required for metric-poster only. Supply one finite nonnegative number per item. |
 | `react` | `beat` (default), `bass` or `none`. Pulse controls vary by style. |
 | `lyrics` | Boolean, default false. Use the active word or line from `lyrics_file` as the headline. Set the shot's `lyric_style: none` to avoid duplicate ASS subtitles. |
@@ -134,7 +157,7 @@ shots:
 ### Explainer provider
 
 `style: explainer:<id>` selects a [vendored animation](explainer-video.md). Use `mv styles list --provider explainer`
-for IDs. The unprefixed eight local styles and aliases keep their original behavior. In an **input script**,
+for IDs. The unprefixed local styles and aliases keep their original behavior. In an **input script**,
 `style: explainer:auto` resolves to one concrete style per scene using the optional `collection` and
 scene `topic`. A saved storyboard always uses explicit IDs.
 

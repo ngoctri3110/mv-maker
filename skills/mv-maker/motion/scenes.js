@@ -1,4 +1,6 @@
 import {TAU, clamp, createRng, smoothstep, spring, lerp} from './vendor/motion.js';
+import {diorama} from './diorama.js';
+import {castScene} from './cast.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d', {alpha:false});
@@ -100,6 +102,11 @@ export async function prepare(job) {
   const three=city || style==='neural-3d', paper=style==='paper-story', collage=style==='vintage-collage';
   const viewW=Math.min(.94*W,.37*H*(city ? 1.56 : 2.04)), viewH=viewW/(city ? 1.56 : 2.04);
   const draw3d=three ? await model(city,Math.round(viewW*unit),Math.round(viewH*unit),palette,items.length) : null;
+  const growing=style==='story-diorama';
+  const set=growing ? await diorama({width,height,palette,count:items.length || 4,
+    span:poster ? 4 : job.span || frames/fps,cues:scene.cues}) : null;
+  const acted=style==='story-cast' ? await castScene({width,height,palette,scene,items,
+    span:poster ? 4 : job.span || frames/fps}) : null;
   const rng=createRng(title), stars=Array.from({length:180},()=>[rng(),rng(),rng()*3+1]);
   let boxes, time;
   const rect=(x,y,w,h,color,r=0)=>{
@@ -156,7 +163,42 @@ export async function prepare(job) {
     const flip=slam && react!=='none' && Math.floor(clock)%2===1;
     const ground=flip?ink:bg, fg=flip?bg:ink;
     rect(0,0,W,H,ground);
-    if (slam) {
+    if (acted) {
+      const view=acted(poster ? 2.6 : t,poster ? 2.6 : time,p,job.voice?.[index] || [0,0]);
+      ctx.drawImage(view.image,0,0,W,H);
+      if (view.font && view.font*H<24) throw Error(style+': board text too small, use fewer or shorter items');
+      const headline=scene.lyrics ? copy : title;
+      if (headline || kicker) {
+        const shade=ctx.createLinearGradient(0,0,0,.27*H);
+        shade.addColorStop(0,bg+'e6');shade.addColorStop(1,bg+'00');
+        ctx.fillStyle=shade;ctx.fillRect(0,0,W,.27*H);
+      }
+      if (kicker) {rect(.075*W,.085*H,54,12,accent,6);label(kicker,.075*W+74,.09*H,.7*W,.065*H,28,ink,'left');}
+      label(headline,C,(tall ? .155 : .16)*H,.84*W,(tall ? .1 : .12)*H,tall ? 74 : 62,ink);
+      label(detail,C,.845*H,W*.83,H*.075,37,ink);
+      return canvas.toDataURL('image/jpeg',.97).split(',')[1];
+    }
+    if (growing) {
+      const view=set(poster ? 2.35 : t,p,pulse);
+      ctx.drawImage(view.image,0,0,W,H);
+      for (const [y0,y1] of [[0,.36*H],[H,.72*H]]) {
+        const shade=ctx.createLinearGradient(0,y0,0,y1);
+        shade.addColorStop(0,bg+'e6');shade.addColorStop(1,bg+'00');
+        ctx.fillStyle=shade;ctx.fillRect(0,Math.min(y0,y1),W,Math.abs(y1-y0));
+      }
+      label(copy,C,.198*H,.84*W,.145*H,tall ? 84 : 74,ink);
+      items.forEach((item,i)=>{
+        const {edge:[ex,ey],on,pitch}=view.tiers[i];
+        if (on<=0) return;
+        const x=ex*W, y=ey*H, gap=tall ? 34 : 62;
+        ctx.globalAlpha=on;
+        rect(x+6,y-2,gap*on,4,accent,2);circle(x+6,y,7,accent);
+        ctx.shadowColor=bg;ctx.shadowBlur=14*unit;
+        label(item,x+gap+18,y,W*.955-x-gap-18,Math.max(46,pitch*H*.92),tall ? 40 : 38,ink,'left');
+        ctx.shadowBlur=0;ctx.globalAlpha=1;
+      });
+      label(detail,C,.845*H,W*.83,H*.075,37,ink);
+    } else if (slam) {
       ctx.save();ctx.translate(C,.47*H);ctx.rotate(t*.13);
       ctx.globalAlpha=.23;
       for(let i=0;i<22;i++) {

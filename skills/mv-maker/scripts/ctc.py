@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import warnings
 from pathlib import Path
 
 MODELS = {"vi": "nguyenvulebinh/wav2vec2-base-vietnamese-250h",
@@ -40,8 +41,10 @@ def align(vocals: Path, lines: list[dict], lang: str = "vi", model: str | None =
         raise RuntimeError(f"no default CTC model for language '{lang}' - pass --ctc-model <hugging face wav2vec2 id>")
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"[mv] CTC model {mid} on {dev} (first run downloads it) ...")
-    proc = Wav2Vec2Processor.from_pretrained(mid)
-    net = Wav2Vec2ForCTC.from_pretrained(mid).to(dev).eval()
+    with warnings.catch_warnings():   # the published model config carries a training-only field; harmless here
+        warnings.filterwarnings("ignore", message="Passing `gradient_checkpointing`")
+        proc = Wav2Vec2Processor.from_pretrained(mid)
+        net = Wav2Vec2ForCTC.from_pretrained(mid).to(dev).eval()
     vocab = proc.tokenizer.get_vocab()
     blank = proc.tokenizer.pad_token_id
     sep = vocab.get("|", vocab.get(" "))

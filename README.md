@@ -4,6 +4,10 @@
 An agent skill for **Claude Code** and **OpenAI Codex** (works with any agent that can read a `SKILL.md` and run a shell),
 built on FFmpeg. [Tiếng Việt](README.vi.md)
 
+**Podcast interviews** — [Plan and edit a series](skills/mv-maker/reference/podcast-series.md)
+with original speech, translated captions, verified source excerpts, animated examples,
+a short closing question and versioned delivery. [Try the offline example](skills/mv-maker/examples/dossier/).
+
 You describe the idea ("open on a drone flying through a door right on the first line, then old footage of someone
 playing piano, chorus = singer on top / fans waving lightsticks below…"). The agent analyses the song (beats, sections,
 lyric timing), **proposes edit techniques that fit the meaning of the lyrics**, writes a storyboard and renders an

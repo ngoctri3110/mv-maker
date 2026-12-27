@@ -2,7 +2,7 @@
 
 MV Maker includes all 132 original animation programs from
 [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video/tree/47369c4ae24036b039a5edf14ee260b03a516355).
-These are additional to the eight local styles. Use the full checkout including
+These are additional to the ten local styles. Use the full checkout including
 `vendor/explainer-video`. The integration uses the same local Node, Chromium, Three.js and FFmpeg
 setup as [motion scenes](motion.md). No external server or API is needed for the animations.
 

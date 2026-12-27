@@ -100,6 +100,7 @@ import gen as GEN  # noqa: E402
 import editcheck as EC  # noqa: E402
 import platforms as PL  # noqa: E402
 import assist as AS  # noqa: E402
+import edit_styles as ES  # noqa: E402
 import footage as FG  # noqa: E402
 import shader as SH  # noqa: E402
 import blender as BL  # noqa: E402
@@ -234,6 +235,12 @@ def _run_watched(cmd: list[str], cwd: Path | None, quiet: bool, out: Path, stall
         return subprocess.CompletedProcess(cmd, pr.returncode, fo.read() if quiet else None, fe.read() if quiet else None)
 
 
+# FFmpeg 8.0's fast YUV -> planar RGB path leaves the last columns black when the width is not a multiple of 16 (every
+# 1080-wide version). accurate_rnd takes the other path. A scale filter with its own flags= needs accurate_rnd there too.
+# Bicubic is FFmpeg's own default scaler.
+SWS = "sws_flags=bicubic+accurate_rnd;\n"
+
+
 def run(cmd: list[str], cwd: Path | None = None, quiet: bool = True, stall: float | None = None, retries: int = 1):
     """Run a command; die with its stderr tail on failure. FFmpeg writing a file is watched: when the file stops
     growing for STALL_SEC (MV_FFMPEG_STALL) the run is killed and retried once - a rare FFmpeg hang must not
@@ -305,8 +312,8 @@ def apply_preset(sb: dict, shots: list) -> dict:
             if k not in sh and (extra.get(k) or base.get(k)):
                 sh[k] = extra.get(k) or base.get(k)
         for k in ("beat_fx", "beat_every", "beat_flash", "beat_zoom", "lyric_style"):
-            if k not in sh and k in extra:
-                sh[k] = extra[k]
+            if k not in sh and (k in extra or k in base):
+                sh[k] = extra.get(k, base.get(k))
         if scenes and not sh.get("layers"):  # template: generated background, cycling for scene variety
             k = (int(extra["scene"]) - 1 if "scene" in extra else n) % len(scenes)
             sid = f"_scene{k + 1}"
@@ -754,7 +761,11 @@ def fx_filters(fx_list, label: str, w: int | None = None, h: int | None = None, 
             continue
         a = float(arg) if arg else None
         p = f"{label}x{n}"
-        if name == "letterbox":  # cinema bars, a = bar height as a fraction of the frame
+        if name == "mosaic":
+            if not (w and h):
+                die("mosaic needs a known frame size")
+            out.extend(ES.mosaic(w, h, a or 0.65))
+        elif name == "letterbox":  # cinema bars, a = bar height as a fraction of the frame
             b = a or 0.1
             out.append(f"drawbox=x=0:y=0:w=iw:h=ih*{b}:color=black:t=fill,"
                        f"drawbox=x=0:y=ih-ih*{b}:w=iw:h=ih*{b}:color=black:t=fill")
@@ -977,7 +988,7 @@ def camera_zoompan(cam, w: int, h: int, frames: int, fps: int, zscale: float = 1
 
 def cover(w: int, h: int, focus) -> str:
     fx, fy = (focus or [0.5, 0.5])[:2]
-    return (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+    return (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd,"
             f"crop={w}:{h}:(in_w-{w})*{fx}:(in_h-{h})*{fy}")
 
 
@@ -1240,7 +1251,7 @@ class Renderer:
         if focus in ("auto", "track") and span and not span[3] and not contain:
             fit = self._tracked_cover(f, span, ly, w, h, need, speed)
         else:
-            fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos" if contain else \
+            fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd" if contain else \
                 cover(w, h, focus if isinstance(focus, list) else None)
         if cm:
             fit += "," + cm
@@ -1322,7 +1333,7 @@ class Renderer:
             tf.write_text(json.dumps(track), encoding="utf-8")
         ex, ey = FG.track_expr(track, 0, speed), FG.track_expr(track, 1, speed)
         # window centred on the subject: anchor = clip((centre - half window) / free space)
-        return (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+        return (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd,"
                 f"crop={w}:{h}:'max(0,min(in_w-{w},in_w*({ex})-{w}/2))':'max(0,min(in_h-{h},in_h*({ey})-{h}/2))'")
 
     def transition_filters(self, sid: str, kind: str, d: float, pk: str, pd: float, dur: float, need: float) -> list[str]:
@@ -1418,6 +1429,9 @@ class Renderer:
             lf = self.p.root / str(self.p.sb.get("lyrics_file") or "-")
             if lf.is_file():
                 files.append([lf.name, lf.stat().st_mtime])
+            stem = self.p.root / "audio" / "stems" / "vocals.wav"
+            if stem.is_file():  # story-cast mouths follow the voice stem
+                files.append([stem.name, stem.stat().st_mtime])
             for ly in sh.get("layers") or []:
                 bo = self.p.blender_opts(ly.get("src")) if isinstance(ly, dict) else None
                 for k in ("character", "cover"):
@@ -1576,7 +1590,7 @@ class Renderer:
         graph.append(f"[{cur}]" + ",".join(post) + "[vout]")
 
         fscript = self.dir / "shots" / f"{i:03d}_{sid}.filter"
-        fscript.write_text(";\n".join(graph), encoding="utf-8")
+        fscript.write_text(SWS + ";\n".join(graph), encoding="utf-8")
         cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args,
                "-/filter_complex", str(fscript.relative_to(self.dir)), "-map", "[vout]", "-an",
                "-c:v", "libx264", "-preset", self.preset, "-crf", str(self.crf),
@@ -1899,7 +1913,7 @@ class Renderer:
             graph.append(f"[{a_src or f'{n_a}:a'}]{af}[aout]")
             a_map = ["-map", "[aout]", "-c:a", "aac", "-b:a", "256k", "-ar", "48000"]
         fscript = self.dir / "assemble.filter"
-        fscript.write_text(";\n".join(graph), encoding="utf-8")
+        fscript.write_text(SWS + ";\n".join(graph), encoding="utf-8")
         enc = self.encoder_args()
         p.out.mkdir(exist_ok=True)
         name = f"{p.sb.get('slug') or p.root.name}_{self.mode}_{p.sb.get('format', '9:16').replace(':', 'x')}.mp4"
@@ -3324,6 +3338,21 @@ def cmd_proof(a):
     s0, e1 = tsec(p.shots[0]["start"]), tsec(p.shots[-1]["end"])
     only = set(a.only.split(",")) if a.only else None
     sel = []
+    if a.beats:
+        # One frame just after each phrase starts: does the picture show what is being said, and not too early?
+        for ph in AS.phrases(lines):
+            sh = next((x for x in p.shots if tsec(x["start"]) <= ph["start"] < tsec(x["end"])), None)
+            if sh and (not only or sh["id"] in only):
+                sel.append({"id": sh["id"] + ("~" if ph["approx"] else ""), "_s": ph["start"], "_e": ph["start"],
+                            "_t": ph["start"] + 0.2, "lyric": ph["text"]})
+        if not sel:
+            die("proof --beats needs timed lyrics or narration in the selected shots")
+        W, H = FORMATS.get(str(p.sb.get("format", "9:16")), (1080, 1920))
+        pages = AS.proof_sheet(video, sel, s0, e1 - s0, p.root / "refs" / "beats.jpg", p.build / "proof", _sheet_font(),
+                               H > W, phone=True)
+        print(f"[mv] {len(sel)} phrases -> " + ", ".join(str(x) for x in pages) +
+              "  (0.2 s after each phrase starts, ~ = estimated time; read it with the sound off)")
+        return
     for sh in p.shots:
         if only and sh["id"] not in only:
             continue
@@ -3343,6 +3372,10 @@ def cmd_status(a):
     root = Path(a.project)
     L = [f"# {root.name}"]
     sbp = root / "storyboard.yaml"
+    if getattr(a, "dossier", False) or (not sbp.exists() and (root/"dossier.yaml").is_file()):
+        import dossier
+        dossier.status(root)
+        return
     au = [f for f in (root / "audio").glob("*")] if (root / "audio").exists() else []
     L.append(f"audio: {', '.join(f.name for f in au) or 'MISSING (put the song in audio/)'}")
     an = root / "analysis.json"
@@ -3831,7 +3864,7 @@ def cmd_thumbnail(a):
     out = p.out / f"thumb_{fmt.replace(':', 'x')}.jpg"
     p.out.mkdir(exist_ok=True)
     run(["ffmpeg", "-v", "error", "-y", "-i", str(Path(best["thumb"]).resolve()), "-vf",
-         f"scale={tw}:{th}:force_original_aspect_ratio=increase:flags=lanczos,crop={tw}:{th},eq=saturation=1.12:contrast=1.05,"
+         f"scale={tw}:{th}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd,crop={tw}:{th},eq=saturation=1.12:contrast=1.05,"
          f"{shade},subtitles=t.ass:fontsdir=fonts", "-q:v", "2", str(out.resolve())], cwd=work)
     print(f"[mv] {out}  (frame {best['shot']} @ {fmt_t(best['t'])}, score {best['score']}) · other picks: "
           f"refs/thumb_candidates.jpg (use --at m:ss)")
@@ -4034,6 +4067,13 @@ def _duration(f: Path) -> float:
         die(f"cannot read duration of {f}")
 
 
+def cmd_learn_style(a):
+    try:
+        ES.learn(a.videos, a.output, a.force)
+    except (ValueError, OSError, RuntimeError, ImportError, subprocess.CalledProcessError) as exc:
+        die(str(exc))
+
+
 def cmd_auto(a):
     """Lyric video in one step: lyrics.yaml + audio + a template preset -> storyboard.yaml (scenes change with the song)."""
     root = Path(a.project)
@@ -4049,7 +4089,8 @@ def cmd_auto(a):
             die(str(e))
         a.template = a.template or plan.get("preset")
         a.genre = a.genre or plan.get("genre")
-        a.format = plan.get("format", a.format)
+        a.format = a.format or plan.get("format")
+    a.format = a.format or "9:16"
     a.plan_data = plan
     if not a.template:
         die("give --template <preset> (or `preset:` in the plan)")
@@ -4061,7 +4102,13 @@ def cmd_auto(a):
     if footage and not a.genre:
         a.genre = next((g for g, v in EC.load_genres().items() if a.template in (v.get("presets") or [])), "pop")
         print(f"[mv] footage MV: genre {a.genre} (set --genre to change)")
-    audio = Path(a.audio) if a.audio else next((f for f in sorted((root / "audio").glob("*"))
+    clip = getattr(a, "clip", None)
+    if clip:
+        if a.template not in ("triangle", "dossier", "mosaic", "fight-edits", "learned") or not clip.is_file():
+            die("--clip requires a local video and triangle, dossier, mosaic, fight-edits or learned")
+        if not a.audio and a.template in ("triangle", "dossier"):
+            a.audio = str(clip.resolve())
+    audio = Path(a.audio).resolve() if a.audio else next((f for f in sorted((root / "audio").glob("*"))
                                                 if f.suffix.lower() in (".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac")), None)
     if not audio or not audio.exists():
         die(f"no audio in {root / 'audio'} (or pass --audio)")
@@ -4077,7 +4124,12 @@ def cmd_auto(a):
     data = json.loads(an.read_text(encoding="utf-8")) if an.exists() else {}
     beats, secs = data.get("beats") or [], data.get("sections") or []
     if footage:
-        return _auto_footage(a, root, audio, dur, lines, beats, secs)
+        speech = not lines and a.template in ES.SPEECH
+        if speech:
+            lines = ES.transcript(data.get("lyrics_auto") or [])
+            if not lines:
+                die(f"{a.template} needs lyrics.yaml or mv analyze --lyrics on the same audio")
+        return _auto_footage(a, root, audio, dur, lines, beats, secs, speech, data.get("tempo_bpm"))
 
     def snap(t):
         if not beats:
@@ -4134,7 +4186,8 @@ def cmd_auto(a):
           + ("" if beats else " (no analysis.json - cuts not snapped to beats; run mv analyze first for that)"))
 
 
-def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: list, secs: list):
+def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: list, secs: list,
+                  speech=False, bpm=None):
     """Footage MV skeleton cut to the genre grammar: sections from lyrics (or energy), shots of the genre's average length
     per section (the last chorus faster), snapped to beats, every shot `layers: auto` + `look_for` to fill in."""
     g = EC.load_genres().get(a.genre)
@@ -4148,8 +4201,22 @@ def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: li
         b = min(beats, key=lambda x: abs(x - t))
         return b if abs(b - t) < tol else t
 
+    offset = 0.0
+    original_lines = lines
+    if a.template == "dossier":
+        try:
+            offset, stop = ES.hook(lines, dur)
+        except ValueError as exc:
+            die(str(exc))
+        dur = stop - offset
+        lines = [dict(l, start=l["start"] - offset, end=l["end"] - offset)
+                 for l in lines if offset <= l["start"] < stop]
+        beats = [b - offset for b in beats if offset <= b < stop]
+    fixed = ES.boundaries(a.template, lines, beats, dur)
     blocks = []  # (start, end, section label, lyric lines)
-    if lines:
+    if fixed or a.template == "learned":
+        blocks.append([0.0, dur, "verse", lines])
+    elif lines:
         groups: list[list] = []  # consecutive lyric lines with the same section label
         for ln in lines:
             lab = str(ln.get("section") or "verse").lower()
@@ -4183,8 +4250,19 @@ def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: li
         target = float(sp.get("shot_len") or (rng[0] + rng[1]) / 2 * (0.8 if bi == last_chorus else 1.0))
         if bi == 0 and a.format == "9:16" and not sp.get("shot_len"):
             target = min(target, 2.5)  # vertical video: the hook lands inside the first 3 s
+        if bpm and sp.get("shot_beats"):
+            target = max(0.32, float(sp["shot_beats"]) * 60 / bpm)
         n = max(1, round((e - s) / target))
-        cuts = [s] + [snap(s + (e - s) * k / n) for k in range(1, n)] + [e]
+        if a.template == "learned":
+            cuts = [s]
+            for k in range(1, n):
+                t = s + (e - s) * k / n
+                t = snap(t) if sp.get("shot_beats") else t
+                if cuts[-1] + 0.26 <= t <= e - 0.26:
+                    cuts.append(t)
+            cuts.append(e)
+        else:
+            cuts = fixed or [s] + [snap(s + (e - s) * k / n) for k in range(1, n)] + [e]
         k_in, look_state = 0, {}
         for a0, b0 in zip(cuts, cuts[1:]):
             if b0 - a0 < 0.25:
@@ -4194,6 +4272,7 @@ def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: li
                   "layers": "auto", "look_for": f"TODO concrete visual for: {words[0]}" if words else f"TODO {lab} visual"}
             if words:
                 sh["lyric"] = words[0]
+            ES.decorate(a.template, sh, len(shots), len(cuts) - 1, offset, getattr(a, "clip", None), beats)
             if sp:
                 AS.plan_shot(sh, sp, k_in, plan.get("performance"), look_state)
             k_in += 1
@@ -4202,13 +4281,24 @@ def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: li
         x["end"] = y["start"]
     sb = {"title": a.title or root.name, "genre": a.genre, "preset": a.template, "lang": a.lang,
           "audio": audio.relative_to(root).as_posix() if audio.is_relative_to(root) else str(audio), "format": a.format}
-    if lines:
+    if offset:
+        sb["song_start"] = offset
+    if getattr(a, "clip", None):
+        sb["sources"] = {"main_clip": {"path": str(a.clip.resolve())}}
+    if speech:
+        speech_yaml = yaml.safe_dump({"lines": original_lines}, allow_unicode=True, sort_keys=False)
+        digest = hashlib.sha256(speech_yaml.encode()).hexdigest()[:12]
+        sb["lyrics_file"] = f"speech-{digest}.yaml"
+        transcript_path = root / sb["lyrics_file"]
+        if not transcript_path.exists():
+            transcript_path.write_text(speech_yaml, encoding="utf-8")
+    elif lines:
         sb["lyrics_file"] = "lyrics.yaml"
     if a.title or a.artist:
         sb["title_card"] = {"artist": a.artist or "", "title": a.title or "", "start": 0.4, "dur": 3.5}
     if plan:  # everything except the per-section / per-shot parts goes to the storyboard top level
         for k, v in plan.items():
-            if k not in ("sections", "shots", "performance"):
+            if k not in ("sections", "shots", "performance", "preset", "format", "genre"):
                 sb[k] = v
         if plan.get("performance"):
             sb.setdefault("sources", {}).setdefault(plan["performance"], {"note": "performance (shot to playback): mv sync"})
@@ -4224,8 +4314,12 @@ def _auto_footage(a, root: Path, audio: Path, dur: float, lines: list, beats: li
            "# Next: replace every `look_for: TODO ...` with a concrete visual description (English works best;\n"
            "# a lyric is a metaphor - describe what the camera should SEE), add role/size, then: mv match <project>.\n")
         + yaml.safe_dump(sb, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    next_step = "match" if any(sh.get("look_for") for sh in shots) else "review"
+    if a.template == "dossier" and getattr(a,"clip",None) and audio.resolve()==a.clip.resolve():
+        import dossier
+        dossier.starter(root, a.clip, shots, offset)
     print(f"[mv] wrote {root / 'storyboard.yaml'}: {len(shots)} shots ({a.genre}) over {fmt_t(dur)}"
-          + (f" - {todo} shots still need `look_for`" if todo else "") + f" - next: mv match {root}")
+          + (f" - {todo} shots still need `look_for`" if todo else "") + f" - next: mv {next_step} {root}")
 
 
 def cmd_credits(a):
@@ -4767,8 +4861,10 @@ def main():
     s = sub.add_parser("proof", help="one labelled frame per shot in a single sheet")
     s.add_argument("project"); s.add_argument("--mode", choices=list(MODES), default="proxy")
     s.add_argument("--format", choices=list(FORMATS)); s.add_argument("--only", help="comma-separated shot ids")
+    s.add_argument("--beats", action="store_true", help="one phone-size frame per phrase instead -> refs/beats.jpg")
     s.set_defaults(fn=cmd_proof)
     s = sub.add_parser("status", help="project state + next step"); s.add_argument("project"); s.set_defaults(fn=cmd_status)
+    s.add_argument("--dossier", action="store_true", help="check the interview timeline instead of storyboard.yaml")
     s = sub.add_parser("stills", help="detail crops + camera moves to make several shots from each image")
     s.add_argument("project"); s.add_argument("--only"); s.add_argument("-n", type=int, default=5); s.set_defaults(fn=cmd_stills)
     s = sub.add_parser("qa", help="check rendered files before publishing")
@@ -4796,10 +4892,36 @@ def main():
     s = sub.add_parser("genres"); s.set_defaults(fn=cmd_genres)
     s = sub.add_parser("sync", help="audio-match a performance clip to the song -> picks.yaml sync offset")
     s.add_argument("project"); s.add_argument("source"); s.set_defaults(fn=cmd_sync)
-    s = sub.add_parser("auto", help="lyric video storyboard from lyrics.yaml + a template")
+    s = sub.add_parser("editorial", help="start or review the Dossier editorial plan")
+    s.add_argument("project")
+    s.add_argument("--init", action="store_true", help="create a blank editorial.yaml without overwriting")
+    s.add_argument("--kinetic", action="store_true", help="initialize a three-beat music-only ending")
+    s.add_argument("--plan", help="alternate dossier timeline")
+    import editorial
+    s.set_defaults(fn=editorial.command)
+    s = sub.add_parser("dossier", help="edit original interview clips and annotated evidence from dossier.yaml")
+    s.add_argument("project")
+    s.add_argument("--plan", help="override the project dossier.yaml")
+    s.add_argument("--mode", choices=["proxy", "final"], default="proxy")
+    s.add_argument("--check", action="store_true", help="only check media, evidence and timing")
+    s.add_argument("--sheet", action="store_true", help="preview one frame per cue")
+    s.add_argument("--listen", action="store_true", help="also export a WAV of the opening and edit boundaries")
+    s.add_argument("--bundle", metavar="VERSION", help="render a new versioned final delivery folder")
+    s.add_argument("--cover-at", type=float, metavar="SECONDS", help="cover frame in the final edit")
+    s.add_argument("--post", metavar="FILE", help="project-local UTF-8 post copy for the bundle")
+    s.add_argument("--force", action="store_true")
+    import dossier
+    s.set_defaults(fn=dossier.command)
+    s = sub.add_parser("learn-style", help="measure local references and export a reusable auto plan")
+    s.add_argument("videos", nargs="+", type=Path)
+    s.add_argument("-o", "--output", required=True, type=Path)
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_learn_style)
+    s = sub.add_parser("auto", help="build a storyboard from a preset or learned plan")
     s.add_argument("project"); s.add_argument("--template"); s.add_argument("--theme")
     s.add_argument("--plan", help="plan.yaml: per-section look_for / role / size / fx -> every shot (reference/plan-template.yaml)")
-    s.add_argument("--format", default="9:16", choices=list(FORMATS)); s.add_argument("--audio")
+    s.add_argument("--format", choices=list(FORMATS)); s.add_argument("--audio")
+    s.add_argument("--clip", type=Path, help="local footage for dossier, triangle, mosaic, fight-edits or learned plans")
     s.add_argument("--title"); s.add_argument("--artist"); s.add_argument("--lang", default="en")
     s.add_argument("--lines", type=int, default=2, help="max lyric lines per scene (scene variety)")
     s.add_argument("--genre", help="footage presets: cutting grammar (default: the genre that lists the preset)")

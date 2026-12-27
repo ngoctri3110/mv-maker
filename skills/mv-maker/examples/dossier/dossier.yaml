@@ -1,0 +1,42 @@
+# Synthetic timing exercise. Replace every source and claim before real use.
+slug: career
+video: interview.mp4
+editorial: editorial.yaml
+rights: Synthetic test footage
+documents:
+  page:
+    image: page.png
+    label: FICTIONAL EXCERPT
+cuts:
+  - speaker: HOST
+    beat: hook
+    in: 0
+    duration: 2
+    cues:
+      - {at: 0, view: close, text: ["What happens to", "20 years of work?"]}
+  - speaker: HOST
+    beat: open_loop
+    in: 2.2
+    duration: 2
+    cues:
+      - {at: 0, view: punch, text: ["Would you have to", "start over?"]}
+  - speaker: GUEST
+    beat: evidence
+    in: 4.4
+    duration: 2
+    cues:
+      - {at: 0, view: paper, doc: page, text: ["I had to find", "a new goal."]}
+  - speaker: GUEST
+    beat: plot_twist
+    in: 6.6
+    duration: 2
+    cues:
+      - {at: 0, view: close, text: ["I still spotted", "the same mistakes."]}
+  - speaker: GUEST
+    beat: payoff
+    in: 8.8
+    duration: 2
+    tail: 0.16
+    fade: 0.05
+    cues:
+      - {at: 0, view: close, text: ["I knew what", "to check first."]}

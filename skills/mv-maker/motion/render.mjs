@@ -9,7 +9,8 @@ import {openTemplate} from './explainer.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const files = new Map([
-  ['/scenes.js', 'scenes.js'], ['/vendor/motion.js', 'vendor/motion.js'],
+  ['/scenes.js', 'scenes.js'], ['/diorama.js', 'diorama.js'], ['/stage.js', 'stage.js'],
+  ['/cast.js', 'cast.js'], ['/character.js', 'character.js'], ['/vendor/motion.js', 'vendor/motion.js'],
   ['/three.js', 'node_modules/three/build/three.module.js']
 ]);
 const font = path.resolve(root, '../fonts/BeVietnamPro-ExtraBold.ttf');

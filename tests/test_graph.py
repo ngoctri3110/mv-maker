@@ -61,5 +61,16 @@ class FfmpegGraphTests(unittest.TestCase):
             self.assertTrue(any("-/filter_complex" in command for command, _ in commands))
 
 
+class EdgeTests(unittest.TestCase):
+    def test_1080_wide_rgb_conversion_keeps_the_right_edge(self):
+        """FFmpeg 8.0 drops the last 8 columns without the flags every render graph starts with."""
+        import subprocess
+        r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=1080x64:d=0.1",
+                            "-filter_complex", mv.SWS + "[0:v]format=yuv420p,format=gbrp,format=gray[v]", "-map", "[v]",
+                            "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True, check=True)
+        self.assertEqual(len(r.stdout), 1080 * 64)
+        self.assertGreater(min(r.stdout[1064:1080]), 200)
+
+
 if __name__ == "__main__":
     unittest.main()

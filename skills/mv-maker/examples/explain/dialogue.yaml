@@ -1,0 +1,43 @@
+# Two characters, two local voices. Acting and board cues name the words they land on, so they survive a new recording.
+# mv explain <project> dialogue.yaml --tts
+title: Vì sao AI nói sai mà vẫn tự tin?
+lang: vi
+aspect: "9:16"
+react: none
+style: story-cast
+set: room
+cast:
+  - {name: Linh, look: linh, voice: Ngọc Linh}
+  - {name: Robot, look: robot, voice: Minh Đức}
+scenes:
+  - speaker: Linh
+    title: AI nói sai mà vẫn tự tin?
+    tts: Này robot, sao cậu bịa ra một cuốn sách không hề có thật?
+    acting:
+      - {at: 0, mood: angry, do: idle}
+      - {at: "@bịa ra", do: point}
+      - {at: "@không hề", mood: shocked, do: shrug}
+      - {at: "@bịa ra", who: Robot, mood: worried, do: startle}
+  - speaker: Robot
+    tts: Ơ, tớ đâu có cố ý. Tớ chỉ đoán từ nào nghe hợp lý nhất để nói tiếp thôi.
+    acting:
+      - {at: 0, mood: worried, do: stop}
+      - {at: "@chỉ đoán", mood: thinking, do: think, look: up}
+      - {at: "@hợp lý nhất", mood: happy, do: explain, look: other}
+  - speaker: Linh
+    tts: Tức là nghe hợp lý, chứ chưa chắc đã đúng!
+    acting:
+      - {at: 0, mood: thinking, do: think}
+      - {at: "@chưa chắc", mood: determined, do: point}
+      - {at: "@chưa chắc", who: Robot, mood: sad, do: nod}
+  - speaker: Robot
+    framing: two
+    title: Trước khi tin AI
+    tts: Đúng rồi. Vậy nên cậu nhớ hỏi nguồn, mở nguồn ra đọc, rồi hãy tin.
+    items: [Hỏi nguồn, Mở ra đọc, Rồi hãy tin]
+    cues: ["@hỏi nguồn", "@mở nguồn", "@hãy tin"]
+    acting:
+      - {at: 0, mood: happy, do: nod}
+      - {at: "@hỏi nguồn", do: point, look: board}
+      - {at: "@hãy tin", mood: laugh, do: cheer, look: camera}
+      - {at: "@hãy tin", who: Linh, mood: laugh, do: cheer}

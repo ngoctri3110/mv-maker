@@ -11,6 +11,7 @@ import wave
 
 import yaml
 
+import cast
 import motion
 import explainer_catalog as catalog
 
@@ -182,10 +183,18 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         end = round(clock + seconds(dur), 6)
         if end-clock < .05:
             raise ValueError(f"scene {i+1}: duration must be at least 0.05s")
-        opts = {k: row[k] for k in ("items", "palette", "values", "react", "lyrics", "detail", "kicker") if k in row}
+        opts = {k: row[k] for k in ("items", "palette", "values", "react", "lyrics", "detail", "kicker", "cues") if k in row}
         opts["title"] = str(row.get("title") or text or title)
+        named = style or row.get("style") or data.get("style")
+        if named == "story-cast":
+            # Dialogue: the cast and set may be shared by the whole script, and each speaker brings a voice.
+            opts["title"] = str(row.get("title") or "")
+            opts.update({k: row.get(k, data.get(k)) for k in cast.FIELDS if k in row or k in data})
+            speaker = next((c for c in opts.get("cast") or [] if isinstance(c, dict) and c.get("name") == row.get("speaker")), {})
+            if speaker.get("voice"):
+                row = {"voice": speaker["voice"], **row}
         native = row.get("mode") == "original" or any(k in row for k in ("prediction", "replace", "payload"))
-        if not native and not row.get("title") and len(text) > 85:
+        if not native and named != "story-cast" and not row.get("title") and len(text) > 85:
             # Distribute long display copy across both text bands, keeping the full narration in SRT.
             words = text.split()
             if len(words) > 1 and not opts.get("detail"):
@@ -209,6 +218,8 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
                              + ", ".join(sorted(catalog.CONTROLS.intersection(row))))
         elif style and style != "metric-poster":
             opts.pop("values", None)
+        if key not in ("story-diorama", "story-cast") and style:
+            opts.pop("cues", None)
         if lyrics and is_film:
             opts.setdefault("lyrics", True)
         if "palette" in data:
@@ -233,6 +244,8 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
             shot["intent"] = narration
             if "shots" not in data and "sentences" not in data:
                 lines.append(dict(text=narration, start=clock, end=end))
+        if named == "story-cast" and not sb["shots"]:
+            shot["fade_in"] = False  # open on the picture, not on black
         sb["shots"].append(shot)
         clock = end
     if lyrics:

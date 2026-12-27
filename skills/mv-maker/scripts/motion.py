@@ -16,6 +16,7 @@ import threading
 import yaml
 
 import workspace
+import cast
 import explainer_catalog as EC
 
 ROOT = Path(__file__).resolve().parents[1] / "motion"
@@ -29,9 +30,12 @@ STYLES = {
     "neural-3d": ("AI", "Inside a network", "A simplified model", "10162A EEF5FF 53DDFF FF906C"),
     "city-route": ("Location", "Across the district", "Schematic route", "F8F2E9 183149 D64530 79AA9C"),
     "metric-poster": ("Data", "Weekly totals", "Example data", "F5F2EA 12293E FA673F 16867B"),
+    "story-diorama": ("3D story", "How a light is built", "Each idea lands on the last one", "232452 FFF6E4 FFAE4A 2F9C93"),
+    "story-cast": ("Dialogue", "", "", "2E2850 FFF6E4 FFB14E 2F9088"),
 }
 SAMPLES = {"system-flow": ["Client", "API", "Database"], "neural-3d": ["Input", "Hidden", "Output"],
-           "city-route": ["Home", "Station"], "metric-poster": ["Mon", "Tue", "Wed"]}
+           "city-route": ["Home", "Station"], "metric-poster": ["Mon", "Tue", "Wed"],
+           "story-diorama": ["Stone", "Timber", "Gallery", "Light"]}
 ALIASES = {"kinetic-stomp-drums": "kinetic-stomp", "swiss-kinetic": "swiss-grid",
            "teded-editorial-cutout": "paper-story", "schooloflife-vintage-collage": "vintage-collage",
            "kinetic-data-poster": "metric-poster", "llm-transformer-3d": "neural-3d",
@@ -42,7 +46,7 @@ def normalize(opts):
     if not isinstance(opts, dict):
         raise ValueError("motion must be a mapping")
     ext = str(opts.get("style", "")).startswith(EC.PREFIX)
-    unknown = set(opts) - {"style", "title", "kicker", "detail", "react", "palette", "items", "values", "lyrics"}
+    unknown = set(opts) - {"style", "title", "kicker", "detail", "react", "palette", "items", "values", "lyrics", "cues"} - (cast.FIELDS if opts.get("style") == "story-cast" else set())
     if ext:
         unknown -= EC.CONTROLS
     if unknown:
@@ -54,7 +58,9 @@ def normalize(opts):
     cfg = {**opts, "style": key}
     if not all(isinstance(cfg.get(k, ""), str) for k in ("title", "detail", "kicker")):
         raise ValueError("motion title, kicker and detail must be strings")
-    if not ext and not cfg.get("title", "").strip() and not cfg.get("lyrics"):
+    if key == "story-cast":
+        cast.validate(cfg)
+    elif not ext and not cfg.get("title", "").strip() and not cfg.get("lyrics"):
         raise ValueError("supply a motion title or lyrics: true")
     if not isinstance(cfg.get("lyrics", False), bool) or cfg.get("react", "beat") not in ("beat", "bass", "none"):
         raise ValueError("lyrics must be boolean and react must be beat, bass or none")
@@ -70,6 +76,13 @@ def normalize(opts):
             raise ValueError("supply one nonnegative value per item")
     elif "values" in cfg:
         raise ValueError("only metric-poster accepts values")
+    if "cues" in cfg:
+        cues = cfg["cues"]
+        times = [x for x in cues if not isinstance(x, str)] if isinstance(cues, list) else []
+        if key not in ("story-diorama", "story-cast") or not items or not isinstance(cues, list) or len(cues) != len(
+                items) or not all(cast.is_cue(x) for x in cues) or times != sorted(set(times)):
+            raise ValueError('cues: story-diorama and story-cast only, one per item in order: seconds into the scene '
+                             'or "@words" spoken in it')
     if ext:
         return EC.validate(cfg)
     palette = cfg.setdefault("palette", ["#" + c for c in STYLES[key][3].split()])
@@ -80,7 +93,7 @@ def normalize(opts):
 
 
 def fingerprint():
-    files = [ROOT / p for p in ("scenes.js", "render.mjs", "explainer.mjs", "vendor/motion.js", "package-lock.json")]
+    files = [ROOT / p for p in ("scenes.js", "stage.js", "diorama.js", "cast.js", "character.js", "render.mjs", "explainer.mjs", "vendor/motion.js", "package-lock.json")]
     if EC.INDEX.is_file():
         files.append(EC.INDEX)
     font = ROOT.parent / "fonts" / "BeVietnamPro-ExtraBold.ttf"
@@ -101,9 +114,29 @@ def run(jobs):
             raise RuntimeError(proc.stderr[-2000:])
 
 
+def key_uses_cast(cfg):
+    """Scenes that need the narration: characters, or cues given as spoken words."""
+    return cfg["style"] == "story-cast" or any(isinstance(c, str) for c in cfg.get("cues", []))
+
+
 def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
     cfg = normalize(opts)
+    length = window[1] - window[0] if window else duration
     frames = max(1, math.ceil(duration * fps))
+    voice = []
+    if key_uses_cast(cfg):
+        full = window[0] if window else start
+        spoken = [ln for ln in project.lyric_lines() if ln["start"] < full + length and ln["end"] > full]
+        stem, mix = project.root / "audio" / "stems" / "vocals.wav", project.sb.get("audio")
+        track = stem if stem.is_file() else (project.root / mix).resolve() if mix else None
+        cfg, voice = cast.prepare(cfg, spoken, track, project.song0, full, length, fps)
+        first = round((start - full) * fps)
+        voice = voice[first:first + frames]
+    late = [a["at"] for a in cfg.get("acting", []) if a["at"] >= length]
+    if late:
+        raise ValueError(f"acting: {late[0]}s is after the {length:.2f}s scene ends")
+    if cfg.get("cues") and cfg["cues"][-1] >= length:
+        raise ValueError(f"cues: {cfg['cues'][-1]}s is after the {length:.2f}s scene ends (retime cues after mv tts)")
     lines = [line for line in project.lyric_lines()
              if line["start"] < start + duration and line["end"] > start] if cfg.get("lyrics") else []
     features = []
@@ -111,6 +144,8 @@ def render(project, opts, directory, width, height, fps, duration, start, music,
         f = music.at(project.song0 + start + i / fps, fps)
         features.append([round(f[k], 5) for k in ("BEAT", "BASS", "BEATS")])
     job = dict(scene=cfg, lines=lines, start=start, features=features, width=width, height=height, fps=fps, frames=frames)
+    if voice:
+        job["voice"] = voice
     if window:
         job.update(offset=start-window[0], span=window[1]-window[0])
     key = hashlib.sha256((fingerprint() + json.dumps(job, sort_keys=True)).encode()).hexdigest()[:24]
@@ -129,6 +164,11 @@ def sample(style):
     opts = dict(style=style, title=title, kicker=kind.upper(), detail=detail, items=SAMPLES.get(style, []))
     if style == "metric-poster":
         opts["values"] = [12, 32, 21]
+    if style == "story-cast":
+        opts.update(kicker="", cast=[dict(name="Linh", look="linh"), dict(name="Robot", look="robot")],
+                    acting=[dict(at=.6, who="Linh", mood="thinking", do="think"),
+                            dict(at=1.5, who="Robot", mood="happy", do="wave"),
+                            dict(at=2.5, who="Linh", mood="laugh", do="cheer")])
     return normalize(opts)
 
 

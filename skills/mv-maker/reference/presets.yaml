@@ -5,6 +5,40 @@
 #   sections  -> extra settings for shots whose `section` contains the key (chorus, drop, hook, verse, bridge, intro, outro)
 # A shot can opt out with `preset: false`.
 
+dossier:
+  description: "Podcast hook: rank speech, then use mv dossier for multi-cut interviews and source highlights"
+  defaults: {lyric_style: glide, accent: "#FFCC49", fade_out: 0.25}
+  shot: {fx: ["grade:noir", "grain:6"]}
+
+blockbuster:
+  description: "Cinematic cutaways matched to individual spoken lines"
+  defaults: {lyric_style: subtitle, accent: "#FFDB97"}
+  shot: {fx: ["grade:teal-orange", "letterbox:0.09", "filmgrain:6"]}
+
+triangle:
+  description: "Sliding talking-head cuts with words entering around the speaker"
+  defaults: {lyric_style: triangle, accent: "#9AFFDB"}
+  shot: {transition: "slideleft:0.2"}
+
+heatmap:
+  description: "Voice-driven kinetic typography over animated color fields"
+  defaults: {lyric_style: stack, accent: "#FFE777", color_match: false}
+  palette: ["#100E2B", "#9E174B", "#EE4D26"]
+  scenes: ["gradient:$1,$2,$3", "particles:$1,$a", "blocks:$1,$2,$3"]
+
+mosaic:
+  description: "Travel footage revealed through a staggered grid of tiles"
+  shot: {fx: ["grade:kodak", mosaic]}
+
+fight-edits:
+  description: "Training montage with beat cuts and impact holds"
+  defaults: {fade_out: 0.15}
+  shot: {fx: ["grade:bleach", "contrast:1.08"], beat_fx: [zoom, shake]}
+
+learned:
+  description: "Neutral base for reusable plans exported by mv learn-style"
+  defaults: {color_match: false}
+
 cinematic-ballad:
   description: "Warm film, cinema bars, light leaks, soft dissolves, gentle lyrics - ballads, love songs, nostalgia"
   defaults: {lyric_style: subtitle, lyric_anim: rise, caption_anim: rise, font: "Playfair Display:600i", accent: "#F2C14E",
