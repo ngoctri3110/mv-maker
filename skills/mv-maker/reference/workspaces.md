@@ -86,6 +86,9 @@ mv episode path room-tours go-vap 001-balcony
 - For a new motion episode use `mv episode explain tech ai 001-model "<config>" --check`.
   Check scene styles and timing, then run without `--check` to create it. The destination
   must be new. Use the same options as `mv explain`. Never run `episode new` first.
+- For narrated episodes prefer `mv episode make tech ai 001-model "<config>"`. It checks, records, renders a preview and can be
+  repeated on the same episode after an edit. `--final` follows approval. Shared settings live in the channel's
+  [channel.yaml](tech-night.md#channel-defaults).
 - Repeat music project setup preserves existing notes and storyboard files. An existing episode folder
   without a storyboard requires manual inspection. Keep status and version labels up to
   date in the index after creation.

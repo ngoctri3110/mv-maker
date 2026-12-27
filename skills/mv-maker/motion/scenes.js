@@ -135,7 +135,7 @@ export async function prepare(job) {
     }
     const left=align==='left' ? x : x-w/2;
     const b={x:left,y:y-h/2,w,h};
-    const fail = why => {throw Error(style+' '+time.toFixed(2)+'s: '+why+' — shorten text or split the scene');};
+    const fail = why => {throw Error(style+' '+time.toFixed(2)+'s: '+why+' ("'+String(copy).slice(0,40)+'") — shorten text or split the scene');};
     if (size<22 || left<W*.035 || left+w>W*.965 || b.y<.035*H || b.y+h>H*.965) fail('text outside safe area');
     for (const q of boxes) {
       if (Math.min(b.x+b.w,q.x+q.w)>Math.max(b.x,q.x) &&

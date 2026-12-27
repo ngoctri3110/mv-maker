@@ -4786,6 +4786,23 @@ def cmd_render(a):
         print(f"[mv] credits -> {write_credits(p)}  (paste into the video description)")
 
 
+def cmd_make(a):
+    """One script -> checked preview; --final renders the preview you approved."""
+    import make
+
+    def step(fn, **fixed):
+        return lambda root, mode: fn(argparse.Namespace(**{**dict(project=str(root), mode=mode), **fixed}))
+
+    steps = dict(review=step(cmd_review, verbose=False), srt=step(cmd_srt, cut=None), qa=step(cmd_qa, file=None),
+                 proof=step(cmd_proof, format=None, only=None, beats=False),
+                 beats=step(cmd_proof, format=None, only=None, beats=True),
+                 render=step(cmd_render, format=None, cut=None, exact=False, encoder="auto", jobs=a.jobs, force=False))
+    try:
+        make.run(a, steps)
+    except (ValueError, OSError, RuntimeError) as exc:
+        die(str(exc))
+
+
 def cmd_motion(a):
     try:
         if a.cmd == "styles":
@@ -4859,7 +4876,18 @@ def main():
     s.add_argument("project")
     explain_options(s)
     s.set_defaults(fn=cmd_motion)
-    WS.register(sub, create_project, explain_options, cmd_motion)
+    def make_options(s):
+        s.add_argument("--check", action="store_true", help="only check the script: words, layout, pace")
+        s.add_argument("--final", action="store_true", help="full quality render of the approved preview")
+        s.add_argument("--replace", action="store_true", help="rebuild a storyboard that was edited by hand")
+        s.add_argument("--format", choices=list(FORMATS)); s.add_argument("--jobs", type=int)
+        s.add_argument("--voice"); s.add_argument("--tts-python")
+
+    s = sub.add_parser("make", help="script -> voice, preview, sheet, captions and checks in one go; --final after approval")
+    s.add_argument("project"); s.add_argument("config", nargs="?", help="script; remembered after the first run")
+    make_options(s)
+    s.set_defaults(fn=cmd_make)
+    WS.register(sub, create_project, explain_options, cmd_motion, make_options, cmd_make)
     s = sub.add_parser("new"); s.add_argument("project"); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("analyze"); s.add_argument("project"); s.add_argument("--audio")
     s.add_argument("--lyrics", action="store_true"); s.add_argument("--model", default="auto")

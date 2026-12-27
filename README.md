@@ -25,7 +25,45 @@ animatic for you to approve, finds and downloads source clips, and renders the f
 |---|---|
 | ![genre](docs/images/genre-mv.jpg) | ![templates](docs/images/lyric-templates.jpg) |
 
-*(Screenshots use synthetic test footage from `mv demo`.)*
+*(The pictures above use synthetic test footage from `mv demo`.)*
+
+## Explain how something works: one description, one narrated video
+
+> Make a video for my channel: why does a website crash when too many people come? Landscape, with music.
+
+![One diagram grows while the voice explains it: a crowd arrives, the server overloads and crashes, more servers and a load balancer fix it](docs/images/tech-board.webp)
+
+The agent writes a short script, and one command does the rest. Every picture here is a frame of a finished video, made from
+[this script](skills/mv-maker/examples/explain/tech-board.yaml) with no manual editing:
+
+| Normal day → overload → crash → fixed, all on the same diagram | The same script in 9:16 |
+|---|---|
+| ![steps](docs/images/tech-board-steps.jpg) | ![portrait](docs/images/tech-board-9x16.jpg) |
+
+| Two characters talking, [another script](skills/mv-maker/examples/explain/dialogue.yaml), same command |
+|---|
+| ![characters](docs/images/story-cast.jpg) |
+
+**What it does for you**: a Vietnamese voice recorded on your own machine, signals and highlights that land on the spoken
+words, captions, music that changes with the story, a sound on every movement and a check of the finished file.
+
+**What it takes**, measured on that 27 second example on a Windows desktop with an NVIDIA GPU:
+
+| Step | Command | Time |
+|---|---|---|
+| check the script: cue words, text that does not fit, dull stretches | `mv make <project> <script> --check` | 3 s |
+| first preview: voice, picture, captions, sheet, sound check | `mv make <project> <script>` | 34 s |
+| change one sentence and look again (4 of 5 recordings reused) | `mv make <project>` | 26 s |
+| Full HD after your approval | `mv make <project> --final` | 24 s |
+
+Loudness of the four trial finals: -14.1 to -14.4 LUFS, true peak at most -0.9 dBFS. A script with four planted mistakes was
+stopped before anything was recorded, with all four listed by scene. Longer videos take longer, and the music is
+synthesised and simple: pass `music: track.mp3` to use a track of your own. Not measured: how viewers respond.
+
+**A channel remembers its habits.** Put the voice, format, music and character folder in
+`channels/<channel>/channel.yaml` once, then each episode is only its script:
+`mv episode make <channel> <episode> <script>`. [Full guide](skills/mv-maker/reference/tech-night.md).
+Speech needs a [local VieNeu install](skills/mv-maker/reference/vieneu.md), pictures need Node 20+ and Chrome or Edge.
 
 ## Quick start
 In short: **give the agent the audio path (and your clips, if any), say what you want, approve twice.** The agent
@@ -91,7 +129,7 @@ often - [`reference/platforms.md`](skills/mv-maker/reference/platforms.md).
 
 ## Motion graphics and explainer videos
 
-**132 Explainer Video templates in eight collections**, plus the eight MV Maker designs. With the motion
+**132 Explainer Video templates in eight collections**, plus the eleven MV Maker designs. With the motion
 dependencies below installed, try `skills/mv-maker/mv styles gallery --provider explainer` for a searchable
 offline gallery with live playback. Use `mv styles list --collection ai-dev` for the 18 AI and development
 styles. [Library guide](skills/mv-maker/reference/explainer-video.md) ·
@@ -117,8 +155,8 @@ VieNeu environment and use `mv voices` to check presets. `mv explain projects/le
 times scenes from the spoken audio. After editing the generated shot text, run `mv tts projects/lesson`.
 See the [motion guide](skills/mv-maker/reference/motion.md) for Windows, previews and ytbclaude imports.
 
-For "how does it work" videos about software and AI, start from the [tech-night guide](skills/mv-maker/reference/tech-night.md):
-one script gives narrated diagrams with moving signals, captions and an optional mascot, in 16:9 or 9:16.
+For "how does it work" videos about software and AI, start from the [tech-night guide](skills/mv-maker/reference/tech-night.md)
+and the [section above](#explain-how-something-works-one-description-one-narrated-video).
 
 ## Features
 - **Storyboard-first workflow with 2 approval gates**: the agent writes a `storyboard.md` and renders an animatic
@@ -308,6 +346,8 @@ The agent then follows the workflow in [`skills/mv-maker/SKILL.md`](skills/mv-ma
 |---|---|
 | `mv doctor [--quick] [--install ids]` | machine check, benchmark, profile, install approved upgrades |
 | `mv workspace show` / `set <directory>` / `path <slug>` | inspect or save the workspace, resolve a one-off project |
+| `mv make <project> [script] [--check] [--final]` | one script → voice, preview, sheet, captions, checks. `--final` renders the preview you approved |
+| `mv episode make <channel> [topic] <episode> <script>` | the same inside a channel, with the defaults of its `channel.yaml` |
 | `mv episode explain <channel> [topic] <episode> <config> [--check]` | validate scene choices or create a new motion episode directly |
 | `mv channel new <channel>` / `mv channel list` | create or list channels under `--root`, `MV_WORKSPACE`, saved preference or `~/Video Studio` |
 | `mv topic new <channel> <topic>` / `mv topic list <channel>` | create or list topics |

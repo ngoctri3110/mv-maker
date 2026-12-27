@@ -42,7 +42,8 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
   upscale, person matte), `scripts/live.py` (vocal stems, phrase starts, offsets between uploads, lip matching of live
   clips), `scripts/ctc.py` (whole-song CTC forced alignment of known lyrics), `scripts/editcheck.py`
   (genre edit check, data in `reference/genres.yaml`), `scripts/doctor.py` (machine check; never installs without `--install`) and
-  `scripts/tech_night.py` (tech-night scene data, growing boards), `scripts/soundtrack.py` (synthesised music and effects
+  `scripts/make.py` (one-command flow, check before
+  recording, channel defaults), `scripts/tech_night.py` (tech-night scene data, growing boards), `scripts/soundtrack.py` (synthesised music and effects
   mixed under a narration at render time, numpy only) and `scripts/runtime.py` (runtime choice + duplicate detection; machine scope is read-only and opt-in; only
   environments mv-maker created - its `.venv` or `~/.mv-maker/venv` - may be installed into or removed). Standard library + PyYAML at import time; heavy deps (librosa, faster-whisper,
   scenedetect) are imported lazily inside their commands.

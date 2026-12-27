@@ -50,7 +50,7 @@ def save(directory):
         print("MV_WORKSPACE overrides this setting until unset.")
 
 
-def register(sub, new_project, explain_options, explain_project):
+def register(sub, new_project, explain_options, explain_project, make_options, make_project):
     parser = sub.add_parser("workspace", help="show or remember the local video library")
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("show", help="print the effective root and its source")
@@ -62,7 +62,7 @@ def register(sub, new_project, explain_options, explain_project):
     for kind in ("channel", "topic", "episode"):
         parser = sub.add_parser(kind, help=f"manage {kind} folders")
         actions = parser.add_subparsers(dest="action", required=True)
-        for action in (("new", "list", "path", "explain") if kind == "episode" else ("new", "list")):
+        for action in (("new", "list", "path", "explain", "make") if kind == "episode" else ("new", "list")):
             p = actions.add_parser(action)
             p.add_argument("--root",
                            help="workspace directory (default: MV_WORKSPACE, saved root or ~/Video Studio)")
@@ -77,6 +77,10 @@ def register(sub, new_project, explain_options, explain_project):
                 if action == "explain":
                     explain_options(p)
                     p.set_defaults(explain_project=explain_project)
+                if action == "make":
+                    p.add_argument("config", help="script of the episode")
+                    make_options(p)
+                    p.set_defaults(make_project=make_project)
             p.set_defaults(fn=run, topic=None, new_project=new_project)
 
 
@@ -107,6 +111,9 @@ def setup(root, channel, topic):
         child(channel, name).mkdir(exist_ok=True)
     note(child(channel, "CHANNEL.md"), f"# {channel.name}\n\n- Audience:\n- Voice:\n- Format:\n"
          "- Visual rules:\n- Assets and rights:\n- Publishing checks:\n")
+    note(child(channel, "channel.yaml"), "# Shared by every script of this channel. A script overrides a line by giving its own.\n"
+         "# voice: Hải Đăng\n# aspect: \"16:9\"\n# style: tech-night\n# captions: true\n# music: true\n# sfx: true\n"
+         "# host: assets/character     (a folder of pose pictures, used only where a scene names a pose)\n")
     note(child(channel, "index.md"), f"# {channel.name} · Episodes\n\n")
     if topic:
         topic.mkdir(exist_ok=True)
@@ -158,6 +165,19 @@ def manage(a):
             raise ValueError(f"episode not found: {project}")
         return [project]
 
+    if a.action == "make":
+        a.project, a.channel_folder = project, channel
+        if a.check or a.final:
+            a.make_project(a)
+            return []
+        setup(root, channel, topic)
+        a.make_project(a)
+        child(project, "exports").mkdir(exist_ok=True)
+        add_entry(channel, project)
+        return [project]
+    if a.action == "explain":
+        import make
+        a.defaults = make.channel_defaults(channel)
     if a.action == "explain" and project.exists():
         raise ValueError(f"episode exists: {project}. Resume with mv status or choose another slug.")
     if project.exists() and not child(project, "storyboard.yaml").is_file():

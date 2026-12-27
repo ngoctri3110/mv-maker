@@ -19,7 +19,45 @@ tìm và tải clip nguồn, rồi render video cho TikTok, Reels, Shorts hoặc
 ![templates](docs/images/lyric-templates.jpg)
 ![poster](docs/images/poster-9x16.jpg) ![poster](docs/images/poster-16x9.jpg)
 
-*(Ảnh chụp từ footage giả lập của lệnh `mv demo`.)*
+*(Các ảnh trên chụp từ footage giả lập của lệnh `mv demo`.)*
+
+## Giải thích một điều hoạt động ra sao: mô tả một câu, ra một video có lời đọc
+
+> Làm video cho kênh của tôi: vì sao trang web sập khi đông người? Bản ngang, có nhạc.
+
+![Một sơ đồ lớn dần theo lời đọc: đông người đổ vào, máy chủ quá tải rồi sập, thêm máy và bộ chia tải thì chạy lại](docs/images/tech-board.webp)
+
+Agent viết kịch bản ngắn, một lệnh lo phần còn lại. Mọi ảnh ở mục này là khung hình cắt từ video đã xuất, dựng từ
+[kịch bản này](skills/mv-maker/examples/explain/tech-board.yaml), không chỉnh tay:
+
+| Ngày thường → quá tải → sập → sửa xong, cùng một sơ đồ | Cùng kịch bản, bản dọc 9:16 |
+|---|---|
+| ![các bước](docs/images/tech-board-steps.jpg) | ![bản dọc](docs/images/tech-board-9x16.jpg) |
+
+| Hai nhân vật trò chuyện, [kịch bản khác](skills/mv-maker/examples/explain/dialogue.yaml), cùng một lệnh |
+|---|
+| ![nhân vật](docs/images/story-cast.jpg) |
+
+**Công cụ tự lo**: giọng đọc tiếng Việt thu ngay trên máy bạn, tín hiệu và điểm sáng rơi đúng chữ đang đọc, phụ đề, nhạc đổi
+theo mạch chuyện, tiếng động cho từng chuyển động và kiểm tra file sau khi xuất.
+
+**Mất bao lâu**, đo trên ví dụ dài 27 giây đó, máy bàn Windows có card NVIDIA:
+
+| Bước | Lệnh | Thời gian |
+|---|---|---|
+| kiểm tra kịch bản: chữ làm mốc, chữ bị tràn, đoạn đứng hình lâu | `mv make <project> <kịch bản> --check` | 3 giây |
+| bản xem thử đầu tiên: giọng, hình, phụ đề, bảng ảnh, đo âm thanh | `mv make <project> <kịch bản>` | 34 giây |
+| sửa một câu rồi xem lại (dùng lại 4 trên 5 đoạn giọng) | `mv make <project>` | 26 giây |
+| xuất Full HD sau khi bạn duyệt | `mv make <project> --final` | 24 giây |
+
+Âm lượng của bốn bản xuất thử: từ -14,1 đến -14,4 LUFS, đỉnh cao nhất -0,9 dBFS. Một kịch bản cài sẵn bốn lỗi bị chặn trước khi
+thu giọng, báo đủ cả bốn kèm tên cảnh. Video dài hơn thì lâu hơn. Nhạc do máy tổng hợp nên còn đơn giản, có thể thay
+bằng nhạc của bạn: `music: track.mp3`. Chưa đo được phản ứng của người xem.
+
+**Mỗi kênh nhớ thói quen riêng.** Ghi giọng, khổ hình, nhạc và thư mục nhân vật một lần vào
+`channels/<kênh>/channel.yaml`. Sau đó mỗi tập chỉ cần kịch bản: `mv episode make <kênh> <tập> <kịch bản>`.
+[Hướng dẫn đầy đủ](skills/mv-maker/reference/tech-night.md). Giọng đọc cần
+[VieNeu cài trên máy](skills/mv-maker/reference/vieneu.md), phần hình cần Node 20 trở lên và Chrome hoặc Edge.
 
 ## Hướng dẫn nhanh
 Tóm lại: **đưa agent đường dẫn audio (và clip của bạn nếu có), nói ý tưởng, duyệt 2 lần.** Agent tự phân tích bài hát,
@@ -111,9 +149,9 @@ và dữ liệu của bạn lên hình. Cần kiểm tra lại các biểu đồ
 Xem [hướng dẫn tùy chỉnh](skills/mv-maker/reference/explainer-video.md) và
 [kịch bản mẫu](skills/mv-maker/examples/explain/transformer.yaml).
 
-### Tám mẫu riêng của MV Maker
+### Mười một mẫu riêng của MV Maker
 
-MV Maker có tám mẫu chuyển động cho chữ theo nhạc, tranh giấy, ảnh ghép minh họa, sơ đồ hệ thống,
+MV Maker có mười một mẫu chuyển động cho chữ theo nhạc, tranh giấy, ảnh ghép minh họa, sơ đồ hệ thống,
 mạng nơ-ron 3D, tuyến đường minh họa và biểu đồ. Có thể dùng chung timeline với footage, Wan và Blender.
 Sau khi cài MV Maker, cần thêm Node.js 20 trở lên và Chrome hoặc Edge nếu dùng các mẫu này.
 

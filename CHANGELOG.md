@@ -4,6 +4,10 @@
 
 ### Added
 
+- `mv make <project> <script>` and `mv episode make`: script to checked preview in one command. All script problems are listed
+  before anything is recorded, a repeat run re-records only changed sentences, `--final` renders what was previewed.
+- `channel.yaml`: voice, format, music and character folder shared by every episode of a channel.
+- README: real frames and measured times of narrated explainers.
 - Music and sound effects for narrated diagrams: `music: true` composes a bed that changes with each scene's `mood`,
   `sfx: true` puts a sound on every movement, `reveal` lands a hit on the spoken words. Synthesised, ducked under the voice.
 - `tech-night` boards: one diagram that grows over several scenes (`continue: true`) with steady traffic, broken and busy

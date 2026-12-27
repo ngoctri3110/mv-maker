@@ -13,12 +13,26 @@ mascot on the left. One YAML script becomes the whole video: voice, timing, pict
 3. Copy an example next to the project and fill it in: [one growing diagram](../examples/explain/tech-board.yaml) for
    anything with parts that work together (the default choice), or [separate scenes](../examples/explain/tech-night.yaml). Write `tts` first, then pick
    the kind that shows it, then hang each event on the words that name it.
-4. `mv explain <project> <script.yaml> --check`, then the same command with `--tts` (see [vieneu.md](vieneu.md) for voices).
-   For a channel episode use `mv episode explain <channel> [topic] <episode> <script.yaml> --tts`.
-5. `mv review`, `mv render --mode proxy`, `mv proof --beats`. Get approval, then `mv render --mode final` and `mv srt`.
+4. Show the script and get it approved. Then `mv make <project> <script.yaml>`, or for a channel
+   `mv episode make <channel> [topic] <episode> <script.yaml>`. It checks the script, records the voice (see
+   [vieneu.md](vieneu.md)), renders a preview, writes captions and measures the sound. Fix every problem it lists and run it
+   again. Unchanged sentences keep their recording.
+5. Look at `refs/beats.jpg` (one frame per phrase), fix what does not match, and show the preview. After approval run the same
+   command with `--final`. It refuses a script that changed since the preview.
 
 Verify facts and numbers against a primary source before writing the script. Label invented numbers as an example, on
 screen or in the narration. Keep the script, mascot and renders in the workspace, never in this repository.
+
+## Channel defaults
+
+`channel.yaml` in the channel folder holds what every episode shares: `voice`, `lang`, `aspect`, `style`, `captions`, `music`,
+`music_volume`, `sfx`, `bpm`, `host`, `palette`, `react`, `tts_gap`. Paths are relative to that file. A script contains only its
+title and scenes, and overrides a default by giving its own. Read CHANNEL.md too: it has the tone and rules no field can hold.
+When the user corrects something that applies to all episodes, change it there, not in one script.
+
+The check before recording reads the script with estimated timing. It finds cue words that are not spoken, text that does not
+fit, missing pictures and more than 7 seconds without anything new on screen. A few overlaps can still depend on the real
+recording, and then the render names the scene and the text.
 
 ## Scene kinds
 

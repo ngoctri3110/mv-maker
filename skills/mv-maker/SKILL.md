@@ -78,7 +78,10 @@ approval. Keep the same storyboard and footage gates below.
    Use `original` for native art and labels, `adapt` for custom overlays. Verify facts and imagery.
    Changing labels cannot relocate a map or rebuild a specific building. If no style fits,
    explain the gap and offer a suitable footage or custom scene approach.
-3. Keep the input script outside the new destination. Run `mv explain "<p>" "<config>" --check`
+3. For a script with narration run `mv make "<p>" "<script>"`, or `mv episode make <channel> [topic] <episode> "<script>"`.
+   One command checks, records and renders the preview, and is repeated after edits. Show the script before it and the
+   preview after it, then add `--final`. The steps below are for silent, imported or hand-timed projects.
+   Keep the input script outside the new destination. Run `mv explain "<p>" "<config>" --check`
    or `mv episode explain <channel> [topic] <episode> "<config>" --check` with the intended options.
    Resolve style, mode, source window and aspect mismatches before removing `--check`.
    Skip `mv new` and `episode new` here. Both populate the required empty destination.

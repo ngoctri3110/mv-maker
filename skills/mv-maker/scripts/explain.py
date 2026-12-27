@@ -145,13 +145,18 @@ def sound(data, base, files):
     return soundtrack.validate(cfg)
 
 
+def key_of(row):
+    return row.get("kind", "tech-night")
+
+
 def narration_lines(line, sb):
     import narration
     return narration.caption_lines(line, narration.caption_limit(sb))
 
 
-def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False, collection=None, files=None):
-    data = read(config)
+def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False, collection=None, files=None,
+            defaults=None):
+    data = {**(defaults or {}), **read(config)}
     files = {} if files is None else files  # pictures to copy into the project
     def companion(path, name, detect):
         file = Path(path) if path else Path(config).with_name(name)
@@ -222,7 +227,10 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
             if speaker.get("voice"):
                 row = {"voice": speaker["voice"], **row}
         if named == "tech-night":
-            opts.update(tech_night.import_scene(row, data, Path(config).parent, files, memory))
+            try:
+                opts.update(tech_night.import_scene(row, data, Path(config).parent, files, memory))
+            except ValueError as exc:
+                raise ValueError(f"scene {i+1} ({row.get('title', key_of(row))}): {exc}") from exc
         native = row.get("mode") == "original" or any(k in row for k in ("prediction", "replace", "payload"))
         if not native and named not in ("story-cast", "tech-night") and not row.get("title") and len(text) > 85:
             # Distribute long display copy across both text bands, keeping the full narration in SRT.
@@ -337,7 +345,8 @@ def create(a):
     try:
         sb, lines, analysis, estimated = convert(a.config, timing=a.timing, beats=a.beats, lyrics=a.lyrics,
                                                   style=a.style, aspect=a.format, speech=use_tts,
-                                                  collection=getattr(a, "collection", None), files=files)
+                                                  collection=getattr(a, "collection", None), files=files,
+                                                  defaults=getattr(a, "defaults", None))
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid explainer input ({exc}); see reference/motion.md") from exc
     if getattr(a, "check", False):
@@ -359,6 +368,9 @@ def create(a):
         tech_night.copy_files(files, stage)
         if use_tts:
             import narration
+            reuse = getattr(a, "reuse", None)
+            if reuse and Path(reuse).is_dir():
+                shutil.copytree(reuse, stage / "audio" / "vieneu" / "parts")
             narration.synthesize(stage, sb, voice=a.voice, gap=a.gap, python=a.tts_python)
             lines = []
             estimated = False

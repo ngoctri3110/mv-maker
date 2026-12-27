@@ -76,7 +76,21 @@ try {
     if (encoder && code !== 0) throw Error('FFmpeg failed encoding '+width+'x'+height);
     if (job.inspect) fs.writeFileSync(job.inspect,JSON.stringify(await page.evaluate(()=>[...window.mvLabels])));
   }
+  const found = [];
   for (const job of jobs) {
+    if (job.check) {
+      // A layout error stops its own scene only, so one run reports every scene that needs work.
+      try {
+        await local.evaluate(async config => {
+          const paint = await window.scenes.prepare(config);
+          for (let i=0; i<config.frames; i++) paint(i);
+        }, job);
+      } catch (e) {
+        found.push({number:job.number, message:e.message.split('\n')[0].replace(/^.*?Error: /,'')});
+      }
+      fs.writeFileSync(job.out,JSON.stringify(found));
+      continue;
+    }
     if (job.scene.style.startsWith('explainer:')) {
       const {page,errors} = await openTemplate(browser,job);
       try { await encode(job,page,errors); }
