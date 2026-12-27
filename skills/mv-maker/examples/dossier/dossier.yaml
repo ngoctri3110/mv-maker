@@ -1,5 +1,5 @@
 # Synthetic timing exercise. Replace every source and claim before real use.
-slug: career
+slug: practice
 video: interview.mp4
 editorial: editorial.yaml
 rights: Synthetic test footage
@@ -13,25 +13,25 @@ cuts:
     in: 0
     duration: 2
     cues:
-      - {at: 0, view: close, text: ["What happens to", "20 years of work?"]}
+      - {at: 0, view: close, text: ["How long should", "I practise a day?"]}
   - speaker: HOST
     beat: open_loop
     in: 2.2
     duration: 2
     cues:
-      - {at: 0, view: punch, text: ["Would you have to", "start over?"]}
+      - {at: 0, view: punch, text: ["Does a short session", "even count?"]}
   - speaker: GUEST
     beat: evidence
     in: 4.4
     duration: 2
     cues:
-      - {at: 0, view: paper, doc: page, text: ["I had to find", "a new goal."]}
+      - {at: 0, view: paper, doc: page, text: ["I set myself", "a small goal."]}
   - speaker: GUEST
     beat: plot_twist
     in: 6.6
     duration: 2
     cues:
-      - {at: 0, view: close, text: ["I still spotted", "the same mistakes."]}
+      - {at: 0, view: close, text: ["Some days I only", "tuned the guitar."]}
   - speaker: GUEST
     beat: payoff
     in: 8.8
@@ -39,4 +39,4 @@ cuts:
     tail: 0.16
     fade: 0.05
     cues:
-      - {at: 0, view: close, text: ["I knew what", "to check first."]}
+      - {at: 0, view: close, text: ["The next day", "I came back."]}

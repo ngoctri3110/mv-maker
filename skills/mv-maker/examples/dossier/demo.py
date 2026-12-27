@@ -20,10 +20,10 @@ def create(folder):
        "-c:v", "libx264", "-c:a", "aac", "interview.mp4")
     shutil.copyfile(here.parents[1]/"fonts"/"BeVietnamPro-Bold.ttf", folder/"test.ttf")
     ff("-f", "lavfi", "-i", "color=white:s=900x640",
-       "-vf", "drawtext=fontfile=test.ttf:text='a new goal':fontcolor=black:fontsize=48:x=300:y=275",
+       "-vf", "drawtext=fontfile=test.ttf:text='a small goal':fontcolor=black:fontsize=48:x=300:y=275",
        "-frames:v", "1", "page.png")
     (folder/"page.source.json").write_text(json.dumps(dict(url="https://example.org/",
-        quote="a new goal", lines=[[295, 265, 285, 72]])), encoding="utf8")
+        quote="a small goal", lines=[[295, 265, 330, 72]])), encoding="utf8")
     (folder/"post.txt").write_text("Offline demonstration. Synthetic media. Do not publish.\n", encoding="utf8")
 
 

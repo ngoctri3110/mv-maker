@@ -16,6 +16,9 @@ This repository is **MV Maker**, an agent skill that turns a song into a music v
 - Smoke test: `skills/mv-maker/mv demo story`.
 
 ## Developing it
+- This repository is public. Never commit, or mention in a branch name, commit message or pull request, the topics, scripts, guests,
+  channel names, addresses or characters of a user's real videos. Those stay in their workspace. Examples, tests, docs and README
+  pictures use invented topics only. Before every commit, compare the diff with the channel and episode names in the workspace.
 - For disk reporting, selective cleanup and temporary QA runs, see `skills/mv-maker/reference/storage.md`.
   Use `mv demo all --force --temporary` for test runs and visually inspect all saved frame strips.
 - Original Explainer Video templates and their notices live in `vendor/explainer-video`. The adapter uses

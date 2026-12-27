@@ -15,7 +15,7 @@ class WorkspaceTests(unittest.TestCase):
         self.cwd = Path(temp.name).resolve()
         self.root = self.cwd / "Video Studio"
         self.channel = self.root / "channels/rooms"
-        self.topic = self.channel / "topics/go-vap"
+        self.topic = self.channel / "topics/district-a"
         self.project = self.topic / "episodes/001-flat"
 
     def cli(self, *args, ok=True, root=True):
@@ -37,14 +37,14 @@ class WorkspaceTests(unittest.TestCase):
         self.cli("channel", "new", "rooms")
         self.assertTrue((self.root / "shared").is_dir())
         self.assertTrue((self.channel / "assets").is_dir())
-        self.cli("topic", "new", "rooms", "go-vap")
+        self.cli("topic", "new", "rooms", "district-a")
         self.assertTrue((self.topic / "episodes").is_dir())
         self.assertEqual(self.cli("channel", "list"), [str(self.channel)])
         self.assertEqual(self.cli("topic", "list", "rooms"), [str(self.topic)])
         self.assertEqual(self.cli("episode", "list", "rooms"), [])
 
     def test_nested_episode_and_repeat(self):
-        ids = ("rooms", "go-vap", "001-flat")
+        ids = ("rooms", "district-a", "001-flat")
         self.cli("episode", "new", *ids)
         self.assertEqual(self.cli("episode", "path", *ids), [str(self.project)])
         self.assertTrue((self.project / "exports").is_dir())
@@ -52,7 +52,7 @@ class WorkspaceTests(unittest.TestCase):
         self.cli("status", str(self.project))
         index = self.channel / "index.md"
         content = index.read_text(encoding="utf-8")
-        self.assertEqual(content.count("](topics/go-vap/episodes/001-flat/)"), 1)
+        self.assertEqual(content.count("](topics/district-a/episodes/001-flat/)"), 1)
         index.write_text(content.replace("Draft", "Approved"), encoding="utf-8")
         notes = [self.channel / "CHANNEL.md", self.topic / "TOPIC.md",
                  self.project / "brief.md", self.project / "storyboard.yaml"]
@@ -66,11 +66,11 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_single_series_and_filter(self):
         self.cli("episode", "new", "rooms", "intro")
-        self.cli("episode", "new", "rooms", "go-vap", "001-flat")
+        self.cli("episode", "new", "rooms", "district-a", "001-flat")
         intro = str(self.channel / "episodes/intro")
         self.assertEqual(self.cli("episode", "path", "rooms", "intro"), [intro])
         self.assertEqual(self.cli("episode", "list", "rooms"), [intro, str(self.project)])
-        self.assertEqual(self.cli("episode", "list", "rooms", "go-vap"), [str(self.project)])
+        self.assertEqual(self.cli("episode", "list", "rooms", "district-a"), [str(self.project)])
 
     def test_root_precedence(self):
         self.cli("channel", "new", "rooms", root=False)
@@ -80,8 +80,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.cli("channel", "list", root=False), [str(expected)])
         self.cli("channel", "new", "legacy", "--root", "projects")
         self.assertTrue((self.cwd / "projects/channels/legacy").is_dir())
-        self.cli("topic", "new", "rooms", "go-vap", "--root", "custom")
-        self.assertTrue((self.cwd / "custom/channels/rooms/topics/go-vap/TOPIC.md").is_file())
+        self.cli("topic", "new", "rooms", "district-a", "--root", "custom")
+        self.assertTrue((self.cwd / "custom/channels/rooms/topics/district-a/TOPIC.md").is_file())
         self.assertFalse(self.root.exists())
 
     def test_reject_bad_names_and_partial_projects(self):
@@ -92,7 +92,7 @@ class WorkspaceTests(unittest.TestCase):
         self.project.mkdir(parents=True)
         brief = self.project / "brief.md"
         brief.write_text("preserve me", encoding="utf-8")
-        self.cli("episode", "new", "rooms", "go-vap", "001-flat", ok=False)
+        self.cli("episode", "new", "rooms", "district-a", "001-flat", ok=False)
         self.assertEqual(brief.read_text(encoding="utf-8"), "preserve me")
         self.assertFalse((self.project / "storyboard.yaml").exists())
 
@@ -113,7 +113,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_motion_check_create_resume(self):
         config = CLI.parents[1] / "examples/explain/transformer.yaml"
-        args = ("episode", "explain", "rooms", "go-vap", "001-flat", str(config), "--format", "9:16")
+        args = ("episode", "explain", "rooms", "district-a", "001-flat", str(config), "--format", "9:16")
         plan = self.cli(*args, "--check")
         self.assertIn("9:16", plan[0])
         self.assertIn("explainer:llm-transformer-3d adapt", plan[2])

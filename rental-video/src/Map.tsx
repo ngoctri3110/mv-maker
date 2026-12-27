@@ -40,7 +40,7 @@ export const centroid = (w: Ward): Pt => {
 export type MapState = {
   map: MapData;
   cam: Cam;
-  outline: number; // 0..1 độ đậm đường biên Gò Vấp
+  outline: number; // 0..1 độ đậm đường biên khu vực
   tint: number; // màu từng phường
   hi: number; // tô nổi phường có phòng
   dim: number; // 0..1 phủ trắng (cảnh ảnh)

@@ -22,7 +22,7 @@ Gallery and preview commands use `previews/` in the active workspace unless give
       assets/                     logo, intro, credits and licenses
       index.md                    episode links, status and approved version
       topics/
-        go-vap/
+        district-a/
           TOPIC.md                local landmarks and topic-specific guidance
           episodes/
             001-balcony/          one MV Maker project
@@ -54,7 +54,7 @@ can start with this `CHANNEL.md` and an empty index.
 ```
 
 Keep exceptions in `TOPIC.md` and individual facts in the episode brief.
-Example index entry: `[GV-001](topics/go-vap/episodes/001-balcony/) | Draft | v02`.
+Example index entry: `[DA-001](topics/district-a/episodes/001-balcony/) | Draft | v02`.
 Read the notes and carry the chosen settings into the episode brief and storyboard.
 The renderer does not interpret these notes. Follow the user's current instructions if defaults differ.
 
@@ -69,13 +69,13 @@ Use lowercase ASCII letters, digits and single hyphens for slugs.
 
 ```sh
 mv channel new room-tours
-mv topic new room-tours go-vap
-mv episode new room-tours go-vap 001-balcony
+mv topic new room-tours district-a
+mv episode new room-tours district-a 001-balcony
 mv channel list
 mv topic list room-tours
 mv episode list room-tours
-mv episode list room-tours go-vap
-mv episode path room-tours go-vap 001-balcony
+mv episode list room-tours district-a
+mv episode path room-tours district-a 001-balcony
 ```
 
 - `channel new` creates shared storage, assets, topics, a channel brief and an index.

@@ -1,11 +1,11 @@
-# Dựng một tập podcast theo cách làm của Vế Sau
+# Dựng một tập podcast từ một cuộc phỏng vấn
 
 Dùng khi muốn biên tập một cuộc phỏng vấn thành video dọc. Mục tiêu là chọn đúng
 một câu chuyện, giữ giọng thật và giúp khán giả rút ra một điều có ích.
 
 ## Câu lệnh giao việc cho tập sau
 
-> Làm tập tiếp theo của Vế Sau bằng MV Maker. Đọc hồ sơ kênh, danh sách tập và phản hồi có thật.
+> Làm tập tiếp theo của kênh <tên kênh> bằng MV Maker. Đọc hồ sơ kênh, danh sách tập và phản hồi có thật.
 > Tiếp tục bản đang dở nếu có. Tìm bản phỏng vấn gốc, kiểm tra ai nói câu nào.
 > Giữ đối đáp, giọng Anh và phụ đề Việt. Đề xuất một điều người xem có thể tự nhận ra.
 > Chỉ dùng minh họa khi hình giúp giải thích lời nói. Kết bằng nhạc và chữ trong 8–15 giây.
@@ -24,18 +24,18 @@ một câu chuyện, giữ giọng thật và giúp khán giả rút ra một đ
    Xin duyệt phân cảnh kèm bản dựng thử. Trình riêng nguồn và quyền sử dụng trước khi tải.
    Được duyệt dựng chưa đồng nghĩa với được phép đăng lại.
 
-## Bài học từ các tập trước
+## Lỗi thường gặp
 
 | Tình huống | Quyết định biên tập |
 |---|---|
-| Tập 01 bị cụt lời cuối | Giữ hết âm cuối và phản ứng rồi mới chuyển sang câu hỏi. |
-| Tập 02 dễ biến thành bài giảng lập trình | Giữ mạch đối đáp. Đưa minh họa vào đúng lúc người nói giải thích. |
-| Tập 03 chuyển từ giả định sang chuyện tài khoản | Đặt nhãn thời gian và ngữ cảnh khi đổi chủ đề. |
-| Tập 04 có hai giọng cùng nói | Chọn một câu trọn ý khác để mở. Nghe lại cả chỗ đoạn đó xuất hiện lần hai. |
-| Tập 04 có hai mốc dự báo | Giữ biểu đồ gốc để đối chiếu. Đánh dấu rõ ví dụ giả định khi dùng mười ô để giải thích trung vị. |
-| Tập 05 đổi giọng đột ngột | Để nhạc chạy qua câu cuối. Hiện chữ theo ba nhịp, giữ yên câu hỏi đủ lâu để đọc. |
+| Lời cuối bị cụt | Giữ hết âm cuối và phản ứng rồi mới chuyển sang câu hỏi. |
+| Phần giải thích biến thành bài giảng | Giữ mạch đối đáp. Đưa minh họa vào đúng lúc người nói giải thích. |
+| Đổi từ giả định sang chuyện có thật | Đặt nhãn thời gian và ngữ cảnh khi đổi chủ đề. |
+| Hai giọng cùng nói | Chọn một câu trọn ý khác để mở. Nghe lại mọi chỗ đoạn đó xuất hiện. |
+| Có nhiều mốc dự báo | Giữ biểu đồ gốc để đối chiếu. Đánh dấu rõ ví dụ giả định. |
+| Đổi giọng đột ngột ở cuối | Để nhạc chạy qua câu cuối. Giữ yên câu hỏi đủ lâu để đọc. |
 
-## Ví dụ đoạn kết 0 → 20
+## Ví dụ đoạn kết có hai con số
 
 Điền khối sau vào **editorial.yaml**, giữ các mục khác từ mẫu. Dòng đầu nêu tình huống,
 dòng thứ hai rút ra bài học. Câu hỏi cuối thuộc về ban biên tập.
@@ -44,14 +44,14 @@ dòng thứ hai rút ra bài học. Câu hỏi cuối thuộc về ban biên t�
 lang: vi
 reflection:
   - |-
-    Có thể bạn phải đổi mục tiêu.
-    Nhưng bạn đâu phải bắt đầu từ số 0.
-  - Nếu ngày mai đổi nghề, bạn sẽ mang theo gì từ 20 năm ấy?
+    Có thể buổi tập đầu rất ngắn.
+    Nhưng 5 phút vẫn là đã bắt đầu.
+  - Bạn sẽ làm gì với 15 phút của ngày mai?
 seconds: 11.36
 kinetic:
-  label: VẾ SAU
+  label: TÊN KÊNH
   at: [2.88, 5.76]
-  pivot: ["0", "20"]
+  pivot: ["5", "15"]
 ```
 
 Hai mốc tính từ đầu đoạn kết, có thể chỉnh theo nhạc. Đặt số trong dấu nháy.
@@ -67,8 +67,8 @@ Nếu đã có editorial.yaml, bỏ qua lệnh khởi tạo. Các tệp riêng c
 ```powershell
 $mv = "$PWD/skills/mv-maker/mv.cmd"
 & $mv workspace show
-& $mv episode list ve-sau
-$p = "D:/VideoStudio/channels/ve-sau/episodes/06-example"
+& $mv episode list ten-kenh
+$p = "<workspace>/channels/ten-kenh/episodes/001-vi-du"
 & $mv editorial $p --init --kinetic
 # Điền nội dung và danh sách cắt trước khi kiểm tra.
 & $mv status $p --dossier

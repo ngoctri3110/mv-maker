@@ -62,13 +62,13 @@ of the old reflection and seconds fields, without duplicate YAML keys.
 seconds: 11.36
 reflection:
   - |-
-    You may need a new goal.
-    You need not start from 0.
-  - What would you keep from 20 years of practice?
+    A session can be very short.
+    Yet 5 minutes still count.
+  - What will you do with 15 minutes tomorrow?
 kinetic:
   label: AFTER THE INTERVIEW
   at: [2.88, 5.76]
-  pivot: ["0", "20"]
+  pivot: ["5", "15"]
 ```
 
 - Omit kinetic for the original two-part closing card that loops to frame one.
