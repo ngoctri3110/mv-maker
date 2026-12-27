@@ -45,7 +45,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_namespacing_and_rank(self):
         self.assertEqual(motion.normalize(dict(style="llm-transformer-3d", title="X"))["style"], "neural-3d")
-        self.assertEqual(len(motion.STYLES), 10)
+        self.assertEqual(len(motion.STYLES), 11)
         self.assertEqual(catalog.select("03"), catalog.select("ai-dev"))
         self.assertEqual(catalog.rank("ChatGPT attention tokens", "ai-dev")[0], "explainer:llm-transformer-3d")
         self.assertEqual(catalog.rank("backend database API")[0], "explainer:system-arch-iso")

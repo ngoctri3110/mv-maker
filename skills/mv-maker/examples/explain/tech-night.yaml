@@ -1,0 +1,56 @@
+# Night-blue technology diagrams. One description in, a narrated video out:
+#   mv explain <project> tech-night.yaml --tts        then mv review, mv proof --beats, mv render --mode proxy
+# Everything lands on the word that names it ("@..."), so it still fits after the voice is recorded again.
+# Optional mascot: put pose pictures in a folder, add `host: <folder>` here and `pose: <part of a file name>` per scene.
+title: Vì sao mở trang web lần hai nhanh hơn?
+lang: vi
+aspect: "16:9"
+react: none
+style: tech-night
+captions: true
+scenes:
+  - kind: title
+    title: Vì sao lần hai nhanh hơn?
+    items: [Lần đầu, Lần hai]
+    cues: ["@lần đầu", "@lần thứ hai"]
+    tts: Cùng một trang web, lần đầu mở thì chờ, lần thứ hai lại hiện ra gần như ngay lập tức. Vì sao vậy?
+  - kind: flow
+    title: Lần đầu mở trang
+    nodes:
+      - {icon: laptop, label: Trình duyệt}
+      - {icon: cache, label: Bộ nhớ đệm, color: red, tag: Trống, tone: gold}
+      - {icon: server, label: Máy chủ, tag: Có ảnh, tone: mint}
+    events:
+      - {at: "@hỏi bộ nhớ đệm", send: [0, 1]}
+      - {at: "@chưa có gì", note: Chưa có bản lưu}
+      - {at: "@hỏi tận máy chủ", send: [1, 2]}
+      - {at: "@gửi ảnh về", send: [2, 1], tone: mint}
+      - {at: "@giữ lại một bản", node: 1, tag: Đã lưu ảnh, tone: mint}
+    tts: >-
+      Lần đầu, trình duyệt hỏi bộ nhớ đệm trên máy bạn. Ở đó chưa có gì, nên nó phải hỏi tận máy chủ ở xa.
+      Máy chủ gửi ảnh về, và trình duyệt giữ lại một bản.
+  - kind: flow
+    title: Lần hai mở trang
+    nodes:
+      - {icon: laptop, label: Trình duyệt}
+      - {icon: cache, label: Bộ nhớ đệm, color: red, tag: Đã lưu ảnh, tone: mint}
+      - {icon: server, label: Máy chủ, tag: Không cần hỏi, tone: ice}
+    events:
+      - {at: "@hỏi bộ nhớ đệm", send: [0, 1]}
+      - {at: "@có sẵn", send: [1, 0], tone: mint}
+      - {at: "@không phải đi xa", note: Không phải đi xa}
+    tts: Lần hai, nó lại hỏi bộ nhớ đệm trước. Ảnh có sẵn ở đó rồi, nên không phải đi xa nữa.
+  - kind: compare
+    title: Nhanh thì phải đổi lại gì?
+    sign: "?"
+    nodes:
+      - {icon: clock, label: Mở nhanh, color: mint}
+      - {icon: file, label: Có thể là bản cũ, color: gold}
+    events:
+      - {at: "@bản cũ", node: 1, tag: Trang đã đổi, tone: gold}
+    tts: Đổi lại, nếu trang vừa thay ảnh mới, có lúc bạn vẫn thấy bản cũ.
+  - kind: steps
+    title: Khi thấy trang bị cũ
+    items: [Tải lại trang, Xóa bộ nhớ đệm, Mở lại]
+    cues: ["@tải lại", "@xóa", "@mở lại"]
+    tts: Khi đó, bạn thử tải lại trang. Chưa được thì xóa bộ nhớ đệm, rồi mở lại là xong.

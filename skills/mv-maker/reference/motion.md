@@ -13,7 +13,7 @@ The browser receives a JSON description. Project HTML and JS are never executed.
 Use the usual launcher for `mv`. Replace demo paths with `mv workspace path <slug>` output for user work. On Windows, substitute `skills\mv-maker\mv.cmd`.
 
 For the 132 additional templates, use `mv styles recommend "<topic>" --provider explainer` and the
-[Explainer library guide](explainer-video.md). The plain commands below use the ten local designs.
+[Explainer library guide](explainer-video.md). The plain commands below use the eleven local designs.
 
 ```sh
 mv styles list
@@ -41,6 +41,7 @@ under `scenes`, a project `title`, optional `lang`, `aspect`, `style`, four-colo
 Each scene accepts the [motion fields](storyboard-schema.md#motion-sources), `seconds` (or `duration`),
 `transition`, `display` and `tts`. Use `title` for the visual headline. `display` or `text` supplies
 fallback copy. `tts` supplies the narration transcript for the shot intent and captions.
+`captions: true` at the top of the script burns the narration in as subtitles.
 Add `--tts` to [synthesize local VieNeu speech](vieneu.md) and time the shots from the generated audio.
 Without synthesis, missing durations are estimated at three words per second with a two-second minimum.
 Check these estimates against the audio. Overrides `--format` and `--style` apply across the project.
@@ -112,6 +113,6 @@ Use `--jobs 1` on constrained machines. For a local integration test, set `MV_TE
 
 The deterministic easing and spring helpers in [vendor/motion.js](../motion/vendor/motion.js) come from
 [doorlessai/explainer-video, commit 47369c4](https://github.com/doorlessai/explainer-video/blob/47369c4ae24036b039a5edf14ee260b03a516355/core/runtime/motion.js).
-Their [MIT license](../motion/vendor/LICENSE) is included. MV Maker supplies its own ten scene designs,
+Their [MIT license](../motion/vendor/LICENSE) is included. MV Maker supplies its own eleven scene designs,
 layout checks, audio integration and data adapters. Selected upstream names map to related local styles.
 Use the explicit `explainer:` prefix for the original library in `vendor/explainer-video`.

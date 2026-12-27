@@ -17,6 +17,7 @@ import yaml
 
 import workspace
 import cast
+import tech_night
 import explainer_catalog as EC
 
 ROOT = Path(__file__).resolve().parents[1] / "motion"
@@ -32,6 +33,7 @@ STYLES = {
     "metric-poster": ("Data", "Weekly totals", "Example data", "F5F2EA 12293E FA673F 16867B"),
     "story-diorama": ("3D story", "How a light is built", "Each idea lands on the last one", "232452 FFF6E4 FFAE4A 2F9C93"),
     "story-cast": ("Dialogue", "", "", "2E2850 FFF6E4 FFB14E 2F9088"),
+    "tech-night": ("Technology", "Where does a request go?", "", "0A1220 FCFAF3 FFCF71 76EBC5"),
 }
 SAMPLES = {"system-flow": ["Client", "API", "Database"], "neural-3d": ["Input", "Hidden", "Output"],
            "city-route": ["Home", "Station"], "metric-poster": ["Mon", "Tue", "Wed"],
@@ -46,7 +48,7 @@ def normalize(opts):
     if not isinstance(opts, dict):
         raise ValueError("motion must be a mapping")
     ext = str(opts.get("style", "")).startswith(EC.PREFIX)
-    unknown = set(opts) - {"style", "title", "kicker", "detail", "react", "palette", "items", "values", "lyrics", "cues"} - (cast.FIELDS if opts.get("style") == "story-cast" else set())
+    unknown = set(opts) - {"style", "title", "kicker", "detail", "react", "palette", "items", "values", "lyrics", "cues"} - (cast.FIELDS if opts.get("style") == "story-cast" else set()) - (tech_night.FIELDS if opts.get("style") == "tech-night" else set())
     if ext:
         unknown -= EC.CONTROLS
     if unknown:
@@ -69,22 +71,24 @@ def normalize(opts):
         raise ValueError("items must be a list of up to six nonempty labels")
     if key in ("system-flow", "metric-poster") and not items:
         raise ValueError(f"{key} needs items")
-    if key == "metric-poster" or (ext and "values" in cfg):
+    if key == "metric-poster" or (key == "tech-night" or ext) and "values" in cfg:
         vals = cfg.get("values")
         if not items or not isinstance(vals, list) or len(vals) != len(items) or not all(
                 type(x) in (int, float) and math.isfinite(x) and x >= 0 for x in vals):
             raise ValueError("supply one nonnegative value per item")
     elif "values" in cfg:
-        raise ValueError("only metric-poster accepts values")
+        raise ValueError("only metric-poster and tech-night bars accept values")
     if "cues" in cfg:
         cues = cfg["cues"]
         times = [x for x in cues if not isinstance(x, str)] if isinstance(cues, list) else []
-        if key not in ("story-diorama", "story-cast") or not items or not isinstance(cues, list) or len(cues) != len(
+        if key not in ("story-diorama", "story-cast", "tech-night") or not items or not isinstance(cues, list) or len(cues) != len(
                 items) or not all(cast.is_cue(x) for x in cues) or times != sorted(set(times)):
-            raise ValueError('cues: story-diorama and story-cast only, one per item in order: seconds into the scene '
+            raise ValueError('cues: story-diorama, story-cast and tech-night only, one per item in order: seconds into the scene '
                              'or "@words" spoken in it')
     if ext:
         return EC.validate(cfg)
+    if key == "tech-night":
+        tech_night.validate(cfg)
     palette = cfg.setdefault("palette", ["#" + c for c in STYLES[key][3].split()])
     if not isinstance(palette, list) or len(palette) != 4 or not all(
             isinstance(c, str) and re.fullmatch("#[a-fA-F0-9]{6}", c) for c in palette):
@@ -93,7 +97,7 @@ def normalize(opts):
 
 
 def fingerprint():
-    files = [ROOT / p for p in ("scenes.js", "stage.js", "diorama.js", "cast.js", "character.js", "render.mjs", "explainer.mjs", "vendor/motion.js", "package-lock.json")]
+    files = [ROOT / p for p in ("scenes.js", "stage.js", "diorama.js", "cast.js", "character.js", "tech-night.js", "render.mjs", "explainer.mjs", "vendor/motion.js", "package-lock.json")]
     if EC.INDEX.is_file():
         files.append(EC.INDEX)
     font = ROOT.parent / "fonts" / "BeVietnamPro-ExtraBold.ttf"
@@ -116,14 +120,14 @@ def run(jobs):
 
 def key_uses_cast(cfg):
     """Scenes that need the narration: characters, or cues given as spoken words."""
-    return cfg["style"] == "story-cast" or any(isinstance(c, str) for c in cfg.get("cues", []))
+    return cfg["style"] == "story-cast" or tech_night.uses_words(cfg) or any(isinstance(c, str) for c in cfg.get("cues", []))
 
 
 def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
     cfg = normalize(opts)
     length = window[1] - window[0] if window else duration
     frames = max(1, math.ceil(duration * fps))
-    voice = []
+    voice, words, night = [], [], cfg["style"] == "tech-night"
     if key_uses_cast(cfg):
         full = window[0] if window else start
         spoken = [ln for ln in project.lyric_lines() if ln["start"] < full + length and ln["end"] > full]
@@ -132,6 +136,10 @@ def render(project, opts, directory, width, height, fps, duration, start, music,
         cfg, voice = cast.prepare(cfg, spoken, track, project.song0, full, length, fps)
         first = round((start - full) * fps)
         voice = voice[first:first + frames]
+        if tech_night.uses_words(cfg):
+            words = cast.spoken_times(spoken, track, project.song0, full, length, fps)
+    if night:
+        cfg = tech_night.timed(cfg, words, length)
     late = [a["at"] for a in cfg.get("acting", []) if a["at"] >= length]
     if late:
         raise ValueError(f"acting: {late[0]}s is after the {length:.2f}s scene ends")
@@ -146,6 +154,8 @@ def render(project, opts, directory, width, height, fps, duration, start, music,
     job = dict(scene=cfg, lines=lines, start=start, features=features, width=width, height=height, fps=fps, frames=frames)
     if voice:
         job["voice"] = voice
+    if night:
+        job["images"] = tech_night.pictures(cfg, project.root)
     if window:
         job.update(offset=start-window[0], span=window[1]-window[0])
     key = hashlib.sha256((fingerprint() + json.dumps(job, sort_keys=True)).encode()).hexdigest()[:24]
@@ -169,6 +179,11 @@ def sample(style):
                     acting=[dict(at=.6, who="Linh", mood="thinking", do="think"),
                             dict(at=1.5, who="Robot", mood="happy", do="wave"),
                             dict(at=2.5, who="Linh", mood="laugh", do="cheer")])
+    if style == "tech-night":
+        opts.update(kind="flow", nodes=[dict(icon="phone", label="App"), dict(icon="cache", label="Cache", color="red"),
+                                        dict(icon="database", label="Database")],
+                    events=[dict(at=.7, send=[0, 1]), dict(at=1.6, node=1, tag="Not found", tone="gold"),
+                            dict(at=1.8, send=[1, 2]), dict(at=2.8, node=2, tag="Found", tone="mint")])
     return normalize(opts)
 
 
