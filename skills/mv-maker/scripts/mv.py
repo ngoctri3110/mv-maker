@@ -105,6 +105,7 @@ import footage as FG  # noqa: E402
 import shader as SH  # noqa: E402
 import blender as BL  # noqa: E402
 import motion as MO  # noqa: E402
+import soundtrack as SND  # noqa: E402
 import explainer_catalog as EX  # noqa: E402
 import deliver as DL  # noqa: E402
 import qacheck as QC  # noqa: E402
@@ -526,6 +527,11 @@ class Project:
                 PL.expand(self.sb["platforms"])
             except ValueError as e:
                 die(str(e))
+        if self.sb.get("soundtrack"):
+            try:
+                SND.validate(self.sb["soundtrack"])
+            except ValueError as exc:
+                die(str(exc))
         for sid, info in self.sources.items():
             if "motion" in (info or {}):
                 try:
@@ -1847,6 +1853,11 @@ class Renderer:
             ap = (p.root / audio).resolve()
             if not ap.exists():
                 die(f"audio not found: {ap}")
+            if p.sb.get("soundtrack"):
+                try:
+                    ap = SND.build(p)
+                except ValueError as exc:
+                    die(str(exc))
             ss = tsec(p.sb.get("song_start", 0)) + s0
             a_args = ["-ss", f"{ss:.3f}", "-t", f"{total:.3f}", "-i", str(ap)]
             n_a = len(shot_files)

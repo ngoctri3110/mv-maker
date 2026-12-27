@@ -13,6 +13,7 @@ import yaml
 
 import cast
 import motion
+import soundtrack
 import tech_night
 import explainer_catalog as catalog
 
@@ -128,6 +129,22 @@ def listing(data):
     return rows
 
 
+def sound(data, base, files):
+    """music: true (made to follow the scenes) or a file, sfx: true, music_volume in dB, bpm."""
+    cfg = dict(music=data.get("music", False), sfx=data.get("sfx", False))
+    if isinstance(cfg["music"], str):
+        file = base / cfg["music"]
+        if not file.is_file():
+            raise ValueError(f"music file not found: {file}")
+        cfg["music"] = "audio/music" + file.suffix.lower()
+        files[cfg["music"]] = file
+    if "music_volume" in data:
+        cfg["volume"] = data["music_volume"]
+    if "bpm" in data:
+        cfg["bpm"] = data["bpm"]
+    return soundtrack.validate(cfg)
+
+
 def narration_lines(line, sb):
     import narration
     return narration.caption_lines(line, narration.caption_limit(sb))
@@ -178,8 +195,10 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         sb["voice"] = data["voice"]
     if "tts_gap" in data:
         sb["tts_gap"] = data["tts_gap"]
+    if data.get("music") or data.get("sfx"):
+        sb["soundtrack"] = sound(data, Path(config).parent, files)
     clock = 0.
-    previous = None
+    previous, memory = None, {}
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError("scene must be a mapping")
@@ -203,7 +222,7 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
             if speaker.get("voice"):
                 row = {"voice": speaker["voice"], **row}
         if named == "tech-night":
-            opts.update(tech_night.import_scene(row, data, Path(config).parent, i, files))
+            opts.update(tech_night.import_scene(row, data, Path(config).parent, files, memory))
         native = row.get("mode") == "original" or any(k in row for k in ("prediction", "replace", "payload"))
         if not native and named not in ("story-cast", "tech-night") and not row.get("title") and len(text) > 85:
             # Distribute long display copy across both text bands, keeping the full narration in SRT.

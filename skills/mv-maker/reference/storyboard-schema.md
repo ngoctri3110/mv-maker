@@ -49,6 +49,7 @@ reflection card are documented in [Editorial planning](dossier.md#editorial-plan
 | `fps` | 30 | final fps (proxy always 24) |
 | `font` / `font_file` | Arial | caption font name / .ttf used for placeholder labels |
 | `song_start` | 0 | offset into the audio file: the storyboard timeline starts there. `analysis.json` beats and `lyrics.yaml` stay timed on the audio file; the renderer shifts them, so cuts, beat effects and lyrics stay in sync |
+| `soundtrack` | | `{music: true / false / file, sfx: true, volume: dB, bpm}`: a bed and effects mixed under the narration at render time. Written by `music:` and `sfx:` in an explain script. Composed music and effects need tech-night scenes, a music file works with any style |
 | `caption_split` | false | set by `captions: true` in an explain script: `mv tts` writes caption-sized lyric lines timed to the voice |
 | `fade_out` / `audio_fade_out` | 1.0 / 0 | end fades (s) |
 | `sources` | | map id -> `{url, section, path, search, note, rights, wan}` |
@@ -150,6 +151,8 @@ shots:
 | `speaker` | story-cast. The member whose mouth follows the narration. Leave it out for a silent scene. |
 | `acting` | story-cast. List of `{at, who, mood, do, look}`. `at` is seconds or `"@words"` (`"@words#2"` = second time). `who` defaults to the speaker. Names are in [story-craft.md](story-craft.md#characters). |
 | `set`, `framing` | story-cast. `room` (default) or `lab`. `auto` (default), `close`, `two` or `wide`. |
+| `links`, `code`, `meters`, `carried`, `host_in` | tech-night boards. `carried` and `host_in` are written by `continue: true` and the mascot import, see [the board](tech-night.md#the-growing-board). |
+| `mood`, `reveal` | tech-night. Music mood of the scene and the moment of a reveal, see [music](tech-night.md#music-and-sound-effects). |
 | `kind`, `nodes`, `events`, `sign` | tech-night. Scene type and its diagram, see [tech-night.md](tech-night.md#scene-kinds). |
 | `host` | tech-night. Mascot picture inside the project. In an input script `host` is a folder and `pose` picks a file. |
 | `values` | Required for metric-poster and for tech-night bars. Supply one finite nonnegative number per item. |

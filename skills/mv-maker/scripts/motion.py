@@ -123,23 +123,31 @@ def key_uses_cast(cfg):
     return cfg["style"] == "story-cast" or tech_night.uses_words(cfg) or any(isinstance(c, str) for c in cfg.get("cues", []))
 
 
-def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
+def resolved(project, opts, full, length, fps):
+    """(config with every cue in seconds, mouth track). `full` is where the whole scene starts."""
     cfg = normalize(opts)
-    length = window[1] - window[0] if window else duration
-    frames = max(1, math.ceil(duration * fps))
-    voice, words, night = [], [], cfg["style"] == "tech-night"
+    voice, words = [], []
     if key_uses_cast(cfg):
-        full = window[0] if window else start
         spoken = [ln for ln in project.lyric_lines() if ln["start"] < full + length and ln["end"] > full]
         stem, mix = project.root / "audio" / "stems" / "vocals.wav", project.sb.get("audio")
         track = stem if stem.is_file() else (project.root / mix).resolve() if mix else None
         cfg, voice = cast.prepare(cfg, spoken, track, project.song0, full, length, fps)
-        first = round((start - full) * fps)
-        voice = voice[first:first + frames]
         if tech_night.uses_words(cfg):
             words = cast.spoken_times(spoken, track, project.song0, full, length, fps)
-    if night:
+    if cfg["style"] == "tech-night":
         cfg = tech_night.timed(cfg, words, length)
+    return cfg, voice
+
+
+def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
+    length = window[1] - window[0] if window else duration
+    frames = max(1, math.ceil(duration * fps))
+    full = window[0] if window else start
+    cfg, voice = resolved(project, opts, full, length, fps)
+    first, night = round((start - full) * fps), cfg["style"] == "tech-night"
+    voice = voice[first:first + frames]
+    if night:       # sound only: changing them must not redraw the picture
+        cfg = {k: v for k, v in cfg.items() if k not in ("mood", "reveal")}
     late = [a["at"] for a in cfg.get("acting", []) if a["at"] >= length]
     if late:
         raise ValueError(f"acting: {late[0]}s is after the {length:.2f}s scene ends")

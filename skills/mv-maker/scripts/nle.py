@@ -130,6 +130,9 @@ def build(p, fps: int, width: int, height: int, tsec, parse_transition, image_ex
                 tl.markers.append((b, f"transition {sh.get('transition')} ({nm}, {d:g} s) into {shots[i + 1]['id']}"))
     audio = p.root / str(p.sb.get("audio") or "")
     if p.sb.get("audio") and audio.is_file():
+        if p.sb.get("soundtrack"):
+            import soundtrack
+            audio = soundtrack.build(p)
         m = probe(audio, image_ext)
         tl.audio = Clip(0, tl.frames, m, int(round((tsec(p.sb.get("song_start", 0)) + s0) * fps)), "song")
     for ln in p.lyric_lines():

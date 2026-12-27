@@ -1,0 +1,76 @@
+# One diagram that keeps growing, with music that follows the story and effects on every movement.
+#   mv explain <project> tech-board.yaml --tts        then mv review, mv proof --beats, mv render --mode proxy
+# `continue: true` keeps everything the last board ended with. Node ids stay the same, new parts are added.
+# Optional mascot: add `host: <folder>` here and `pose: <part of a file name>` only in the scenes that need it.
+title: Vì sao trang web sập khi đông người?
+lang: vi
+aspect: "16:9"
+react: none
+style: tech-night
+captions: true
+music: true
+sfx: true
+scenes:
+  - kind: title
+    title: Vì sao web sập khi đông người?
+    mood: tension
+    tts: Đến giờ săn vé, trang web bỗng quay mãi, rồi báo lỗi. Bên trong đã xảy ra chuyện gì?
+  - kind: board
+    title: Ngày thường
+    mood: curious
+    nodes:
+      - {id: users, at: [0, 1], icon: user, label: Bạn}
+      - {id: gate, at: [1, 1], icon: balancer, label: Bộ chia tải, hidden: true}
+      - {id: s1, at: [2, 0], icon: server, label: Máy chủ 1, hidden: true}
+      - {id: s2, at: [2, 1], icon: server, label: Máy chủ}
+      - {id: s3, at: [2, 2], icon: server, label: Máy chủ 3, hidden: true}
+      - {id: db, at: [3, 1], icon: database, label: Kho vé, color: mint}
+    links: [[users, s2], [s2, db]]
+    code:
+      title: may-chu
+      lines: ["khi có yêu cầu:", "  tìm vé trong kho", "  trả lời khách", "# mỗi lần một ít"]
+    meters: [{label: Mức bận của máy chủ, value: 0.12, text: 12%, tone: mint}]
+    events:
+      - {at: "@gửi yêu cầu", send: [users, s2]}
+      - {at: "@gửi yêu cầu", line: 1}
+      - {at: "@tìm vé", send: [s2, db], line: 2}
+      - {at: "@trả lời", send: [db, s2, users], tone: mint, time: 0.6, line: 3}
+    tts: Ngày thường, bạn gửi yêu cầu tới máy chủ. Máy chủ tìm vé trong kho, rồi trả lời bạn. Rất nhanh.
+  - kind: board
+    continue: true
+    title: Giờ mở bán
+    mood: feed
+    reveal: "@sập"
+    nodes: [{id: users, icon: crowd, label: Rất đông người}]
+    events:
+      - {at: 0, line: 0}
+      - {at: "@cùng bấm", traffic: [users, s2], tone: gold}
+      - {at: "@không kịp", node: s2, state: busy, tag: Quá tải, tone: gold}
+      - {at: "@không kịp", meter: 0, value: 0.8, text: 80%, tone: gold}
+      - {at: "@hàng chờ", meter: 0, value: 1, text: 100%, tone: red}
+      - {at: "@sập", node: s2, state: broken, tag: Sập, tone: red}
+      - {at: "@sập", traffic: [users, s2], stop: true}
+    tts: Tới giờ mở bán, rất đông người cùng bấm một lúc. Máy chủ làm không kịp, hàng chờ dài ra, rồi sập.
+  - kind: board
+    continue: true
+    title: Thêm máy, chia đều việc
+    mood: uplift
+    unlink: [[users, s2]]
+    links: [[users, gate], [gate, s1], [gate, s2], [gate, s3], [s1, db], [s3, db]]
+    events:
+      - {at: "@thêm máy chủ", show: [s1, s3]}
+      - {at: "@bộ chia tải", show: [gate]}
+      - {at: "@bộ chia tải", focus: gate}
+      - {at: "@mỗi máy", focus: ""}
+      - {at: "@mỗi máy", node: s2, state: ok, tag: Chạy lại, tone: mint}
+      - {at: "@mỗi máy", traffic: [users, gate, s1, db], tone: ice}
+      - {at: "@một phần", traffic: [users, gate, s3, db], tone: ice}
+      - {at: "@một phần", traffic: [users, gate, s2, db], tone: ice}
+      - {at: "@một phần", meter: 0, value: 0.35, text: 35%, tone: mint}
+    tts: Cách sửa là thêm máy chủ, và đặt một bộ chia tải ở phía trước. Giờ mỗi máy chỉ nhận một phần, nên không máy nào kiệt sức.
+  - kind: number
+    title: Nhớ một điều
+    mood: uplift
+    items: [Chia việc ra, đừng dồn vào một máy]
+    cues: ["@chia việc", "@một máy"]
+    tts: Muốn chịu được đông người, hãy chia việc ra, đừng dồn hết vào một máy.
