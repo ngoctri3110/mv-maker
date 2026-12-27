@@ -1,10 +1,10 @@
 import React from "react";
 
-// Three original chibi characters drawn as layered SVG so they can blink, talk and gesture.
+// Original chibi characters drawn as layered SVG so they can blink, talk and gesture.
 // viewBox 0 0 400 600, feet at y = 586. Everything is a pure function of its props (no CSS animation).
 
-export type CharId = "khach" | "ban" | "vy";
-export type Mood = "smile" | "happy" | "worried" | "wow";
+export type CharId = "khach" | "ban" | "vy" | "than";
+export type Mood = "smile" | "happy" | "worried" | "wow" | "angry" | "smug" | "sad";
 export type Pose = "idle" | "point" | "wave" | "think" | "cheer" | "open" | "hip" | "phone" | "clipboard";
 type P2 = [number, number];
 export type ArmPts = { inner: [P2, P2]; outer: [P2, P2] }; // [elbow, hand], inner = the arm on the right half
@@ -36,6 +36,7 @@ const LOOK = {
   khach: { skin: "#FFE3D0", shade: "#F6BFA2", hairA: "#A8653F", hairB: "#6E3A24", hairL: "#D99A68", hairO: "#4A2417", iris: ["#4A2412", "#B86B32"], sleeve: "#B79BEB", sleeveD: "#9478CF" },
   ban: { skin: "#FBD6B8", shade: "#EBAF88", hairA: "#4A4F63", hairB: "#262A3A", hairL: "#7F88A6", hairO: "#1B1E2B", iris: ["#26180F", "#7A5232"], sleeve: "#5DA3EE", sleeveD: "#3B80CC" },
   vy: { skin: "#FFE6D5", shade: "#F7C3AA", hairA: "#4B3340", hairB: "#2A1A25", hairL: "#8E6476", hairO: "#21131C", iris: ["#3A1D14", "#A4582E"], sleeve: "#3DBB86", sleeveD: "#259467" },
+  than: { skin: "#FFE0CA", shade: "#F3B795", hairA: "#D05468", hairB: "#8A2740", hairL: "#F59AA6", hairO: "#4C1122", iris: ["#1F3A36", "#4FA08A"], sleeve: "#FFB642", sleeveD: "#E3911F" },
 } as const;
 
 const Arm: React.FC<{ s: P2; pts: [P2, P2]; c: (typeof LOOK)[CharId]; finger?: boolean }> = ({ s, pts, c, finger }) => {
@@ -76,6 +77,9 @@ const Eye: React.FC<{ x: number; id: string; c: (typeof LOOK)[CharId]; mood: Moo
     );
   const open = Math.max(0.06, 1 - blink);
   const k = mood === "wow" ? 1.1 : lash ? 1 : 0.9;
+  // heavy lids: level when smug, sloping to the nose when angry
+  const lid = mood === "smug" || mood === "angry";
+  const tiltLid = mood === "angry" ? -out * 8 : 0;
   if (open < 0.3)
     return <path d={`M${x - 21} ${y + 6} Q${x} ${y + 19} ${x + 21} ${y + 6}`} fill="none" stroke={c.hairO} strokeWidth={6.5} strokeLinecap="round" />;
   return (
@@ -94,10 +98,13 @@ const Eye: React.FC<{ x: number; id: string; c: (typeof LOOK)[CharId]; mood: Moo
         <ellipse cx={x + look} cy={y + 2} rx={9} ry={14} fill="#1C0E0A" opacity={0.75} />
         <ellipse cx={x + look} cy={y + 20} rx={12} ry={7} fill="#FFD9A0" opacity={0.42} />
         <rect x={x - 30} y={y - 34} width={60} height={16} fill="#5B3040" opacity={0.28} />
-        <ellipse cx={x + look - 7} cy={y - 10} rx={7.6} ry={9} fill="#fff" />
+        <ellipse cx={x + look - 7} cy={y - 10 + (lid ? 9 : 0)} rx={7.6} ry={lid ? 6 : 9} fill="#fff" />
         <circle cx={x + look + 8} cy={y + 11} r={4.2} fill="#fff" opacity={0.95} />
+        {mood === "sad" ? <ellipse cx={x} cy={y + 25} rx={20} ry={8} fill="#BFE6FF" opacity={0.9} /> : null}
+        {lid ? <path d={`M${x - 32} ${y - 44} H${x + 32} V${y - 12 + tiltLid} L${x - 32} ${y - 12 - tiltLid}Z`} fill={c.skin} /> : null}
       </g>
-      <path d={`M${x - 25} ${y - 1} C${x - 20} ${y - 33} ${x + 20} ${y - 33} ${x + 25} ${y - 1}`} fill="none" stroke={c.hairO} strokeWidth={lash ? 7.5 : 6.5} strokeLinecap="round" />
+      {lid ? <path d={`M${x - 26} ${y - 11 - tiltLid * 0.8} L${x + 26} ${y - 11 + tiltLid * 0.8}`} stroke={c.hairO} strokeWidth={7.5} strokeLinecap="round" /> : null}
+      {lid ? null : <path d={`M${x - 25} ${y - 1} C${x - 20} ${y - 33} ${x + 20} ${y - 33} ${x + 25} ${y - 1}`} fill="none" stroke={c.hairO} strokeWidth={lash ? 7.5 : 6.5} strokeLinecap="round" />}
       {lash ? (
         <path d={`M${x + out * 23} ${y - 9} l${out * 11} -7 M${x + out * 25} ${y - 1} l${out * 9} -2`} stroke={c.hairO} strokeWidth={4.6} strokeLinecap="round" />
       ) : null}
@@ -109,13 +116,16 @@ const Mouth: React.FC<{ id: string; mood: Mood; m: number }> = ({ id, mood, m })
   const x = 200, y = 250;
   if (m < 0.12) {
     if (mood === "worried") return <path d={`M${x - 13} ${y + 6} Q${x - 6} ${y - 3} ${x} ${y + 3} T${x + 13} ${y + 3}`} fill="none" stroke={LINE} strokeWidth={4} strokeLinecap="round" />;
+    if (mood === "angry" || mood === "sad") return <path d={`M${x - 14} ${y + 8} Q${x} ${y - 6} ${x + 14} ${y + 8}`} fill="none" stroke={LINE} strokeWidth={4.4} strokeLinecap="round" />;
+    if (mood === "smug") return <path d={`M${x - 14} ${y + 4} Q${x + 4} ${y + 9} ${x + 17} ${y - 5}`} fill="none" stroke={LINE} strokeWidth={4.4} strokeLinecap="round" />;
     if (mood === "wow") return <ellipse cx={x} cy={y + 4} rx={8} ry={9} fill="#A63A3A" stroke={LINE} strokeWidth={3.6} />;
     if (mood === "happy") m = 0.5;
     else return <path d={`M${x - 15} ${y - 1} Q${x} ${y + 14} ${x + 15} ${y - 1}`} fill="none" stroke={LINE} strokeWidth={4} strokeLinecap="round" />;
   }
-  const w = (mood === "worried" ? 13 : mood === "wow" ? 13 : 18) - m * 2;
+  const down = mood === "worried" || mood === "sad" || mood === "angry";
+  const w = (mood === "worried" || mood === "sad" ? 13 : mood === "wow" ? 13 : 18) - m * 2;
   const d = 9 + m * 19;
-  const top = mood === "worried" ? -5 : 3;
+  const top = down ? -6 : 3;
   const path = `M${x - w} ${y - 2} Q${x} ${y - 2 + top} ${x + w} ${y - 2} C${x + w} ${y + d * 0.8} ${x + w * 0.5} ${y + d} ${x} ${y + d} C${x - w * 0.5} ${y + d} ${x - w} ${y + d * 0.8} ${x - w} ${y - 2}Z`;
   return (
     <g>
@@ -123,7 +133,7 @@ const Mouth: React.FC<{ id: string; mood: Mood; m: number }> = ({ id, mood, m })
       <path d={path} fill="#9C3036" />
       <g clipPath={`url(#${id}m)`}>
         <ellipse cx={x} cy={y + d + 2} rx={w * 0.8} ry={d * 0.5} fill="#F58A8A" />
-        <rect x={x - 20} y={y - 6} width={40} height={mood === "worried" ? 5 : 9.5} fill="#fff" />
+        <rect x={x - 20} y={y - 6} width={40} height={down && mood !== "angry" ? 5 : 9.5} fill="#fff" />
       </g>
       <path d={path} fill="none" stroke={LINE} strokeWidth={3.8} strokeLinejoin="round" />
     </g>
@@ -186,6 +196,24 @@ const Hair: React.FC<{ who: CharId; id: string; part: "back" | "front"; sway: nu
       </g>
     );
   }
+  if (who === "than") {
+    if (part === "back")
+      return (
+        <g transform={`rotate(${sway * 0.6} 200 120)`}>
+          <path {...st} d="M200 52 C120 52 82 106 82 186 C82 232 72 262 66 286 C84 300 110 304 132 298 L268 298 C290 304 316 300 334 286 C328 262 318 232 318 186 C318 106 280 52 200 52Z" />
+          <path {...strand} d="M94 236 C92 256 86 274 80 288 M306 236 C308 256 314 274 320 288" />
+        </g>
+      );
+    return (
+      <g>
+        <path {...st} d="M92 222 C76 110 130 58 202 58 C274 58 324 110 308 222 C312 250 320 268 330 282 C312 290 296 286 288 274 C290 240 288 200 276 166 C262 158 250 146 242 132 C222 158 176 176 124 172 C112 204 112 244 112 274 C104 286 88 290 70 282 C80 268 88 250 92 222Z" />
+        <path {...strand} d="M236 82 C246 100 246 118 242 132 M200 72 C196 108 170 148 124 172 M160 80 C142 100 128 134 124 172 M280 104 C294 130 298 176 298 214 M104 160 C100 190 102 226 96 262" />
+        <path {...shine} strokeWidth={10} d="M126 124 C138 104 156 92 176 86" />
+        <path {...shine} strokeWidth={6} d="M256 86 C270 94 282 108 288 124" />
+        <g stroke={c.hairO} strokeWidth={3.4} fill="#FFE27A"><rect x={104} y={150} width={40} height={11} rx={5} transform="rotate(-24 124 155)" /><rect x={108} y={168} width={36} height={11} rx={5} transform="rotate(-24 124 173)" /></g>
+      </g>
+    );
+  }
   if (part === "back") return <path {...st} d="M98 206 C78 96 138 62 200 62 C262 62 322 96 302 206 C298 236 280 244 200 244 C120 244 102 236 98 206Z" />;
   return (
     <g>
@@ -230,21 +258,23 @@ const Body: React.FC<{ who: CharId }> = ({ who }) => {
         <path d="M146 396 L166 398 M234 398 L254 396" {...o} strokeWidth={3} fill="none" />
       </g>
     );
-  if (who === "ban")
+  if (who === "ban" || who === "than") {
+    const k = who === "ban" ? ["#D9BE94", "#BF9F70", "#3C4A66", "#8EC1F7", "#74B2F4"] : ["#4A4468", "#353050", "#F2566E", "#FFD58A", "#FFC766"];
     return (
       <g>
-        <path {...o} fill="#D9BE94" d="M144 420 L256 420 L252 552 L206 552 L201 466 L194 552 L148 552Z" />
-        <path fill="#BF9F70" opacity={0.6} d="M216 440 L254 432 L250 550 L234 550Z" />
-        <Shoes c="#3C4A66" />
+        <path {...o} fill={k[0]} d="M144 420 L256 420 L252 552 L206 552 L201 466 L194 552 L148 552Z" />
+        <path fill={k[1]} opacity={0.6} d="M216 440 L254 432 L250 550 L234 550Z" />
+        <Shoes c={k[2]} />
         <path {...o} fill={c.sleeve} d="M166 292 C142 298 136 314 134 336 L132 432 C176 444 224 444 268 432 L266 336 C264 314 258 298 234 292Z" />
         <path fill={c.sleeveD} opacity={0.4} d="M238 310 C250 350 248 400 240 436 L266 431 L264 336 C262 320 256 308 238 310Z" />
-        <path {...o} fill="#8EC1F7" d="M156 296 C160 284 240 284 244 296 C240 318 216 328 200 328 C184 328 160 318 156 296Z" />
+        <path {...o} fill={k[3]} d="M156 296 C160 284 240 284 244 296 C240 318 216 328 200 328 C184 328 160 318 156 296Z" />
         <path {...o} fill="#FFFFFF" d="M178 294 C186 308 214 308 222 294Z" />
         <path {...o} stroke="#fff" strokeWidth={5} fill="none" d="M186 326 L184 356 M214 326 L216 356" />
-        <path {...o} fill="#74B2F4" d="M166 384 L234 384 L246 428 C216 436 184 436 154 428Z" />
+        <path {...o} fill={k[4]} d="M166 384 L234 384 L246 428 C216 436 184 436 154 428Z" />
         <path d="M133 424 C176 436 224 436 267 424" stroke={c.sleeveD} strokeWidth={4} fill="none" />
       </g>
     );
+  }
   return (
     <g>
       <path {...o} fill="#33456E" d="M148 404 L252 404 L250 554 L206 554 L201 456 L194 554 L150 554Z" />
@@ -281,7 +311,9 @@ export type ChibiProps = {
 export const Chibi: React.FC<ChibiProps> = ({ who, uid, mood = "smile", arms = POSES.idle, front, finger, prop, mouth = 0, blink = 0, tilt = 0, sway = 0, look = 0, flip }) => {
   const c = LOOK[who];
   const lash = who !== "ban";
-  const brow = mood === "worried" ? 9 : mood === "wow" ? -8 : 0;
+  const brow = mood === "worried" || mood === "sad" ? 9 : mood === "wow" ? -8 : mood === "angry" ? -13 : 0;
+  const lift = mood === "angry" ? 8 : 0;
+  const cock = mood === "smug" ? -11 : 0; // one raised brow
   const inner = <Arm s={[250, 322]} pts={arms.inner} c={c} finger={finger} />;
   const [hx, hy] = arms.inner[1];
   const [ox, oy] = arms.outer[1];
@@ -342,8 +374,8 @@ export const Chibi: React.FC<ChibiProps> = ({ who, uid, mood = "smile", arms = P
         <Mouth id={uid} mood={mood} m={mouth} />
         <Hair who={who} id={uid} part="front" sway={sway} />
         <g fill="none" stroke={c.hairO} strokeWidth={who === "ban" ? 7.5 : 5} strokeLinecap="round" opacity={0.92}>
-          <path d={`M138 ${171 + brow * 0.9} Q152 ${163 - Math.abs(brow) * 0.2 + (mood === "wow" ? -8 : 0)} 170 ${170 - brow}`} />
-          <path d={`M262 ${171 + brow * 0.9} Q248 ${163 - Math.abs(brow) * 0.2 + (mood === "wow" ? -8 : 0)} 230 ${170 - brow}`} />
+          <path d={`M138 ${171 + brow * 0.9 + lift} Q152 ${163 - Math.abs(brow) * 0.2 + (mood === "wow" ? -8 : 0) + lift * 1.6} 170 ${170 - brow + lift}`} transform={`translate(0 ${mood === "smug" ? 8 : 0})`} />
+          <path d={`M262 ${171 + brow * 0.9 + lift} Q248 ${163 - Math.abs(brow) * 0.2 + (mood === "wow" ? -8 : 0) + lift * 1.6} 230 ${170 - brow + lift}`} transform={`translate(0 ${cock})`} />
         </g>
         {who === "ban" ? (
           <g fill="rgba(255,255,255,0.14)" stroke="#2B3350" strokeWidth={5}>
@@ -352,6 +384,9 @@ export const Chibi: React.FC<ChibiProps> = ({ who, uid, mood = "smile", arms = P
             <path d="M189 204 Q200 197 211 204" fill="none" />
           </g>
         ) : null}
+        {who === "than" ? <g fill="none" stroke="#E2A32B" strokeWidth={5}><circle cx={97} cy={246} r={12} /><circle cx={303} cy={246} r={12} /></g> : null}
+        {mood === "angry" ? <g stroke="#E8353C" strokeWidth={7} fill="none" strokeLinecap="round" transform="translate(276 118)"><circle r={27} fill="#fff" stroke="none" opacity={0.92} /><path d="M-6 -20 Q-5 -6 -20 -6 M6 -20 Q5 -6 20 -6 M-6 20 Q-5 6 -20 6 M6 20 Q5 6 20 6" /></g> : null}
+        {mood === "sad" ? <g fill="#8FD0FF" stroke="#4A90C8" strokeWidth={2.6}><path d="M136 236 C128 250 128 262 136 264 C144 262 144 250 136 236Z" /><path d="M264 240 C256 254 256 266 264 268 C272 266 272 254 264 240Z" /></g> : null}
         {mood === "worried" ? <path d="M286 150 C276 166 274 176 284 180 C296 182 298 168 286 150Z" fill="#9ED8FF" stroke="#4A90C8" strokeWidth={3} /> : null}
       </g>
       {front ? (
@@ -370,6 +405,8 @@ export const CastSheet: React.FC = () => {
     { who: "khach" }, { who: "ban", flip: true }, { who: "vy", flip: true, prop: "clipboard", arms: POSES.clipboard, finger: true, mouth: 0.6 },
     { who: "khach", mood: "worried", arms: POSES.think, front: true }, { who: "ban", flip: true, mood: "happy", arms: POSES.wave }, { who: "vy", flip: true, mood: "happy", arms: POSES.wave },
     { who: "khach", mood: "wow", arms: POSES.cheer, mouth: 0.8 }, { who: "ban", flip: true, arms: POSES.open, mouth: 0.9 }, { who: "khach", arms: POSES.phone, front: true, prop: "phone", mouth: 0.3 },
+    { who: "than", flip: true, mood: "smug", arms: POSES.hip }, { who: "than", flip: true, mood: "angry", arms: POSES.point, finger: true, mouth: 0.8 }, { who: "than", flip: true, mood: "sad", arms: POSES.idle },
+    { who: "khach", mood: "angry", arms: POSES.cheer, mouth: 0.9 }, { who: "than", flip: true }, { who: "than", flip: true, mood: "happy", arms: POSES.wave },
   ];
   return (
     <div style={{ width: "100%", height: "100%", background: "#F3EEE3", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, padding: 20, boxSizing: "border-box" }}>

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1] / "rental-video"
@@ -148,6 +149,61 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(make.voice_python(), Path(sys.executable))
             os.environ["VIENEU_PY"] = "custom-python"
             self.assertEqual(make.voice_python(), Path("custom-python"))
+
+    def test_cast_voices_and_take_choice(self):
+        d = {"cast": {"A": {"voice": "v1", "tone": "purple", "pitch": 1, "tempo": 1.2, "actedTempo": 1.1}}, "sections": [
+            {"lines": [{"who": "A"}, {"who": "A", "emotion": "angry"}, {"who": "A", "voice": "own", "tempo": 1.0}, {"who": "B"}]}]}
+        plain, acted, own, other = make.cast_voices(d)["sections"][0]["lines"]
+        self.assertEqual((plain["voice"], plain["whoTone"], plain["pitch"], plain["tempo"]), ("v1", "purple", 1, 1.2))
+        self.assertEqual(acted["tempo"], 1.1)
+        self.assertEqual((own["voice"], own["tempo"]), ("own", 1.0))
+        self.assertEqual(other, {"who": "B"})
+        # an unclear take never wins, however lively it is
+        self.assertEqual(make.pick_take([{"score": 1.0, "spread": 9}, {"score": 0.98, "spread": 13}, {"score": 0.7, "spread": 20}]), 1)
+
+    def test_drama_template_builds_when_filled(self):
+        self.lst.json.unlink()
+        with patch.object(sys, "argv", ["make.py", "new"]):
+            make.cmd_new(self.lst, "drama")
+        with self.assertRaises(SystemExit):
+            make.cmd_build(self.lst)  # still full of TODO
+        d = json.loads(self.lst.json.read_text(encoding="utf-8"))
+
+        def fill(x, key=""):
+            if isinstance(x, dict):
+                return {k: fill(v, k) for k, v in x.items()}
+            if isinstance(x, list):
+                return [fill(v) for v in x]
+            if isinstance(x, str) and "TODO" in x:
+                return {"at": 0.5, "warm": 0.5, "photo": "1.jpg"}.get(key, "Thử")
+            return x
+
+        d = fill(d)
+        self.lst.save(d)
+        self.lst.img.mkdir(exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=1500x2000", "-frames:v", "1",
+                        str(self.lst.img / "1.jpg")], check=True)
+        self.lst.voice.mkdir(parents=True)
+        lines = make.all_lines(self.lst.data())
+        for i, ln in enumerate(lines):
+            with wave.open(str(self.lst.voice / make.voice_name(i, ln, d["voice"])), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(24000)
+                w.writeframes(bytes(2 * 24000))
+        self.lst.audio_assets.mkdir(parents=True, exist_ok=True)
+        for name in ("click.wav", "ding.wav", "music.wav", "pop.wav", "whoosh.wav"):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=0.2",
+                            str(self.lst.audio_assets / name)], check=True)
+        make.cmd_build(self.lst)
+        out = json.loads(self.lst.props.read_text(encoding="utf-8"))["lines"]
+        self.assertEqual(len(out), len(lines))
+        for a, b in zip(out, out[1:]):
+            gap = b["from"] - a["from"] - a["dur"]
+            if a.get("overlap"):
+                self.assertEqual(gap, -a["overlap"])  # the next speaker cuts in
+            if a.get("pause"):
+                self.assertGreaterEqual(gap, round(30 * a["pause"]))  # the silent beat
 
     def test_cached_clip_and_fallback(self):
         self.lst.public.mkdir(parents=True)

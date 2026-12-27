@@ -6,7 +6,7 @@ import { FPS } from "./timeline";
 // Props come from listings/<slug>/build/props.json (python make.py build <slug>).
 export const RemotionRoot: React.FC = () => (
   <>
-  <Still id="CastSheet" component={CastSheet} width={1200} height={1800} />
+  <Still id="CastSheet" component={CastSheet} width={1200} height={3000} />
   <Composition
     id="Listing"
     component={Listing}

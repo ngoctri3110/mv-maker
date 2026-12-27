@@ -14,6 +14,10 @@ export type TimedScene = {
   pose?: string;
   other?: { mood?: string; pose?: string; emote?: string };
   emote?: string;
+  others?: Record<string, { mood?: string; pose?: string; emote?: string }>;
+  pause?: number; // seconds of silence after the line
+  count?: boolean;
+  overlap?: number; // frames the next line starts before this one ends
   bubble?: string;
   from: number;
   dur: number;

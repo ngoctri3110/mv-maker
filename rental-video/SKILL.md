@@ -25,6 +25,30 @@ và bỏ qua hai bước `locate`, `osm`.
 Nếu người dùng không muốn bản đồ, bỏ cả thẻ kết có bản đồ. Duyệt kịch bản và bản xem trước
 với người dùng trước khi xuất bản cuối.
 
+## Chọn kiểu video trước
+
+| Người dùng gửi | Kiểu | Lệnh tạo |
+|---|---|---|
+| Ảnh + địa chỉ, muốn thấy vị trí, tiện ích | bản đồ (mặc định) | `make.py new <tập>` |
+| Kịch bản đối thoại 2 người | `"style": "duo"` | `make.py new <tập>` rồi thêm `style`, `cast` |
+| Kịch bản 3 người, có cãi nhau hoặc cú lật | drama | `make.py new <tập> drama` |
+
+### Làm nhanh một video drama
+
+1. `make.py new "<tập>" drama`, rồi `make.py photos "<tập>" <các ảnh gốc>`: chép ảnh thành `img/1.jpg`... và vẽ `build/photos.jpg`
+   có lưới 0..1. Xem **một ảnh** này để chia ảnh cho cảnh và đọc `x`, `y` của callout. Soi người, biển số, bóng trong gương;
+   thấy thì che mờ trước khi dùng.
+2. Điền mọi `TODO` trong `listing.json`. Mẫu đã có sẵn giọng, tốc độ, nét mặt, dáng, cảm xúc, chỗ chen lời, chỗ ngắt nhạc.
+   Thêm bớt câu hay cảnh tùy kịch bản. Đổi tên nhân vật thì đổi cả trong `cast`, `who` và `others`.
+3. `make.py act "<tập>"`: thu 2-3 lượt mỗi câu, máy nghe lại, giữ lượt vừa rõ vừa nhiều ngữ điệu. Dòng có `<- LISTEN` thì sửa
+   cách viết trong `tts` hoặc thu lại `make.py act "<tập>" 7 12`.
+4. `make.py sheet "<tập>"`: sửa hết `PROBLEM`, xem `build/sheet.jpg` (nhãn đè nhau, che đồ đạc).
+5. `make.py draft "<tập>"`: ra `out/<tập>_nhap.mp4`, tự kiểm tra file, và `build/draft.jpg` để soát. Gửi người dùng duyệt.
+6. Duyệt rồi mới `make.py render "<tập>"`: bản 1080x1920, tự kiểm tra độ dài, cỡ hình, âm lượng, đoạn đen.
+
+Người dùng chê một câu: tìm số câu theo bản in của `act`, sửa rồi `act <số câu>`, không thu lại cả video.
+Nói rõ với người dùng là máy chỉ đo được độ rõ và ngữ điệu, chưa ai nghe bằng tai.
+
 ## Tiết kiệm token (quan trọng)
 
 - **Không đọc** `src/*.tsx`, `build/osm_raw.json` hay `build/props.json`. Mọi thứ của một căn nằm trong `listing.json`. Lỗi cấu hình được `make.py build` in ra thành từng dòng `PROBLEM: ...`.
@@ -132,7 +156,7 @@ với người dùng trước khi xuất bản cuối.
 right, talk with their mouths following the voice, and one content card sits above them, with pill captions and a step bar
 below. Listings without `style` keep the map look. Code: `src/Duo.tsx` (layout), `src/Chibi.tsx` (characters).
 
-- `cast`: `{"<who>": {"char": "khach"|"ban"|"vy", "side": "left"|"right"}}`. Every line needs a `who` listed here. Two people on
+- `cast`: `{"<who>": {"char": "khach"|"ban"|"vy"|"than", "side": "left"|"right"|"center"}}`. Every line needs a `who` listed here. Two people on
   the same side take turns: the stage swaps when the other one first speaks in a section.
 - Section: `step` (name in the step bar; sections sharing it form one step), `accent` (part of the title shown in green).
 - Line: `mood` smile/happy/worried/wow, `pose` idle/point/wave/think/cheer/open/hip/phone/clipboard, `other` {mood, pose} for the
@@ -155,3 +179,28 @@ faster), applied after VieNeu. Keep both constant per character. Above +2 the So
 - Line `emote` (and `other.emote`): `!`, `!!`, `?`, `?!`, heart, star above the head. Chat line `locked`: its photo stays blurred
   behind a padlock with that text, to save the room for the door.
 - Sounds come with the effects and are synthesised by `scripts/sfx.py` into the build folder.
+
+### Three people and drama (duo style, `src/Drama.tsx`)
+
+- A third cast member stands in the middle with `"side": "center"` (enters in the first section where they speak). Leave out
+  `chips` and `bubble` then: the middle is taken. Characters: khach, ban, vy, than. Extra moods: angry, smug, sad.
+- `others`: `{"<who>": {mood, pose, emote}}` gives each listener their own reaction; `other` is the fallback for all.
+- Portrait photos: `"frame": [900, 880]` with `pos` "50% 82%". With three people the cast stands below the photo, so nothing
+  in the room is covered. Keep callouts off the top right corner (the counter badge) and off each other.
+- Opening outside the flat: hook sections with `"photos": []` and `door` (the sign) show a hallway and a shut door until the
+  photo section with `reveal: door`. No map or `place.pin` needed.
+- `kind: "drama"`: split-screen close-ups of the left and right character. `look` duel (VS) or sad (rain, broken heart);
+  `warm` = the phrase on which a sad scene heals.
+- Line `pause` (seconds): music cut, freeze and grey picture after the line. Line `count` with top-level `counter` (label):
+  a badge that counts, such as "Bạn thân chê 3".
+
+### Acted voices (any style, `scripts/expressive.py`)
+
+- Voice defaults live in `cast`: `voice`, `tone`, `pitch`, `tempo`, `actedTempo` (used on lines with an emotion). A line's own
+  `voice`, `whoTone`, `pitch`, `tempo` win.
+- Line `emotion`: angry (loud, wide, stressed), excited, tease, sad (slow, soft). Leave plain information lines without one.
+- Writing does half the work. In `tts` use short bursts ("Hả?! Mày nói vậy là sao?!"), an opening "Ê!", "Nè!", "Trời ơi!", and
+  the engine's tags `[cười]`, `[thở dài]`, `[hắng giọng]`. Keep the tags out of `text`: it is the caption.
+- Line `overlap` (frames, 2-8): the next speaker cuts in before this line ends. Use it in quarrels, not on facts.
+- Tested trio: Khách "Mỹ Duyên" pitch 1, tempo 1.2/1.14; Vy "Thục Đoan" pitch 2; Bạn thân "Kim Thanh" tempo 1.3/1.2.
+- `act` prints the melody spread: a flat reading is 6-8 semitones, a quarrel should reach 10-15.

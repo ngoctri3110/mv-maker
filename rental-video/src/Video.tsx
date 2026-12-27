@@ -15,10 +15,12 @@ import { TimedScene } from "./timeline";
 
 type Chip = { icon: IconName; text: string; at: number };
 export type Section = {
-  kind: "chat" | "hook" | "area" | "photo" | "location" | "tiles" | "costs" | "end" | "area3d" | "city3d";
+  kind: "drama" | "chat" | "hook" | "area" | "photo" | "location" | "tiles" | "costs" | "end" | "area3d" | "city3d";
   clip?: string;
   accent?: string;
   reveal?: Reveal;
+  look?: "duel" | "sad";
+  warm?: number;
   door?: string;
   step?: string;
   kicker: string;
@@ -65,7 +67,8 @@ type LocEv = {
 export type ListingProps = {
   style?: "duo";
   fx?: FxEvent[];
-  cast?: Record<string, { char: CharId; side: "left" | "right" }>;
+  cast?: Record<string, { char: CharId; side: "left" | "right" | "center" }>;
+  counter?: string;
   totalFrames: number;
   lines: TimedScene[];
   sections: Section[];
@@ -687,7 +690,9 @@ export const Soundtrack: React.FC<{ P: ListingProps }> = ({ P }) => (
     <Audio
       src={staticFile("audio/music.wav")}
       loop
-      volume={(af) => 0.16 * interpolate(af, [0, 15, P.totalFrames - 40, P.totalFrames - 1], [0, 1, 1, 0], clamp)}
+      loopVolumeCurveBehavior="extend"
+      volume={(af) => 0.16 * interpolate(af, [0, 15, P.totalFrames - 40, P.totalFrames - 1], [0, 1, 1, 0], clamp)
+        * (P.lines.some((l) => l.pause && af >= l.from + l.dur - 2 && af < l.from + l.dur + l.pause * 30) ? 0 : 1)}
     />
     {P.sfx.map(([name, from, v], i) => (
       <Sequence key={i} from={from} durationInFrames={60} layout="none">
@@ -713,6 +718,7 @@ const dimFor = (P: ListingProps, g: number) => {
 
 const SCENES: Record<Section["kind"], React.FC<SceneP>> = {
   chat: ChatScene,
+  drama: ChatScene,
   hook: HookScene,
   area: AreaOverlay,
   photo: PhotoScene,

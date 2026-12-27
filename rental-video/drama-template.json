@@ -1,0 +1,475 @@
+{
+  "style": "duo",
+  "voice": "Thục Đoan",
+  "counter": "Bạn thân chê",
+  "cast": {
+    "Khách": {"char": "khach", "side": "left", "voice": "Mỹ Duyên", "tone": "purple", "pitch": 1, "tempo": 1.2, "actedTempo": 1.14},
+    "Vy": {"char": "vy", "side": "center", "voice": "Thục Đoan", "tone": "green", "pitch": 2},
+    "Bạn thân": {"char": "than", "side": "right", "voice": "Kim Thanh", "tone": "accentDeep", "tempo": 1.3, "actedTempo": 1.2}
+  },
+  "sections": [
+    {
+      "kind": "hook",
+      "step": "Mở cửa",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photos": [],
+      "door": "Phòng cho thuê",
+      "fx": [{"type": "shake", "at": [2, 0]}],
+      "lines": [
+        {
+          "text": "TODO khách than phòng cũ",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "hip"}},
+          "emotion": "angry"
+        },
+        {
+          "text": "TODO bạn dội gáo nước lạnh",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "hip",
+          "others": {"Khách": {"mood": "worried", "pose": "idle", "emote": "!!"}},
+          "count": true,
+          "emotion": "tease",
+          "overlap": 4,
+          "tts": "[cười] TODO, như text nhưng giữ thẻ cảm xúc ở đầu"
+        },
+        {"text": "TODO khách bực", "who": "Khách", "mood": "angry", "pose": "point", "others": {"Bạn thân": {"mood": "smug", "pose": "idle"}}, "emotion": "angry"}
+      ]
+    },
+    {
+      "kind": "hook",
+      "step": "Mở cửa",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photos": [],
+      "door": "Phòng cho thuê",
+      "fx": [{"type": "sparkle", "x": 520, "y": 1310}],
+      "lines": [
+        {
+          "text": "TODO người cho thuê chào, mời vào",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "wave",
+          "others": {"Khách": {"mood": "happy", "pose": "idle"}, "Bạn thân": {"mood": "smug", "pose": "think"}}
+        }
+      ]
+    },
+    {
+      "kind": "photo",
+      "step": "Xem phòng",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 82%",
+      "frame": [900, 880],
+      "lines": [
+        {
+          "text": "TODO khách khen khi cửa mở (cụm 'đẹp vậy' mở cửa)",
+          "who": "Khách",
+          "mood": "wow",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "wow", "pose": "idle", "emote": "?!"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO giới thiệu phong cách, màu",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "happy", "pose": "idle"}, "Bạn thân": {"mood": "smug", "pose": "think"}}
+        },
+        {
+          "text": "TODO bạn chê giá",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "hip",
+          "others": {"Khách": {"mood": "worried", "pose": "idle"}, "Vy": {"mood": "smile", "pose": "idle"}},
+          "count": true,
+          "emotion": "tease",
+          "overlap": 5,
+          "tts": "[hắng giọng] TODO, như text nhưng giữ thẻ cảm xúc ở đầu"
+        },
+        {
+          "text": "TODO khách gắt lại",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "point",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "idle"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry"
+        }
+      ],
+      "reveal": {"type": "door", "at": "TODO"},
+      "fx": [{"type": "rays", "at": "TODO"}, {"type": "sparkle", "at": "TODO"}, {"type": "confetti", "at": "TODO"}],
+      "callouts": [{"icon": "sparkle", "text": "TODO", "x": 0.3, "y": 0.4, "at": "TODO"}]
+    },
+    {
+      "kind": "photo",
+      "step": "Xem phòng",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 82%",
+      "frame": [900, 880],
+      "lines": [
+        {
+          "text": "TODO giới thiệu phòng khách",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "wow", "pose": "idle"}, "Bạn thân": {"mood": "smug", "pose": "think"}}
+        },
+        {
+          "text": "TODO khách thích",
+          "who": "Khách",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "hip"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "heart",
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO bạn chê",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "point",
+          "others": {"Khách": {"mood": "worried", "pose": "idle", "emote": "!!"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "count": true,
+          "emotion": "tease",
+          "overlap": 5
+        },
+        {
+          "text": "TODO khách gắt",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "hip"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry"
+        }
+      ],
+      "reveal": "whip",
+      "callouts": [{"icon": "sparkle", "text": "TODO", "x": 0.3, "y": 0.4, "at": "TODO"}]
+    },
+    {
+      "kind": "photo",
+      "step": "Xem phòng",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 82%",
+      "frame": [900, 880],
+      "lines": [
+        {
+          "text": "TODO giới thiệu bếp",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "wow", "pose": "idle"}, "Bạn thân": {"mood": "smug", "pose": "think"}}
+        },
+        {
+          "text": "TODO khách thích",
+          "who": "Khách",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "idle"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "star",
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO bạn chê",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "think",
+          "others": {"Khách": {"mood": "angry", "pose": "idle"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "count": true,
+          "emotion": "tease",
+          "overlap": 4
+        },
+        {
+          "text": "TODO khách hỏi vặn",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "point",
+          "others": {"Bạn thân": {"mood": "wow", "pose": "idle", "emote": "?"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry"
+        }
+      ],
+      "reveal": "flip",
+      "callouts": [{"icon": "sparkle", "text": "TODO", "x": 0.3, "y": 0.4, "at": "TODO"}]
+    },
+    {
+      "kind": "photo",
+      "step": "Xem phòng",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 82%",
+      "frame": [900, 880],
+      "lines": [
+        {
+          "text": "TODO giới thiệu chỗ ngủ",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "wow", "pose": "idle"}, "Bạn thân": {"mood": "smug", "pose": "think"}}
+        },
+        {
+          "text": "TODO khách thích",
+          "who": "Khách",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "idle"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "heart",
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO bạn chê",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "point",
+          "others": {"Khách": {"mood": "angry", "pose": "idle", "emote": "!!"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "count": true,
+          "emotion": "tease"
+        }
+      ],
+      "reveal": "iris",
+      "callouts": [{"icon": "sparkle", "text": "TODO", "x": 0.3, "y": 0.4, "at": "TODO"}]
+    },
+    {
+      "kind": "drama",
+      "look": "duel",
+      "step": "Cãi nhau",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "fx": [
+        {"type": "dun"},
+        {"type": "shake"},
+        {"type": "shake", "at": [1, 0]},
+        {"type": "dun", "at": [2, 0]},
+        {"type": "shake", "at": [2, 0]},
+        {"type": "dun", "at": [3, 0]},
+        {"type": "shake", "at": [3, 0]}
+      ],
+      "lines": [
+        {
+          "text": "TODO khách hỏi thẳng",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "point",
+          "others": {"Bạn thân": {"mood": "smug", "pose": "hip"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry",
+          "overlap": 2
+        },
+        {
+          "text": "TODO câu cao trào, nhạc tắt sau câu này",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "wow", "pose": "idle"}, "Vy": {"mood": "wow", "pose": "idle"}},
+          "pause": 1.7,
+          "emotion": "angry"
+        },
+        {
+          "text": "TODO bạn cãi lại",
+          "who": "Bạn thân",
+          "mood": "angry",
+          "pose": "point",
+          "others": {"Khách": {"mood": "angry", "pose": "hip"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry",
+          "overlap": 8
+        },
+        {
+          "text": "TODO khách cãi lại",
+          "who": "Khách",
+          "mood": "angry",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "angry", "pose": "hip"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "angry",
+          "overlap": 6
+        },
+        {
+          "text": "TODO người cho thuê can",
+          "who": "Vy",
+          "mood": "worried",
+          "pose": "cheer",
+          "others": {"Khách": {"mood": "angry", "pose": "idle"}, "Bạn thân": {"mood": "angry", "pose": "idle"}},
+          "emote": "!!",
+          "emotion": "excited"
+        }
+      ]
+    },
+    {
+      "kind": "photo",
+      "step": "Làm hòa",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 60%",
+      "frame": [900, 880],
+      "lines": [
+        {
+          "text": "TODO giới thiệu góc đẹp nhất",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "wow", "pose": "idle"}, "Bạn thân": {"mood": "sad", "pose": "idle"}}
+        },
+        {
+          "text": "TODO khách mê",
+          "who": "Khách",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "sad", "pose": "idle"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "star",
+          "emotion": "excited"
+        }
+      ],
+      "reveal": "zoom",
+      "fx": [{"type": "sparkle", "at": "TODO"}],
+      "callouts": [{"icon": "sparkle", "text": "TODO", "x": 0.3, "y": 0.4, "at": "TODO"}]
+    },
+    {
+      "kind": "drama",
+      "look": "sad",
+      "step": "Làm hòa",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "warm": "TODO",
+      "fx": [{"type": "hearts", "at": "TODO", "x": 520, "y": 1060}, {"type": "sparkle", "at": "TODO", "x": 540, "y": 670}],
+      "lines": [
+        {
+          "text": "TODO bạn nói thật",
+          "who": "Bạn thân",
+          "mood": "sad",
+          "pose": "idle",
+          "others": {"Khách": {"mood": "wow", "pose": "idle"}, "Vy": {"mood": "wow", "pose": "idle"}},
+          "emotion": "sad",
+          "tts": "[thở dài] TODO, như text nhưng giữ thẻ cảm xúc ở đầu"
+        },
+        {
+          "text": "TODO khách bất ngờ",
+          "who": "Khách",
+          "mood": "wow",
+          "pose": "open",
+          "others": {"Bạn thân": {"mood": "sad", "pose": "idle"}, "Vy": {"mood": "worried", "pose": "idle"}},
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO bạn buồn",
+          "who": "Bạn thân",
+          "mood": "sad",
+          "pose": "think",
+          "others": {"Khách": {"mood": "sad", "pose": "idle"}, "Vy": {"mood": "sad", "pose": "idle"}},
+          "emotion": "sad"
+        },
+        {
+          "text": "TODO khách hiểu ra, làm hòa",
+          "who": "Khách",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Bạn thân": {"mood": "happy", "pose": "idle", "emote": "heart"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "heart",
+          "emotion": "excited",
+          "tts": "[cười] TODO, như text nhưng giữ thẻ cảm xúc ở đầu"
+        }
+      ]
+    },
+    {
+      "kind": "tiles",
+      "layout": "grid",
+      "step": "Chốt",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "lines": [
+        {
+          "text": "TODO khách hỏi còn phòng, hỏi giá",
+          "who": "Khách",
+          "mood": "smile",
+          "pose": "open",
+          "others": {"Bạn thân": {"mood": "smile", "pose": "think"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "?"
+        },
+        {
+          "text": "TODO người cho thuê hẹn báo giá",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "clipboard",
+          "others": {"Khách": {"mood": "smile", "pose": "idle"}, "Bạn thân": {"mood": "smile", "pose": "think"}}
+        },
+        {
+          "text": "TODO bạn đổi ý",
+          "who": "Bạn thân",
+          "mood": "happy",
+          "pose": "cheer",
+          "others": {"Khách": {"mood": "wow", "pose": "idle", "emote": "?!"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emotion": "excited"
+        },
+        {
+          "text": "TODO khách chọc",
+          "who": "Khách",
+          "mood": "smug",
+          "pose": "hip",
+          "others": {"Bạn thân": {"mood": "worried", "pose": "idle"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emotion": "tease",
+          "overlap": 3
+        },
+        {
+          "text": "TODO bạn chống chế",
+          "who": "Bạn thân",
+          "mood": "smug",
+          "pose": "wave",
+          "others": {"Khách": {"mood": "happy", "pose": "idle"}, "Vy": {"mood": "happy", "pose": "idle"}},
+          "emote": "star",
+          "emotion": "tease",
+          "tts": "[cười] TODO, như text nhưng giữ thẻ cảm xúc ở đầu"
+        }
+      ],
+      "items": [
+        {"icon": "home", "text": "Tình trạng phòng", "at": "TODO"},
+        {"icon": "money", "text": "Giá thuê", "at": "TODO"},
+        {"icon": "check", "text": "Tiền cọc", "at": "TODO"},
+        {"icon": "service", "text": "Chi phí hàng tháng", "at": "TODO"}
+      ]
+    },
+    {
+      "kind": "end",
+      "step": "Chốt",
+      "kicker": "TODO",
+      "title": "TODO",
+      "accent": "TODO",
+      "photo": "TODO",
+      "pos": "50% 82%",
+      "frame": [900, 880],
+      "fx": [{"type": "confetti", "at": "TODO"}],
+      "lines": [
+        {
+          "text": "TODO câu kết",
+          "who": "Vy",
+          "mood": "happy",
+          "pose": "open",
+          "others": {"Khách": {"mood": "happy", "pose": "idle"}, "Bạn thân": {"mood": "happy", "pose": "idle"}}
+        },
+        {
+          "text": "TODO kêu gọi liên hệ",
+          "who": "Vy",
+          "mood": "smile",
+          "pose": "wave",
+          "others": {"Khách": {"mood": "happy", "pose": "wave"}, "Bạn thân": {"mood": "happy", "pose": "wave"}}
+        }
+      ],
+      "cta": {"icon": "chat", "title": "TODO", "sub": "TODO", "address": "TODO"}
+    }
+  ]
+}
