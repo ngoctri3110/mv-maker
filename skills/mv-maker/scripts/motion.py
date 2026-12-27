@@ -139,7 +139,8 @@ def resolved(project, opts, full, length, fps):
     return cfg, voice
 
 
-def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
+def job_for(project, opts, width, height, fps, duration, start, music, window=None):
+    """Everything the browser needs to draw a scene."""
     length = window[1] - window[0] if window else duration
     frames = max(1, math.ceil(duration * fps))
     full = window[0] if window else start
@@ -166,6 +167,19 @@ def render(project, opts, directory, width, height, fps, duration, start, music,
         job["images"] = tech_night.pictures(cfg, project.root)
     if window:
         job.update(offset=start-window[0], span=window[1]-window[0])
+    return job
+
+
+def check(jobs):
+    """Draw every frame of the jobs without keeping any: [(job number, what is wrong)]."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp).resolve() / "check.json"
+        run([{**job, "check": True, "number": i, "out": str(out)} for i, job in enumerate(jobs)])
+        return [(e["number"], e["message"]) for e in json.loads(out.read_text(encoding="utf-8"))]
+
+
+def render(project, opts, directory, width, height, fps, duration, start, music, force, window=None):
+    job = job_for(project, opts, width, height, fps, duration, start, music, window)
     key = hashlib.sha256((fingerprint() + json.dumps(job, sort_keys=True)).encode()).hexdigest()[:24]
     directory.mkdir(exist_ok=True, parents=True)
     dest = directory / (key + ".mp4")
