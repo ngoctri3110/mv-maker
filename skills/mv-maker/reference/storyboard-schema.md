@@ -49,6 +49,7 @@ reflection card are documented in [Editorial planning](dossier.md#editorial-plan
 | `fps` | 30 | final fps (proxy always 24) |
 | `font` / `font_file` | Arial | caption font name / .ttf used for placeholder labels |
 | `song_start` | 0 | offset into the audio file: the storyboard timeline starts there. `analysis.json` beats and `lyrics.yaml` stay timed on the audio file; the renderer shifts them, so cuts, beat effects and lyrics stay in sync |
+| `caption_split` | false | set by `captions: true` in an explain script: `mv tts` writes caption-sized lyric lines timed to the voice |
 | `fade_out` / `audio_fade_out` | 1.0 / 0 | end fades (s) |
 | `sources` | | map id -> `{url, section, path, search, note, rights, wan}` |
 | `shots` | | list, contiguous in time |
@@ -140,16 +141,18 @@ shots:
 
 | Field | Meaning |
 | --- | --- |
-| `style` | Required. `kinetic-stomp`, `swiss-grid`, `paper-story`, `vintage-collage`, `system-flow`, `neural-3d`, `city-route`, `metric-poster`, `story-diorama` or `story-cast`. |
+| `style` | Required. `kinetic-stomp`, `swiss-grid`, `paper-story`, `vintage-collage`, `system-flow`, `neural-3d`, `city-route`, `metric-poster`, `story-diorama`, `story-cast` or `tech-night`. |
 | `title` | Main text and fallback between cues. Required unless lyrics are enabled. Optional in story-cast. |
 | `kicker`, `detail` | Optional heading and supporting text. |
 | `items` | Up to six short labels. Required for flow steps and chart categories. Optional for network and city captions. One tier each in story-diorama, one board line each in story-cast. |
-| `cues` | story-diorama and story-cast. One per item, in order: seconds from the scene start or `"@words"` as written in the narration (`tts` when it differs from `text`). Default: evenly spread. |
+| `cues` | story-diorama, story-cast and tech-night. One per item, in order: seconds from the scene start or `"@words"` as written in the narration (`tts` when it differs from `text`). Default: evenly spread. |
 | `cast` | story-cast, required. One or two of `{name, look, voice, colors}`. `look`: linh, minh, bac-si, ky-su, ba, robot. `colors` overrides skin, hair, top, legs with #RRGGBB. In an input script `voice` becomes the shot voice when that member speaks. |
 | `speaker` | story-cast. The member whose mouth follows the narration. Leave it out for a silent scene. |
 | `acting` | story-cast. List of `{at, who, mood, do, look}`. `at` is seconds or `"@words"` (`"@words#2"` = second time). `who` defaults to the speaker. Names are in [story-craft.md](story-craft.md#characters). |
 | `set`, `framing` | story-cast. `room` (default) or `lab`. `auto` (default), `close`, `two` or `wide`. |
-| `values` | Required for metric-poster only. Supply one finite nonnegative number per item. |
+| `kind`, `nodes`, `events`, `sign` | tech-night. Scene type and its diagram, see [tech-night.md](tech-night.md#scene-kinds). |
+| `host` | tech-night. Mascot picture inside the project. In an input script `host` is a folder and `pose` picks a file. |
+| `values` | Required for metric-poster and for tech-night bars. Supply one finite nonnegative number per item. |
 | `react` | `beat` (default), `bass` or `none`. Pulse controls vary by style. |
 | `lyrics` | Boolean, default false. Use the active word or line from `lyrics_file` as the headline. Set the shot's `lyric_style: none` to avoid duplicate ASS subtitles. |
 | `palette` | Four quoted #RRGGBB colors for background, ink and two accents. Defaults depend on style. |

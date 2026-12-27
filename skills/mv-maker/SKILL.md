@@ -66,7 +66,9 @@ approval. Keep the same storyboard and footage gates below.
 
 1. Read [motion.md](reference/motion.md). For a narrated story or 3D scene also read
    [story-craft.md](reference/story-craft.md) (depth, light, timing to words, the `story-diorama` style, talking characters with `story-cast`). For the Explainer Video library, read
-   [explainer-video.md](reference/explainer-video.md). Check the installation includes
+   [explainer-video.md](reference/explainer-video.md). For "how does it work" videos about software, AI or apps with
+   diagrams, moving signals and an optional mascot, read [tech-night.md](reference/tech-night.md) and start from its
+   example script. Check the installation includes
    `vendor/explainer-video`. For local Vietnamese speech consult [vieneu.md](reference/vieneu.md)
    and check `mv voices` before adding `--tts`.
 2. Honor a requested template by exact `explainer:<id>`. Otherwise shortlist with

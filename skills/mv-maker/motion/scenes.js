@@ -1,6 +1,7 @@
 import {TAU, clamp, createRng, smoothstep, spring, lerp} from './vendor/motion.js';
 import {diorama} from './diorama.js';
 import {castScene} from './cast.js';
+import {loadPictures, techNight} from './tech-night.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d', {alpha:false});
@@ -108,6 +109,7 @@ export async function prepare(job) {
   const acted=style==='story-cast' ? await castScene({width,height,palette,scene,items,
     span:poster ? 4 : job.span || frames/fps}) : null;
   const rng=createRng(title), stars=Array.from({length:180},()=>[rng(),rng(),rng()*3+1]);
+  const night=style==='tech-night', pictures=night ? await loadPictures(job.images) : null;
   let boxes, time;
   const rect=(x,y,w,h,color,r=0)=>{
     ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
@@ -149,6 +151,7 @@ export async function prepare(job) {
     rect(.075*W,.897*H,.85*W,5,fg);
     rect(.075*W,.897*H,.85*W*p,8,highlight);
   }
+  const drawNight=night ? techNight({ctx,W,H,tall,label,scene,pictures}) : null;
   return index => {
     const t=poster ? 1.4 : index/fps+(job.offset || 0);
     const p=poster ? .54 : clamp(t/(job.span || frames/fps));
@@ -163,6 +166,10 @@ export async function prepare(job) {
     const flip=slam && react!=='none' && Math.floor(clock)%2===1;
     const ground=flip?ink:bg, fg=flip?bg:ink;
     rect(0,0,W,H,ground);
+    if (night) {
+      drawNight(poster ? 60 : t);
+      return canvas.toDataURL('image/jpeg',.97).split(',')[1];
+    }
     if (acted) {
       const view=acted(poster ? 2.6 : t,poster ? 2.6 : time,p,job.voice?.[index] || [0,0]);
       ctx.drawImage(view.image,0,0,W,H);

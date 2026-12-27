@@ -5,6 +5,7 @@ import filecmp
 import hashlib
 import json
 import math
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -99,6 +100,63 @@ def clips(folder, python, units, force):
     return paths
 
 
+def caption_limit(sb):
+    """Characters that fit one burnt-in subtitle line."""
+    w, _, h = str(sb.get("format", "9:16")).partition(":")
+    return 54 if float(w) > float(h or 1) else 30
+
+
+def pieces(text, limit):
+    """Caption-sized pieces: break after punctuation first, then in the middle of a phrase that is still too long."""
+    out = []
+    for phrase in re.findall(r"[^.,;:!?\u2026]+[.,;:!?\u2026]*[\"'\u201d\u2019)]*", " ".join(text.split())):
+        words = phrase.split()
+        if not words:
+            continue
+        rows = max(1, math.ceil(len(" ".join(words)) / limit))
+        while True:  # equal rows read better than one full row and a leftover word
+            size, chunk, chunks = len(" ".join(words)) / rows, [], []
+            for word in words:
+                if chunk and (len(" ".join([*chunk, word])) > limit or
+                              len(chunks) < rows - 1 and len(" ".join(chunk)) + len(word) / 2 > size):
+                    chunks.append(" ".join(chunk))
+                    chunk = []
+                chunk.append(word)
+            chunks.append(" ".join(chunk))
+            if len(chunks) <= rows or rows >= len(words):
+                break
+            rows += 1
+        for piece in chunks:
+            # short neighbours of one sentence share a line
+            if out and out[-1][-1] not in ".!?\u2026" and len(out[-1]) + 1 + len(piece) <= limit:
+                out[-1] += " " + piece
+            else:
+                out.append(piece)
+    return out
+
+
+def caption_lines(line, limit, recording=None):
+    """One timed line per caption. With a recording the breaks follow the voice, otherwise the text length."""
+    import cast
+    rows, length = pieces(line["text"], limit), line["end"] - line["start"]
+    counts = [len(cast._words(r)) for r in rows]
+    if len(rows) < 2 or not all(counts):
+        return [line]
+    heard = cast.voice_track(recording, 0, length, 50, math.ceil(length * 50)) if recording else []
+    times = cast.word_times([dict(text=line["text"], start=0, end=length)], 0, length, heard, 50)
+    if len(times) != sum(counts):
+        return [line]
+    starts, n = [], 0
+    for c in counts:
+        starts.append(times[n][1])
+        n += c
+    starts[0] = 0
+    if any(b - a < .2 for a, b in zip(starts, starts[1:])):
+        return [line]
+    marks = [round(line["start"] + s, 3) for s in starts] + [line["end"]]
+    return [dict(text=r, start=a, end=b) for r, a, b in zip(rows, marks, marks[1:])]
+
+
 def units_for(sb, voice):
     default = voice or sb.get("voice") or DEFAULT_VOICE
     units = []
@@ -148,7 +206,8 @@ def synthesize(root, sb, *, voice=None, gap=None, python=None, force=False):
                 output.writeframesraw(bytes(2 * (span - n)))
                 start, end = round(clock / RATE, 6), round((clock + span) / RATE, 6)
                 shot.update(start=start, end=end)
-                lines.append(dict(text=unit["text"], start=start, end=round((clock+n) / RATE, 6)))
+                line = dict(text=unit["text"], start=start, end=round((clock+n) / RATE, 6))
+                lines += caption_lines(line, caption_limit(sb), path) if sb.get("caption_split") else [line]
                 scenes.append(dict(**unit, audio=path.relative_to(root).as_posix(), start=start,
                                    seconds=round(end - start, 6), speech_seconds=round(n / RATE, 6)))
                 clock += span

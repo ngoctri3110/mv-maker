@@ -99,7 +99,7 @@ styles. [Library guide](skills/mv-maker/reference/explainer-video.md) ·
 [Upstream MIT notice](vendor/explainer-video/LICENSE).
 
 Build an illustrated story, animated type, a system diagram, a bar chart or a Three.js network and city
-scene on the same timeline as footage, Wan and Blender clips. The [eight-scene example](skills/mv-maker/examples/explain/network.yaml)
+scene on the same timeline as footage, Wan and Blender clips. The [example with every local style](skills/mv-maker/examples/explain/network.yaml)
 walks through a classifier. Start with the usual Python and FFmpeg setup, Node 20+ and Chrome or Edge.
 Only motion rendering needs the browser dependencies.
 
@@ -116,6 +116,9 @@ Supply `--audio` for narration or music, or add `--tts` to synthesize Vietnamese
 VieNeu environment and use `mv voices` to check presets. `mv explain projects/lesson script.json --tts`
 times scenes from the spoken audio. After editing the generated shot text, run `mv tts projects/lesson`.
 See the [motion guide](skills/mv-maker/reference/motion.md) for Windows, previews and ytbclaude imports.
+
+For "how does it work" videos about software and AI, start from the [tech-night guide](skills/mv-maker/reference/tech-night.md):
+one script gives narrated diagrams with moving signals, captions and an optional mascot, in 16:9 or 9:16.
 
 ## Features
 - **Storyboard-first workflow with 2 approval gates**: the agent writes a `storyboard.md` and renders an animatic

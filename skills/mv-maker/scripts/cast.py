@@ -156,6 +156,14 @@ def word_times(lines, start, length, mouth, fps):
     return out
 
 
+def spoken_times(lines, audio, song_start, start, length, fps):
+    """word_times for a scene, measured on the recording when there is one."""
+    frames = max(1, math.ceil(length * fps))
+    heard = voice_track(audio, song_start + start, length, fps, frames) if audio and Path(audio).is_file() \
+        else flap(lines, start, fps, frames)
+    return word_times(lines, start, length, heard, fps)
+
+
 def resolve(cue, words, length):
     """A cue in seconds. "@words" must be spoken in the scene."""
     if not isinstance(cue, str):

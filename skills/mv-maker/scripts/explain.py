@@ -13,6 +13,7 @@ import yaml
 
 import cast
 import motion
+import tech_night
 import explainer_catalog as catalog
 
 
@@ -127,8 +128,14 @@ def listing(data):
     return rows
 
 
-def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False, collection=None):
+def narration_lines(line, sb):
+    import narration
+    return narration.caption_lines(line, narration.caption_limit(sb))
+
+
+def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=None, speech=False, collection=None, files=None):
     data = read(config)
+    files = {} if files is None else files  # pictures to copy into the project
     def companion(path, name, detect):
         file = Path(path) if path else Path(config).with_name(name)
         return read(file) if path or (detect and file.is_file()) else {}
@@ -165,6 +172,8 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
     sb = dict(title=title, format=fmt, fps=30, fade_out=0.25, lyric_style="none", sources={}, shots=[])
     if data.get("lang"):
         sb["lang"] = str(data["lang"])
+    if data.get("captions"):
+        sb.update(caption_split=True, lyric_style="subtitle")
     if data.get("voice"):
         sb["voice"] = data["voice"]
     if "tts_gap" in data:
@@ -193,8 +202,10 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
             speaker = next((c for c in opts.get("cast") or [] if isinstance(c, dict) and c.get("name") == row.get("speaker")), {})
             if speaker.get("voice"):
                 row = {"voice": speaker["voice"], **row}
+        if named == "tech-night":
+            opts.update(tech_night.import_scene(row, data, Path(config).parent, i, files))
         native = row.get("mode") == "original" or any(k in row for k in ("prediction", "replace", "payload"))
-        if not native and named != "story-cast" and not row.get("title") and len(text) > 85:
+        if not native and named not in ("story-cast", "tech-night") and not row.get("title") and len(text) > 85:
             # Distribute long display copy across both text bands, keeping the full narration in SRT.
             words = text.split()
             if len(words) > 1 and not opts.get("detail"):
@@ -216,9 +227,9 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         elif catalog.CONTROLS.intersection(row):
             raise ValueError(f"scene {i+1}: {key} is local. Use an explainer:<id> for "
                              + ", ".join(sorted(catalog.CONTROLS.intersection(row))))
-        elif style and style != "metric-poster":
+        elif style and style not in ("metric-poster", "tech-night"):
             opts.pop("values", None)
-        if key not in ("story-diorama", "story-cast") and style:
+        if key not in ("story-diorama", "story-cast", "tech-night") and style:
             opts.pop("cues", None)
         if lyrics and is_film:
             opts.setdefault("lyrics", True)
@@ -243,8 +254,9 @@ def convert(config, *, timing=None, beats=None, lyrics=None, style=None, aspect=
         if narration:
             shot["intent"] = narration
             if "shots" not in data and "sentences" not in data:
-                lines.append(dict(text=narration, start=clock, end=end))
-        if named == "story-cast" and not sb["shots"]:
+                line = dict(text=narration, start=clock, end=end)
+                lines += narration_lines(line, sb) if sb.get("caption_split") else [line]
+        if named in ("story-cast", "tech-night") and not sb["shots"]:
             shot["fade_in"] = False  # open on the picture, not on black
         sb["shots"].append(shot)
         clock = end
@@ -302,10 +314,11 @@ def create(a):
         raise ValueError("VieNeu sets a new timeline; omit --lyrics and --beats")
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise ValueError(f"choose an empty project directory: {root}")
+    files = {}
     try:
         sb, lines, analysis, estimated = convert(a.config, timing=a.timing, beats=a.beats, lyrics=a.lyrics,
                                                   style=a.style, aspect=a.format, speech=use_tts,
-                                                  collection=getattr(a, "collection", None))
+                                                  collection=getattr(a, "collection", None), files=files)
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid explainer input ({exc}); see reference/motion.md") from exc
     if getattr(a, "check", False):
@@ -324,6 +337,7 @@ def create(a):
         stage = Path(tmp)
         for name in ("audio", "sources", "refs"):
             (stage / name).mkdir()
+        tech_night.copy_files(files, stage)
         if use_tts:
             import narration
             narration.synthesize(stage, sb, voice=a.voice, gap=a.gap, python=a.tts_python)

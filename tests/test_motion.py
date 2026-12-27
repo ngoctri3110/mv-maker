@@ -42,11 +42,11 @@ class MotionTests(unittest.TestCase):
         f = SKILL / "examples/explain/network.yaml"
         p = self.create(f)
         self.assertEqual(set(motion.STYLES), {s["motion"]["style"] for s in p.sources.values()})
-        self.assertEqual(p.shots[-1]["end"], 30)
+        self.assertEqual(p.shots[-1]["end"], 33)
         self.assertEqual(motion.recommend(self.project), ["system-flow", "neural-3d"])
         with self.assertRaisesRegex(ValueError, "empty"):
             self.create(f)
-        self.assertEqual((self.project / "storyboard.yaml").read_text(encoding="utf-8").count("motion:"), 10)
+        self.assertEqual((self.project / "storyboard.yaml").read_text(encoding="utf-8").count("motion:"), 11)
         mv.apply_cut(p, "1-2", snap=False)
         self.assertEqual(p.shots[0]["layers"][0]["_motion_window"], [0, 3])
         p.validate()
@@ -162,7 +162,7 @@ class MotionTests(unittest.TestCase):
         import cv2
         gallery = self.root / "gallery.html"
         motion.styles(argparse.Namespace(action="gallery", target=None, out=gallery, force=False))
-        self.assertEqual(gallery.read_text(encoding="utf-8").count("data:image/jpeg;base64,"), 20)
+        self.assertEqual(gallery.read_text(encoding="utf-8").count("data:image/jpeg;base64,"), 2 * len(motion.STYLES))
         p = self.create(self.write("scene.json", dict(scenes=[
             dict(title="Words", text="Hello", lyrics=True, seconds=.75, style="kinetic-stomp"),
             dict(title="Network", seconds=.75, style="neural-3d")])))

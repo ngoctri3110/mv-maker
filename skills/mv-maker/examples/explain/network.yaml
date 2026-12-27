@@ -57,3 +57,9 @@ scenes:
     cast: [{name: Guide, look: ky-su}]
     acting: [{at: 0, mood: happy, do: wave}, {at: 1.5, do: explain}]
     seconds: 3
+  - style: tech-night
+    kind: flow
+    title: Where the answer comes from
+    nodes: [{icon: phone, label: App}, {icon: cache, label: Cache, color: red}, {icon: database, label: Database}]
+    events: [{at: 0.4, send: [0, 1]}, {at: 1.3, node: 1, tag: Found, tone: mint}, {at: 1.6, send: [1, 0], tone: mint}]
+    seconds: 3

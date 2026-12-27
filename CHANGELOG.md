@@ -4,6 +4,10 @@
 
 ### Added
 
+- `tech-night` motion style: narrated technology diagrams from one YAML script. Signals, states and notes land on the
+  spoken words, ten scene kinds, 19 icons, local logos, an optional mascot, landscape and portrait. Guide:
+  `reference/tech-night.md`, example: `examples/explain/tech-night.yaml`. Scripts also accept `captions: true`.
+
 - Dossier podcast series workflow with timed kinetic endings, ordered sample illustrations,
   edit-boundary listening reels, subtitle and source review, and versioned local release bundles.
 
