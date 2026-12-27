@@ -134,7 +134,7 @@ Nói rõ với người dùng là máy chỉ đo được độ rõ và ngữ đ
 
 - Đối thoại nhiều giọng: mỗi câu trong `lines` có thể ghi `voice` riêng, `who` (nhãn tên cạnh phụ đề) và `whoTone`.
 - Ảnh ngang 4:3: `frame: [1000, 750]` hiện trọn ảnh. `moves` [{at, x, y, z}] đẩy máy quay tới điểm x, y (0..1) với độ phóng z.
-- `area3d.distanceFrom`: chữ dưới số km, ví dụ "từ CV Làng Hoa" khi ghim không phải địa chỉ nhà.
+- `area3d.distanceFrom`: chữ dưới số km, ví dụ "từ công viên ABC" khi ghim không phải địa chỉ nhà.
 - `at` là **cụm từ trong câu thoại của chính đoạn đó**, ví dụ "máy lạnh": phần tử bật lên đúng lúc giọng đọc tới cụm đó. Cũng có thể ghi `[câu, tỉ lệ]` hoặc một số 0..1.
 - `tone` / `color`: accent, accentDeep, hot, green, blue, purple, pink, ink.
 - Icon có sẵn: ac, fridge, wardrobe, bed, sun, solar, elevator, finger, clock, washer, line, bolt, drop, service, scooter, home, mall, school, market, plane, court, check, sparkle, chat, pin, money, park, hospital, supermarket, tv, kitchen, sink, shower, balcony. Cần icon khác thì vẽ thêm vào `src/Icons.tsx` (SVG khung 100x100).

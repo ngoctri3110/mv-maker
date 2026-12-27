@@ -32,13 +32,13 @@ class SeriesTests(unittest.TestCase):
         last = self.plan["cuts"][-1]
         self.assertTrue(last["silent"])
         self.assertEqual([q["at"] for q in last["cues"]], [0, 2.88, 5.76])
-        self.assertEqual(last["cues"][1]["pivot_parts"], ("You need not start from", "0", ""))
-        self.assertEqual(last["cues"][2]["pivot_parts"][1], "20")
+        self.assertEqual(last["cues"][1]["pivot_parts"], ("Yet", "5", "minutes still count."))
+        self.assertEqual(last["cues"][2]["pivot_parts"][1], "15")
         self.assertEqual(len(kinetic_close.cues(dict(self.brief, kinetic={}))), 3)
 
     def test_invalid(self):
         for config in [False, {"at": [3, 2]}, {"at": [1, 11]}, {"at": [1, float("nan")]},
-                       {"pivot": [0, 20]}, {"pivot": ["0", "2"]}, {"pivot": ["0","0"]},
+                       {"pivot": [5, 15]}, {"pivot": ["5", "1"]}, {"pivot": ["5","5"]},
                        {"label": "a\nb"}, {"timing": "bad"}]:
             with self.subTest(config=config), self.assertRaises(ValueError):
                 kinetic_close.cues(dict(self.brief, kinetic=config))
@@ -89,19 +89,19 @@ class SeriesTests(unittest.TestCase):
         args = SimpleNamespace(project=folder, mode="final", plan=None, force=False, check=False,
                                sheet=False, listen=True, bundle="v1", post="post.txt", cover_at=.4)
         dossier.command(args)
-        root = folder/"out/releases/career-v1"
+        root = folder/"out/releases/practice-v1"
         info = json.loads((root/"release.json").read_text(encoding="utf8"))
         self.assertAlmostEqual(info["duration"], 26.36)
         self.assertFalse(info["published"])
         self.assertTrue((root/"cover.jpg").stat().st_size)
         self.assertEqual((root/"post.txt").read_bytes(), (folder/"post.txt").read_bytes())
-        with wave.open(str(root/"career-v1.joins.wav")) as src:
+        with wave.open(str(root/"practice-v1.joins.wav")) as src:
             self.assertGreater(src.getnframes(), src.getframerate()*10)
-        self.assertEqual(len((root/"career-v1.joins.tsv").read_text().splitlines()), 8)
-        srt = (root/"career-v1.srt").read_text(encoding="utf-8-sig")
+        self.assertEqual(len((root/"practice-v1.joins.tsv").read_text().splitlines()), 8)
+        srt = (root/"practice-v1.srt").read_text(encoding="utf-8-sig")
         for text in ("00:00:15,480", "00:00:17,880", "00:00:20,760", "00:00:26,360"):
             self.assertIn(text, srt)
-        self.assertIn("What would you keep", srt)
+        self.assertIn("What will you do with 15", srt)
         with self.assertRaises(SystemExit):
             dossier.command(args)
 

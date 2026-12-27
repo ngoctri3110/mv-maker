@@ -43,7 +43,7 @@ Video Studio/
     │   ├── assets/                     # Logo, nhạc hiệu, mẫu của riêng kênh
     │   ├── index.md                    # Danh sách tập và trạng thái
     │   └── topics/
-    │       ├── go-vap/
+    │       ├── khu-vuc-a/
     │       │   ├── TOPIC.md            # Cách trình bày riêng cho khu vực này
     │       │   └── episodes/
     │       │       ├── 001-phong-ban-cong/
@@ -64,7 +64,7 @@ gạch ngang. Giữ mã tập ổn định kể cả khi đổi tiêu đề đă
 
 Có thể gửi nguyên yêu cầu sau cho agent và thay tên theo ý bạn.
 
-> Dùng nơi lưu mặc định. Tạo kênh cho-thue-phong, chủ đề go-vap.
+> Dùng nơi lưu mặc định. Tạo kênh cho-thue-phong, chủ đề khu-vuc-a.
 > Kiểm tra thư mục đã có trước. Tạo hồ sơ kênh, thư mục tài nguyên và danh sách tập nếu còn thiếu.
 > Để trống thông tin chưa biết. Chưa tạo video hoặc di chuyển dữ liệu cũ.
 
@@ -79,9 +79,9 @@ Mẫu `CHANNEL.md` để dùng lại cho các tập sau
 - Kiểm tra trước khi đăng: xác minh giá, ẩn địa chỉ riêng, ghi rõ cảnh 3D minh họa.
 ```
 
-Chỉ ghi phần khác biệt vào `TOPIC.md`. Ví dụ, chủ đề Gò Vấp ưu tiên mốc gần sân bay.
+Chỉ ghi phần khác biệt vào `TOPIC.md`. Ví dụ, một khu vực ưu tiên mốc gần trường học.
 Giá từng phòng, ảnh và kịch bản nằm trong tập. Trong `index.md`, mỗi tập có thể là một dòng
-như `[GV-001](topics/go-vap/episodes/001-phong-ban-cong/) | Đang dựng | v02`.
+như `[KV-001](topics/khu-vuc-a/episodes/001-phong-ban-cong/) | Đang dựng | v02`.
 
 ## Tạo và tìm lại dự án bằng CLI
 
@@ -96,21 +96,21 @@ Tên thư mục dùng chữ thường a–z, số và dấu gạch ngang. Viết
 ```powershell
 $mv = '.\skills\mv-maker\mv.cmd'
 & $mv channel new cho-thue-phong
-& $mv topic new cho-thue-phong go-vap
-& $mv episode new cho-thue-phong go-vap 001-phong-ban-cong
+& $mv topic new cho-thue-phong khu-vuc-a
+& $mv episode new cho-thue-phong khu-vuc-a 001-phong-ban-cong
 
 & $mv channel list
 & $mv topic list cho-thue-phong
-& $mv episode list cho-thue-phong go-vap
-$episode = & $mv episode path cho-thue-phong go-vap 001-phong-ban-cong
+& $mv episode list cho-thue-phong khu-vuc-a
+$episode = & $mv episode path cho-thue-phong khu-vuc-a 001-phong-ban-cong
 if ($LASTEXITCODE -eq 0) { & $mv status "$episode" }
 ```
 
 **macOS / Linux**
 
 ```sh
-./skills/mv-maker/mv episode new cho-thue-phong go-vap 001-phong-ban-cong
-episode=$(./skills/mv-maker/mv episode path cho-thue-phong go-vap 001-phong-ban-cong) &&
+./skills/mv-maker/mv episode new cho-thue-phong khu-vuc-a 001-phong-ban-cong
+episode=$(./skills/mv-maker/mv episode path cho-thue-phong khu-vuc-a 001-phong-ban-cong) &&
   ./skills/mv-maker/mv status "$episode"
 ```
 
@@ -146,10 +146,10 @@ Chạy `mv rental` để kiểm tra bộ mẫu. Nếu chỉ chép thư mục ski
 lên kịch bản. Để dựng, dùng bản cài liên kết với repo đầy đủ hoặc đặt `MV_RENTAL_DIR`
 trỏ đến đường dẫn tuyệt đối của thư mục `rental-video` trong repo đó.
 
-Với tin mới, dùng `mv topic new cho-thue-phong go-vap` rồi nối `episodes/001` vào đường
+Với tin mới, dùng `mv topic new cho-thue-phong khu-vuc-a` rồi nối `episodes/001` vào đường
 dẫn chủ đề trả về. Từ gốc repo chạy `python rental-video/make.py new "<đường dẫn tuyệt đối của tập>"`.
 Điền `listing.json`, chép ảnh vào `img/` và ghi liên kết vào `index.md` của kênh.
-Mở lại bằng `mv episode path cho-thue-phong go-vap 001`. Giữ tin cũ ở vị trí ban đầu.
+Mở lại bằng `mv episode path cho-thue-phong khu-vuc-a 001`. Giữ tin cũ ở vị trí ban đầu.
 Không chạy `mv new` trong thư mục tin đăng.
 
 Mẫu mặc định có cảnh `area3d`, ảnh và bảng giá. Để mở bằng góc quay quanh nhà,

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Removed canvas renderers drawn for single episodes (`motion/tech.mjs` and its styles). Use `tech-night` for new videos.
+- The podcast sample and the workspace guides use invented topics.
 - `mv make <project> <script>` and `mv episode make`: script to checked preview in one command. All script problems are listed
   before anything is recorded, a repeat run re-records only changed sentences, `--final` renders what was previewed.
 - `channel.yaml`: voice, format, music and character folder shared by every episode of a channel.

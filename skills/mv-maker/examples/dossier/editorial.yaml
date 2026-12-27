@@ -1,21 +1,21 @@
 lang: en
-core_message: A new goal can draw on skills you already have.
-audience_pain: Someone considering a career change fears losing years of practice.
-hook: Ask what happens to the time spent learning a trade.
-open_loop: Does a different goal erase earlier experience?
+core_message: Short, regular practice is worth doing.
+audience_pain: A beginner on guitar feels guilty about having little time.
+hook: Ask how long a practice session has to be.
+open_loop: Does a very short session count?
 evidence:
-  page: The fictional speaker mentions a new goal. The takeaway is our interpretation.
-plot_twist: Separate the goal from the judgement developed along the way.
-payoff: Name one skill that will travel with you.
+  page: The fictional speaker mentions a small goal. The takeaway is our interpretation.
+plot_twist: Separate the length of a session from the habit of returning.
+payoff: Pick one small thing to practise tomorrow.
 reflection:
   - |-
-    You may need a new goal.
-    You need not start from 0.
-  - What would you keep from 20 years of practice?
+    A session can be very short.
+    Yet 5 minutes still count.
+  - What will you do with 15 minutes tomorrow?
 kinetic:
   label: AFTER THE INTERVIEW
   at: [2.88, 5.76]
-  pivot: ["0", "20"]
+  pivot: ["5", "15"]
 seconds: 11.36
 loop_ending: Recall the opening number and let the question settle.
 source_url: ""
