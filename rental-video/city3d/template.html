@@ -211,8 +211,9 @@
       }
 
       async function build() {
-        await document.fonts.load('700 150px "Hand"');
-        await document.fonts.load('400 100px "Hand"');
+        // a system without Segoe Print rejects here: draw with the fallback font instead
+        await document.fonts.load('700 150px "Hand"').catch(() => {});
+        await document.fonts.load('400 100px "Hand"').catch(() => {});
         const desk = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.6 }));
         desk.rotation.x = -Math.PI / 2; desk.position.y = -0.02; desk.receiveShadow = true; scene.add(desk);
         const paper = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 2, 0.02, Z1 - Z0 + 4),

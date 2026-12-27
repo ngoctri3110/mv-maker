@@ -447,8 +447,9 @@
       const routes = [];
 
       async function build() {
-        await document.fonts.load('700 140px "Hand"');
-        await document.fonts.load('400 74px "Hand"');
+        // a system without Segoe Print rejects here: draw with the fallback font instead
+        await document.fonts.load('700 140px "Hand"').catch(() => {});
+        await document.fonts.load('400 74px "Hand"').catch(() => {});
 
         const desk = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.6 }));
         desk.rotation.x = -Math.PI / 2;
