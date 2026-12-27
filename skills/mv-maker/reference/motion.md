@@ -41,6 +41,7 @@ under `scenes`, a project `title`, optional `lang`, `aspect`, `style`, four-colo
 Each scene accepts the [motion fields](storyboard-schema.md#motion-sources), `seconds` (or `duration`),
 `transition`, `display` and `tts`. Use `title` for the visual headline. `display` or `text` supplies
 fallback copy. `tts` supplies the narration transcript for the shot intent and captions.
+`music: true` (or a file) and `sfx: true` add [a soundtrack](tech-night.md#music-and-sound-effects).
 `captions: true` at the top of the script burns the narration in as subtitles.
 Add `--tts` to [synthesize local VieNeu speech](vieneu.md) and time the shots from the generated audio.
 Without synthesis, missing durations are estimated at three words per second with a two-second minimum.

@@ -103,7 +103,7 @@ def clips(folder, python, units, force):
 def caption_limit(sb):
     """Characters that fit one burnt-in subtitle line."""
     w, _, h = str(sb.get("format", "9:16")).partition(":")
-    return 54 if float(w) > float(h or 1) else 30
+    return 48 if float(w) > float(h or 1) else 30
 
 
 def pieces(text, limit):

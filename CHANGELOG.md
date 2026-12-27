@@ -4,6 +4,10 @@
 
 ### Added
 
+- Music and sound effects for narrated diagrams: `music: true` composes a bed that changes with each scene's `mood`,
+  `sfx: true` puts a sound on every movement, `reveal` lands a hit on the spoken words. Synthesised, ducked under the voice.
+- `tech-night` boards: one diagram that grows over several scenes (`continue: true`) with steady traffic, broken and busy
+  parts, focus, a code panel and gauges. The mascot now appears only in scenes that name a `pose`.
 - `tech-night` motion style: narrated technology diagrams from one YAML script. Signals, states and notes land on the
   spoken words, ten scene kinds, 19 icons, local logos, an optional mascot, landscape and portrait. Guide:
   `reference/tech-night.md`, example: `examples/explain/tech-night.yaml`. Scripts also accept `captions: true`.
