@@ -3,6 +3,7 @@ yt-dlp
 scenedetect>=0.6
 opencv-python-headless
 librosa>=0.10
+pillow              # dossier, evidence cards and kinetic endings draw their type with it
 soundfile
 faster-whisper>=1.0
 av>=11,<16          # PyAV 16+ breaks faster-whisper's decoder (metadata_errors)

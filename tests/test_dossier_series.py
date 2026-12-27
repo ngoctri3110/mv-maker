@@ -61,7 +61,8 @@ class SeriesTests(unittest.TestCase):
     def test_safe_bundle(self):
         plan = dict(slug="story", frames=25)
         args = SimpleNamespace(mode="final", sheet=False, check=False, bundle="v01", force=True)
-        path, _, _ = delivery.options(self.root, plan, args, 25)
+        (self.root/"sub").mkdir()
+        path, _, _ = delivery.options(self.root/"sub"/"..", plan, args, 25)  # not normalised, like RUNNER~1
         path.mkdir(parents=True)
         for opts in [dict(), dict(bundle="../new"), dict(bundle="v02", mode="proxy"),
                      dict(bundle="v02", cover_at=1), dict(bundle="v02", post=__file__)]:

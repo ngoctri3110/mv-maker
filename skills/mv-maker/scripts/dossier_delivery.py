@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 def options(root, plan, args, fps):
+    root = Path(root).resolve()  # targets are resolved below: a short Windows name or a link must compare equal
     version = getattr(args, "bundle", None)
     post = getattr(args, "post", None)
     cover = getattr(args, "cover_at", None)

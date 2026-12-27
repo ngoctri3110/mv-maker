@@ -18,7 +18,9 @@ jobs:
           python-version: "3.12"
       - name: Install test dependencies
         # Synthetic media, beat analysis, frame measurements and glyph coverage in the mixed timeline test.
-        run: python -m pip install --disable-pip-version-check PyYAML numpy opencv-python-headless librosa "fonttools>=4.60.2"
+        run: python -m pip install --disable-pip-version-check PyYAML numpy opencv-python-headless librosa pillow "fonttools>=4.60.2"
+      - name: Download the font pack
+        run: python -c "import sys; sys.path.insert(0, 'skills/mv-maker/scripts'); import lyrics; lyrics.download_fonts()"
       - name: Install verified FFmpeg and FFprobe
         env:
           GH_TOKEN: ${{ github.token }}
