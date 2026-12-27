@@ -4,6 +4,10 @@
 
 ### Added
 
+- Rental videos, three-person drama: a third character on stage, split-screen quarrel and make-up scenes, a silent beat,
+  a complaint counter and a hallway opening. `make.py new <episode> drama` starts from an acted template,
+  `photos` imports pictures with a coordinate grid, `act` records several takes with emotions and keeps the liveliest
+  clear one, `draft` renders a preview, and `render` checks the finished file.
 - Rental videos: `"style": "duo"`, two original chibi characters that talk (mouth follows the voice), gesture and
   react beside the room photos. Also per-line voices, chat scenes and camera moves inside a photo.
   Reveals (a door that opens on a spoken phrase, whip, iris, flip), confetti and other effects with synthesised sounds,

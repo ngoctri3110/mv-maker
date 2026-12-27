@@ -3,7 +3,7 @@ import { AbsoluteFill, Easing, Img, interpolate, random, staticFile } from "remo
 import { clamp, fontFamily } from "./theme";
 
 // Effects of the duo style. All of them are pure functions of the frame, seeded with remotion's random().
-export type FxEvent = { type: "confetti" | "sparkle" | "hearts" | "rays" | "petals" | "coins" | "shake" | "flash"; at: number; x?: number; y?: number };
+export type FxEvent = { type: "confetti" | "sparkle" | "hearts" | "rays" | "petals" | "coins" | "shake" | "flash" | "dun"; at: number; x?: number; y?: number };
 export type Reveal = { type: "whip" | "iris" | "flip" | "zoom" | "door" | "flash"; at: number };
 const PAL = ["#FFCB57", "#4FE39A", "#FF7D9C", "#6FB4FF", "#B79BEB", "#FF8A5C"];
 const out3 = Easing.out(Easing.cubic);

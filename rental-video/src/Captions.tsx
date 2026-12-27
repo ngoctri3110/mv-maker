@@ -52,16 +52,17 @@ const buildPages = (scene: TimedScene): Page[] => {
   return pages;
 };
 
-export const Captions: React.FC<{ scenes: TimedScene[]; pill?: boolean }> = ({ scenes, pill }) => {
+export const Captions: React.FC<{ scenes: TimedScene[]; pill?: boolean; top?: number }> = ({ scenes, pill, top = 1436 }) => {
   const frame = useCurrentFrame();
   const pages = useMemo(() => scenes.flatMap(buildPages), [scenes]);
-  const page = pages.find((p) => frame >= p.start && frame < p.end);
+  // the latest page wins: with overlapping lines the new speaker takes over the caption
+  const page = [...pages].reverse().find((p) => frame >= p.start && frame < p.end);
   if (!page) return null;
 
   const color = page.whoTone && page.whoTone in C ? C[page.whoTone as keyof typeof C] : C.accentDeep;
   if (pill)
     return (
-      <div style={{ position: "absolute", left: 0, right: 0, top: 1436, display: "flex", justifyContent: "center", fontFamily }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center", fontFamily }}>
         <div
           style={{
             display: "flex", gap: 12, padding: "12px 30px", borderRadius: 22, background: "#FFFFFF", boxShadow: "0 8px 26px rgba(20,32,46,0.16)",

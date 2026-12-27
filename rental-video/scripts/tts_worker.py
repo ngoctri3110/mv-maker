@@ -7,5 +7,5 @@ from vieneu import Vieneu  # noqa: E402
 
 tts = Vieneu()
 for j in jobs:
-    tts.save(tts.infer(j["text"], voice=j["voice"]), j["out"])
+    tts.save(tts.infer(j["text"], voice=j["voice"], temperature=j.get("temperature", 0.8)), j["out"])
     print("ok", j["out"], flush=True)

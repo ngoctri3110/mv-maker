@@ -3,6 +3,7 @@ import { AbsoluteFill, Img, interpolate, OffthreadVideo, Sequence, staticFile, u
 import { Captions } from "./Captions";
 import { ArmPts, CharId, Chibi, mixPose, Mood, Pose, POSES } from "./Chibi";
 import { Bokeh, Doors, Emote, FxLayer, Locked, Rays, revealStyle, shakeAt } from "./Fx";
+import { Counter, faceState, Hallway, Silence, Split } from "./Drama";
 import { Icon } from "./Icons";
 import { C, clamp, fontFamily } from "./theme";
 import { BaseMap, centroid, project } from "./Map";
@@ -15,6 +16,9 @@ const D = { bg: "#F3EEE3", ink: "#14202E", green: "#1C9A62", mint: "#4FE39A", ye
 const CARD_Y = 402; // top of the content card
 const CARD_H = 675;
 const FEET = 1412;
+// three people: content moves up, the steps go to the very top and the cast stands below the photo
+const TRIO = { up: -62, title: 184, steps: 88, feet: 1560, h: 410, caption: 1568 };
+const isTrio = (P: ListingProps) => Object.values(P.cast ?? {}).some((c) => c.side === "center");
 const shadow = "0 18px 44px rgba(20,32,46,0.18)";
 
 const sectionAt = (P: ListingProps, f: number) => {
@@ -45,7 +49,7 @@ const Title: React.FC<{ P: ListingProps; f: number }> = ({ P, f }) => {
   const len = s.accent ? s.accent.split(" ").length : 0;
   const p0 = i === 0 ? 1 : ease(f, s.start, s.start + 8);
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, top: 216, display: "flex", flexDirection: "column", alignItems: "center", fontFamily }}>
+    <div style={{ position: "absolute", left: 0, right: 0, top: isTrio(P) ? TRIO.title : 216, display: "flex", flexDirection: "column", alignItems: "center", fontFamily }}>
       <div style={{ textAlign: "center" }}>
         <div style={{ fontWeight: 800, fontSize: 29, letterSpacing: 3, color: D.green, opacity: p0 }}>{s.kicker}</div>
         <div style={{ marginTop: 6, display: "flex", justifyContent: "center", gap: 16, fontWeight: 900, fontSize: 68, lineHeight: 1.15, letterSpacing: -1, whiteSpace: "nowrap" }}>
@@ -63,9 +67,9 @@ const Title: React.FC<{ P: ListingProps; f: number }> = ({ P, f }) => {
   );
 };
 
-const Card: React.FC<{ src: string; x: number; y: number; w: number; style?: React.CSSProperties }> = ({ src, x, y, w, style }) => (
-  <div style={{ position: "absolute", left: x, top: y, width: w, borderRadius: 30, overflow: "hidden", border: "9px solid #fff", boxSizing: "border-box", boxShadow: shadow, ...style }}>
-    <Img src={staticFile(`img/${src}`)} style={{ width: "100%", display: "block" }} />
+const Card: React.FC<{ src: string; x: number; y: number; w: number; h?: number; style?: React.CSSProperties }> = ({ src, x, y, w, h, style }) => (
+  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 30, overflow: "hidden", border: "9px solid #fff", boxSizing: "border-box", boxShadow: shadow, ...style }}>
+    <Img src={staticFile(`img/${src}`)} style={{ width: "100%", height: h ? "100%" : undefined, objectFit: "cover", display: "block" }} />
   </div>
 );
 
@@ -190,13 +194,13 @@ const End: React.FC<{ s: Section; f: number; photos: string[] }> = ({ s, f, phot
   const pulse = 1 + 0.02 * Math.sin(Math.max(0, f - last - 20) / 7);
   return (
     <AbsoluteFill style={{ fontFamily }}>
-      {s.photo && t < 1 ? <Card src={s.photo} x={90} y={CARD_Y} w={900} style={{ opacity: ease(f, s.start, s.start + 8) * (1 - t), transform: `scale(${1 - 0.1 * t})` }} /> : null}
+      {s.photo && t < 1 ? <Card src={s.photo} x={90} y={CARD_Y} w={900} h={s.frame?.[1]} style={{ opacity: ease(f, s.start, s.start + 8) * (1 - t), transform: `scale(${1 - 0.1 * t})` }} /> : null}
       {photos.slice(0, 3).map((src, k) => {
         const p = pop(f, last + k * 4, 10);
-        return p > 0 ? <Card key={k} src={src} x={90 + k * 306} y={CARD_Y + 10} w={288} style={{ borderWidth: 6, borderRadius: 22, opacity: Math.min(1, p * 2), transform: `scale(${0.7 + 0.3 * p})` }} /> : null;
+        return p > 0 ? <Card key={k} src={src} x={90 + k * 306} y={CARD_Y + 10} w={288} h={s.frame ? 270 : undefined} style={{ borderWidth: 6, borderRadius: 22, opacity: Math.min(1, p * 2), transform: `scale(${0.7 + 0.3 * p})` }} /> : null;
       })}
       {s.cta && c > 0 ? (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 690, display: "flex", flexDirection: "column", alignItems: "center", gap: 20, opacity: Math.min(1, c * 2), transform: `scale(${0.8 + 0.2 * c})` }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 690, display: "flex", flexDirection: "column", alignItems: "center", gap: s.frame ? 11 : 20, opacity: Math.min(1, c * 2), transform: `scale(${0.8 + 0.2 * c})` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "20px 52px", borderRadius: 60, background: D.mint, color: D.ink, fontWeight: 900, fontSize: 62, boxShadow: shadow, transform: `scale(${pulse})`, position: "relative" }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: 60, border: `8px solid ${D.mint}`, opacity: 1 - (Math.max(0, f - last) % 36) / 36, transform: `scale(${1 + (Math.max(0, f - last) % 36) / 160}, ${1 + (Math.max(0, f - last) % 36) / 60})` }} />
             <div style={{ position: "absolute", inset: 0, borderRadius: 60, overflow: "hidden" }}><div style={{ position: "absolute", top: -60, bottom: -60, width: 60, left: ((Math.max(0, f - last) * 16) % 1100) - 120, background: "rgba(255,255,255,0.32)", transform: "rotate(18deg)" }} /></div>
@@ -204,7 +208,7 @@ const End: React.FC<{ s: Section; f: number; photos: string[] }> = ({ s, f, phot
             {s.cta.title}
           </div>
           {s.cta.sub ? <div style={{ padding: "14px 34px", borderRadius: 22, background: D.ink, color: "#fff", fontWeight: 800, fontSize: 36 }}>{s.cta.sub}</div> : null}
-          {s.cta.address ? <div style={{ fontWeight: 700, fontSize: 30, color: "#55606E" }}>{s.cta.address}</div> : null}
+          {s.cta.address ? <div style={{ whiteSpace: "pre-line", lineHeight: 1.2, textAlign: "center", fontWeight: 800, fontSize: 31, color: D.ink }}>{s.cta.address}</div> : null}
         </div>
       ) : null}
     </AbsoluteFill>
@@ -234,32 +238,23 @@ type Act = { mood: Mood; arms: ArmPts; pose: Pose; talk: boolean };
 const actOf = (P: ListingProps, who: string, i: number): Act => {
   const l = P.lines[i];
   const talk = l?.who === who;
-  const a = talk ? l : l?.other;
+  const a = talk ? l : l?.others?.[who] ?? l?.other;
   const pose = (a?.pose ?? (talk ? "open" : "idle")) as Pose;
   return { mood: (a?.mood ?? "smile") as Mood, pose, arms: POSES[pose] ?? POSES.idle, talk };
 };
 
-const Actor: React.FC<{ P: ListingProps; f: number; who: string; char: CharId; side: "left" | "right"; show: number }> = ({ P, f, who, char, side, show }) => {
-  let i = 0;
-  while (i < P.lines.length - 1 && f >= P.lines[i + 1].from - 5) i++;
+const Actor: React.FC<{ P: ListingProps; f: number; who: string; char: CharId; side: "left" | "right" | "center"; show: number; trio: boolean }> = ({ P, f, who, char, side, show, trio }) => {
+  const { i, k, speaking, mouth, blink, seed, act: say } = faceState(P, f, who, char);
   const now = actOf(P, who, i);
   const was = i ? actOf(P, who, i - 1) : now;
   const t = i ? ease(f, P.lines[i].from - 5, P.lines[i].from + 5) : 1;
   const act = t > 0.5 ? now : was;
   const line = P.lines[i];
-  const k = f - line.from;
-  const speaking = now.talk && k >= 0 && k < line.dur;
-  const dig = (n: number) => Number(line.mouth?.[n] ?? 0);
-  // two-frame smoothing keeps the lips readable instead of flickering
-  const mouth = speaking ? (dig(k - 1) + 2 * dig(k) + dig(k + 1)) / 36 : 0;
-  const say = now.talk ? line : line.other;
-  const seed = char === "khach" ? 12 : char === "ban" ? 37 : 61;
-  const b = (f + seed) % 97;
-  const blink = b < 4 ? 1 : 0; // straight to closed: a half-shut eye reads as a scowl
   const size = 0.86 + 0.14 * ((was.talk ? 1 : 0) + ((now.talk ? 1 : 0) - (was.talk ? 1 : 0)) * t);
-  const h = 480 * size;
+  const h = (trio ? TRIO.h : 480) * size;
+  const feet = trio ? TRIO.feet : FEET;
   const w = (h * 400) / 630;
-  const cx = side === "left" ? 180 : 862;
+  const cx = side === "left" ? (trio ? 172 : 180) : side === "center" ? 520 : trio ? 868 : 862;
   const wave = Math.sin((f + seed) / 9);
   const hop = i && now.talk && !was.talk ? Math.sin(Math.PI * interpolate(f, [line.from - 5, line.from + 7], [0, 1], clamp)) * 16 : 0;
   let arms = mixPose(was.arms, now.arms, t);
@@ -269,44 +264,46 @@ const Actor: React.FC<{ P: ListingProps; f: number; who: string; char: CharId; s
     <>
     <div
       style={{
-        position: "absolute", left: cx - w / 2, top: FEET - h - hop + (1 - show) * 90, width: w, height: h, opacity: show, transformOrigin: "50% 100%",
-        transform: `scale(${1 - wave * 0.004}, ${1 + wave * 0.008})`, filter: "drop-shadow(0 6px 8px rgba(20,32,46,0.18))",
+        position: "absolute", left: cx - w / 2, top: feet - h - hop + (1 - show) * 90, width: w, height: h, opacity: show, transformOrigin: "50% 100%",
+        transform: `scale(${1 - wave * 0.004}, ${1 + wave * 0.008})`, // in front of a tall photo a white edge keeps the figures readable
+        filter: trio ? "drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px rgba(20,32,46,0.3))" : "drop-shadow(0 6px 8px rgba(20,32,46,0.18))",
       }}
     >
       <Chibi
         who={char} uid={`a${char}`} flip={side === "right"} mood={act.mood} arms={arms} mouth={mouth} blink={act.mood === "happy" && !speaking ? 0 : blink}
-        front={act.pose === "phone" || act.pose === "think"} finger={act.pose === "point" || act.pose === "clipboard"}
+        front={act.pose === "phone" || act.pose === "think" || (char === "than" && (act.pose === "wave" || act.pose === "point"))} finger={act.pose === "point" || act.pose === "clipboard"}
         prop={act.pose === "phone" ? "phone" : act.pose === "clipboard" ? "clipboard" : undefined}
-        tilt={Math.sin((f + seed * 3) / 26) * 1.6 + (speaking ? Math.sin(f / 8) * 1.2 : 0)} sway={Math.sin((f + seed) / 17) * 2} look={side === "left" ? 2.5 : -2.5}
+        tilt={Math.sin((f + seed * 3) / 26) * 1.6 + (speaking ? Math.sin(f / 8) * 1.2 : 0)} sway={Math.sin((f + seed) / 17) * 2} look={side === "left" ? 2.5 : side === "center" ? 0 : -2.5}
       />
     </div>
-    {say?.emote && show > 0.9 ? <Emote kind={say.emote} t={k - 3} x={cx + (side === "left" ? 1 : -1) * w * 0.44} y={FEET - h + 26} /> : null}
+    {say?.emote && show > 0.9 ? <Emote kind={say.emote} t={k - 3} x={cx + (side === "left" ? 1 : -1) * w * 0.44} y={feet - h + 26} /> : null}
     </>
   );
 };
 
 const Cast: React.FC<{ P: ListingProps; f: number }> = ({ P, f }) => {
   const cast = P.cast ?? {};
+  const trio = isTrio(P);
   return (
     <>
-      {(["left", "right"] as const).map((side) => {
+      {(["left", "right", "center"] as const).map((side) => {
         const names = Object.keys(cast).filter((n) => cast[n].side === side);
         // who stands here: the character of this side in each section, else whoever stood there before (or comes next)
         const turns: { who: string; from: number }[] = [];
         for (const s of P.sections) {
           const who = s.lines.map((i) => P.lines[i].who ?? "").find((n) => names.includes(n));
-          if (who && turns[turns.length - 1]?.who !== who) turns.push({ who, from: turns.length ? s.start : -99 });
+          if (who && turns[turns.length - 1]?.who !== who) turns.push({ who, from: turns.length || side === "center" ? s.start : -99 });
         }
         return turns.map((t, k) => {
           const end = turns[k + 1]?.from ?? 1e9;
           if (f < t.from || f >= end + 8) return null;
-          const show = ease(f, t.from + (k ? 6 : 0), t.from + (k ? 18 : 1)) * (1 - ease(f, end - 2, end + 8));
+          const show = ease(f, t.from + (k || t.from > 0 ? 6 : 0), t.from + (k || t.from > 0 ? 18 : 1)) * (1 - ease(f, end - 2, end + 8));
           const age = f - t.from;
           // whoever steps in later makes an entrance
           return (
             <React.Fragment key={t.who + k}>
-              {k && age < 80 ? <Rays f={f} x={side === "left" ? 180 : 862} y={1200} r={330} color="#FFD25E" o={interpolate(age, [6, 16, 56, 80], [0, 1, 0.9, 0], clamp)} /> : null}
-              <Actor P={P} f={f} who={t.who} char={cast[t.who].char} side={side} show={show} />
+              {(k || t.from > 0) && age < 80 ? <Rays f={f} x={side === "left" ? 180 : side === "center" ? 520 : 862} y={trio ? TRIO.feet - 200 : 1200} r={330} color="#FFD25E" o={interpolate(age, [6, 16, 56, 80], [0, 1, 0.9, 0], clamp)} /> : null}
+              <Actor P={P} f={f} who={t.who} char={cast[t.who].char} side={side} show={show} trio={trio} />
             </React.Fragment>
           );
         });
@@ -336,7 +333,7 @@ const Steps: React.FC<{ P: ListingProps; f: number }> = ({ P, f }) => {
   const own = P.sections.filter((s) => s.step === names[cur]);
   const prog = own.length ? interpolate(f, [own[0].start, own[own.length - 1].end], [0, 1], clamp) : 0;
   return (
-    <div style={{ position: "absolute", left: 100, width: 880, top: 1530, height: 56, borderRadius: 28, background: "rgba(255,255,255,0.95)", boxShadow: "0 6px 20px rgba(20,32,46,0.12)", display: "flex", fontFamily }}>
+    <div style={{ position: "absolute", left: 100, width: 880, top: isTrio(P) ? TRIO.steps : 1530, height: 56, borderRadius: 28, background: "rgba(255,255,255,0.95)", boxShadow: "0 6px 20px rgba(20,32,46,0.12)", display: "flex", fontFamily }}>
       {names.map((n, k) => (
         <div key={n} style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 28, background: k === cur ? D.ink : undefined, color: k === cur ? "#fff" : k < cur ? D.ink : "#7A828C", fontWeight: 800, fontSize: 25 }}>
           {k < cur ? <span style={{ color: D.green, marginRight: 6 }}>✓</span> : null}
@@ -354,28 +351,35 @@ export const Duo: React.FC<ListingProps> = (P) => {
   const picks = [gallery[0], gallery[1], gallery[gallery.length - 1]].filter((x, i, a) => x && a.indexOf(x) === i);
   const cam = { x: 0, y: 0, z: 1 };
   const fx = P.fx ?? [];
+  const trio = isTrio(P);
+  const opens = P.sections.some((s) => s.kind === "hook" && s.door) ? P.sections.find((s) => s.reveal?.type === "door")?.reveal?.at : undefined;
   return (
     <AbsoluteFill style={{ background: D.bg }}>
       <Backdrop P={P} f={f} />
       <Bokeh f={f} />
+      {opens ? <Hallway f={f} until={opens} /> : null}
       <FxLayer fx={fx} f={f} back />
-      <AbsoluteFill style={{ transform: shakeAt(fx, f) }}>
+      <AbsoluteFill style={{ transform: `translateY(${trio ? TRIO.up : 0}px) ${shakeAt(fx, f)}` }}>
       {P.sections.map((s, i) => {
+        if (s.kind === "drama") return <Split key={i} P={P} s={s} f={f} y={CARD_Y + 130} />;
+        if (s.kind === "hook" && s.door) return null; // the door itself is drawn by the photo section that opens it
         if (s.kind === "hook") return s.photos?.length ? <Hook key={i} s={s} f={f} /> : <MapHook key={i} P={P} s={s} f={f} />;
         if (s.kind === "chat") return <Talk key={i} s={s} f={f} />;
         if (s.kind === "tiles") return <Items key={i} s={s} f={f} />;
         if (s.kind === "photo") {
           const door = s.reveal?.type === "door";
+          const h = s.frame?.[1] ?? CARD_H;
+          const shut = P.sections.find((x) => x.kind === "hook" && x.door);
           return (
             <React.Fragment key={i}>
               {door && f < s.start + 7 ? null : (
                 <AbsoluteFill style={{ transform: `perspective(1800px) rotateY(${Math.sin(f / 38) * 2.2}deg) rotateX(${Math.cos(f / 47) * 1.4}deg)`, transformOrigin: "540px 740px" }}>
                   <AbsoluteFill style={revealStyle(s.reveal, f)}>
-                    <PhotoScene f={f} s={s} P={P} cam={cam} cy={CARD_Y + CARD_H / 2} />
+                    <PhotoScene f={f} s={s} P={P} cam={cam} cy={CARD_Y + h / 2} />
                   </AbsoluteFill>
                 </AbsoluteFill>
               )}
-              {door && s.reveal ? <Doors f={f} from={s.start} at={s.reveal.at} x={78} y={CARD_Y - 12} w={924} h={CARD_H + 24} label={s.door} /> : null}
+              {door && s.reveal ? <Doors f={f} from={shut ? shut.start - 99 : s.start} at={s.reveal.at} x={78} y={CARD_Y - 12} w={924} h={h + 24} label={s.door ?? shut?.door} /> : null}
             </React.Fragment>
           );
         }
@@ -389,7 +393,9 @@ export const Duo: React.FC<ListingProps> = (P) => {
       {P.sections.map((s, i) => (s.kind === "end" ? null : <Checks key={i} s={s} f={f} />))}
       <FxLayer fx={fx} f={f} />
       <Bubble P={P} f={f} />
-      <Captions scenes={P.lines} pill />
+      <Counter P={P} f={f} y={CARD_Y + (trio ? TRIO.up + 56 : 0)} />
+      <Silence P={P} f={f} />
+      <Captions scenes={P.lines} pill top={trio ? TRIO.caption : undefined} />
       <Steps P={P} f={f} />
       {P.map ? <div style={{ position: "absolute", left: 0, right: 0, textAlign: "center", top: 1600, fontFamily, fontWeight: 700, fontSize: 18, color: "rgba(20,32,46,0.55)" }}>Bản đồ: © OpenStreetMap contributors</div> : null}
       <Soundtrack P={P} />

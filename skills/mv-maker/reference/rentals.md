@@ -11,6 +11,7 @@ Do not create files, fetch maps or render yet.
 | Building and nearby amenities | area3d, photo, costs, end |
 | Compare trips in Ho Chi Minh City | city3d (far), city3d (near), area3d, photo, costs, end |
 | Photos only | one photo section per image |
+| Three-person comedy or drama script | `new <episode> drama`: hook with a shut door, photos, drama, tiles, end |
 | Feature cards | tiles (icons and text) |
 | Price breakdown only | costs |
 

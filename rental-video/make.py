@@ -1,15 +1,19 @@
 """Listing video pipeline: listing.json + photos -> 9:16 map-explainer MP4.
 
 Usage (any Python 3.10+, from this folder):
-  python make.py new      <slug>            start listings/<slug>/ from the blank template
+  python make.py new      <slug> [drama]    start listings/<slug>/ from the blank template (drama: three characters)
+  python make.py photos   <slug> <files>    copy photos in as img/1.jpg... and print one sheet with a 0..1 grid (callout x, y)
   python make.py locate   <slug>            find place.address {number, street} in OSM, print the pin
   python make.py osm      <slug> [--force]  fetch OSM around the pin, print wards + POI candidates
   python make.py tts      <slug>            VieNeu voice for every line (keeps wavs whose text is unchanged)
   python make.py check    <slug>            Whisper large-v3 listens to every line, flags misreads
   python make.py retake   <slug> <line> [n] n new takes of one line (1-based), keeps the best-heard one
+  python make.py act      <slug> [lines]    acted voices: several takes per line, keeps the liveliest of the clear ones;
+                                            line numbers re-record only those lines
   python make.py build    <slug>            map + timing + validation -> build/props.json
   python make.py sheet    <slug>            one contact-sheet JPG of key frames (build/sheet.jpg)
-  python make.py render   <slug>            full MP4 + loudnorm -> listings/<slug>/out/<slug>.mp4
+  python make.py draft    <slug>            small MP4 for approval + build/draft.jpg strip -> out/<slug>_nhap.mp4
+  python make.py render   <slug>            full MP4 + loudnorm + file check -> listings/<slug>/out/<slug>.mp4
   python make.py go       <slug>            tts + build + sheet (the usual loop)
   python make.py area3d   <slug> [--render] 3D diorama cut (real map, miniature models) -> build/area3d_sheet.jpg;
                                             --render also writes listings/<slug>/out/<slug>-3d.mp4 (needs only osm)
@@ -50,7 +54,7 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 CITY_BBOX = "10.35,106.35,11.20,107.05"  # Ho Chi Minh City, used only by `locate`
 
 FPS, LEAD, GAP, TAIL = 30, 8, 8, 30
-KINDS = {"chat", "hook", "area", "photo", "location", "tiles", "costs", "end", "area3d", "city3d"}
+KINDS = {"drama", "chat", "hook", "area", "photo", "location", "tiles", "costs", "end", "area3d", "city3d"}
 CLIP_KINDS = ("area3d", "city3d")  # sections shown as a rendered 3D clip
 TONES = {"accent", "accentDeep", "hot", "green", "blue", "purple", "pink", "ink"}
 WARD_TINTS = ["#FFB300", "#2F7DE1", "#1FA37A", "#7A4FD6", "#D63F8C", "#E8453C", "#00A3B4", "#8D6E63"]
@@ -75,14 +79,16 @@ for _st in (sys.stdout, sys.stderr):
 
 
 # duo style (src/Duo.tsx, src/Chibi.tsx)
-CHARS = {"khach", "ban", "vy"}
-MOODS = {"smile", "happy", "worried", "wow"}
+CHARS = {"khach", "ban", "vy", "than"}
+EMOTIONS = {"angry", "excited", "tease", "sad"}  # scripts/expressive.py
+MOODS = {"smile", "happy", "worried", "wow", "angry", "smug", "sad"}
 POSES = {"idle", "point", "wave", "think", "cheer", "open", "hip", "phone", "clipboard"}
 FX = {"confetti": [["fx_tada", 0, 0.5]], "sparkle": [["fx_sparkle", 0, 0.3]], "hearts": [["pop", 0, 0.3]], "rays": [], "petals": [],
-      "coins": [["ding", 0, 0.35]], "shake": [["fx_boom", 0, 0.4]], "flash": [["fx_riser", -26, 0.35], ["fx_sparkle", 0, 0.35]]}
+      "coins": [["ding", 0, 0.35]], "shake": [["fx_boom", 0, 0.4]], "flash": [["fx_riser", -26, 0.35], ["fx_sparkle", 0, 0.35]],
+      "dun": [["fx_dun", 0, 0.4]]}
 REVEALS = {"whip", "iris", "flip", "zoom", "door", "flash"}
 EMOTES = {"!", "?", "!!", "?!", "heart", "star"}
-DUO_KINDS = {"hook", "chat", "tiles", "photo", "area3d", "city3d", "end"}
+DUO_KINDS = {"drama", "hook", "chat", "tiles", "photo", "area3d", "city3d", "end"}
 
 
 def die(msg):
@@ -115,15 +121,29 @@ class L:
             die(f"{self.json} not found (python make.py new {slug})")
 
     def data(self):
-        return json.loads(self.json.read_text(encoding="utf-8"))
+        return cast_voices(json.loads(self.json.read_text(encoding="utf-8")))
 
     def save(self, d):
         self.json.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def cast_voices(d):
+    """A cast entry may carry voice, tone, pitch, tempo and actedTempo: its lines inherit what they do not set themselves."""
+    for ln in all_lines(d):
+        c = (d.get("cast") or {}).get(ln.get("who")) or {}
+        for key, name in (("voice", "voice"), ("tone", "whoTone"), ("pitch", "pitch")):
+            if key in c:
+                ln.setdefault(name, c[key])
+        # an emotion changes the speed too, so acted lines start from a calmer tempo
+        tempo = c.get("actedTempo", c.get("tempo")) if ln.get("emotion") else c.get("tempo")
+        if tempo:
+            ln.setdefault("tempo", tempo)
+    return d
+
+
 def all_lines(d):
     out = []
-    for s in d["sections"]:
+    for s in d.get("sections", []):
         for ln in s.get("lines", []):
             out.append(ln)
     return out
@@ -131,7 +151,7 @@ def all_lines(d):
 
 def voice_name(i, ln, voice):
     voice = ln.get("voice") or voice  # a line may have its own speaker
-    fx = "".join(f"|{k}{ln[k]}" for k in ("pitch", "tempo") if ln.get(k))
+    fx = "".join(f"|{k}{ln[k]}" for k in ("emotion", "pitch", "tempo") if ln.get(k))
     h = hashlib.sha1(f"{voice}|{ln.get('tts') or ln['text']}{fx}".encode()).hexdigest()[:6]
     return f"l{i + 1:02d}_{h}.wav"
 
@@ -245,13 +265,46 @@ def kind_of(t):
 
 
 # ---------------------------------------------------------------- commands
-def cmd_new(lst: L):
+def cmd_new(lst: L, template="listing"):
     if lst.json.exists():
         die(f"{lst.json} already exists")
+    src = ROOT / f"{template}-template.json"
+    if not src.is_file():
+        die(f"no template {src.name}")
     lst.img.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "listing-template.json", lst.json)
+    shutil.copyfile(src, lst.json)
     print(f"created {lst.dir}\n- put photos in {lst.img}\n- fill every TODO in listing.json"
           " and drop sections you do not need")
+
+
+def cmd_photos(lst: L, files):
+    """Originals stay untouched: upright copies, 2000 px at most, plus one sheet with a grid to read callout x, y from."""
+    ff = str(FFMPEG_DIR / "ffmpeg")
+    lst.img.mkdir(parents=True, exist_ok=True)
+    lst.build.mkdir(parents=True, exist_ok=True)
+    n = max([int(p.stem) for p in lst.img.glob("*.jpg") if p.stem.isdigit()] or [0])
+    for f in files:
+        if not Path(f).is_file():
+            die(f"photo not found: {f}")
+    for i, f in enumerate(files, n + 1):
+        subprocess.run([ff, "-v", "error", "-y", "-i", str(f), "-vf",
+                        "scale='min(iw,2000)':'min(ih,2000)':force_original_aspect_ratio=decrease", "-frames:v", "1",
+                        "-map_metadata", "-1", "-q:v", "2", str(lst.img / f"{i}.jpg")], check=True)
+    shots = sorted((p for p in lst.img.glob("*.jpg") if p.stem.isdigit()), key=lambda p: int(p.stem))
+    if not shots:
+        die("no photos in img/")
+    cols, cell = 4, 600
+    lay = "|".join(f"{i % cols * cell}_{i // cols * cell}" for i in range(len(shots)))
+    grid = ",".join(f"drawbox=x=iw*{k}/10:y=0:w={3 if k == 5 else 1}:h=ih:color=yellow@0.7:t=fill,"
+                    f"drawbox=x=0:y=ih*{k}/10:w=iw:h={3 if k == 5 else 1}:color=yellow@0.7:t=fill" for k in range(1, 10))
+    filt = "".join(f"[{i}:v]scale={cell}:{cell}:force_original_aspect_ratio=decrease,{grid},pad={cell}:{cell}:0:0,setsar=1,format=yuv420p[v{i}];"
+                   for i in range(len(shots)))
+    filt += "".join(f"[v{i}]" for i in range(len(shots))) + (f"xstack=inputs={len(shots)}:layout={lay}:fill=black[o]" if len(shots) > 1 else "copy[o]")
+    out = lst.build / "photos.jpg"
+    subprocess.run([ff, "-v", "error", "-y", *sum((["-i", str(p)] for p in shots), []), "-filter_complex", filt, "-map", "[o]",
+                    "-frames:v", "1", "-q:v", "3", str(out)], check=True)
+    print(f"{len(shots)} photo(s) in {lst.img}\ngrid: {out}  (4 per row, 1.jpg first; lines every 0.1, thick = 0.5)"
+          "\nLook for people, faces, plates and reflections before using a photo.")
 
 
 def cmd_locate(lst: L):
@@ -338,6 +391,15 @@ out geom;"""
 
 def voice_fx(wav: Path, ln):
     """Line fields `pitch` (semitones, formants move too: a smaller, cuter voice) and `tempo` (1.1 = 10% faster)."""
+    if ln.get("emotion"):
+        if ln["emotion"] not in EMOTIONS:
+            die(f"emotion is one of {sorted(EMOTIONS)}")
+        job = wav.with_suffix(".emo.json")
+        job.write_text(json.dumps([{"path": str(wav), "emotion": ln["emotion"]}]), encoding="utf-8")
+        r = subprocess.run([str(voice_python()), str(ROOT / "scripts" / "expressive.py"), str(job)])
+        job.unlink()
+        if r.returncode:
+            die("expressive voice failed")
     pitch, tempo = float(ln.get("pitch") or 0), float(ln.get("tempo") or 1)
     if not pitch and tempo == 1:
         return
@@ -358,7 +420,8 @@ def cmd_tts(lst: L):
         f = lst.voice / voice_name(i, ln, d["voice"])
         keep.add(f.name)
         if not f.exists():
-            jobs.append({"text": ln.get("tts") or ln["text"], "voice": ln.get("voice") or d["voice"], "out": str(f), "fx": ln})
+            jobs.append({"text": ln.get("tts") or ln["text"], "voice": ln.get("voice") or d["voice"], "out": str(f), "fx": ln,
+                         **({"temperature": 1.0} if ln.get("emotion") else {})})
     for f in lst.voice.glob("l*.wav"):
         if f.name not in keep:
             f.unlink()
@@ -452,6 +515,76 @@ def cmd_retake(lst: L, n_line: int, tries: int):
     else:
         print("-> current take is still the best")
     shutil.rmtree(tmp, ignore_errors=True)
+
+
+def workers(cmds):
+    """Run independent workers side by side; returns their stdout."""
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    ps = [subprocess.Popen(list(map(str, c)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                           errors="replace", env=env) for c in cmds]
+    done = [p.communicate() for p in ps]
+    for p, (_, err) in zip(ps, done):
+        if p.returncode:
+            print(err[-1500:])
+            die("a worker failed")
+    return [out for out, _ in done]
+
+
+def pick_take(takes):
+    """takes: [{score, spread}]. Clear first; among takes about as clear as the best one, the widest melody wins."""
+    top = max(t["score"] for t in takes)
+    clear = [i for i, t in enumerate(takes) if t["score"] >= top - 0.04]
+    return max(clear, key=lambda i: takes[i]["spread"])
+
+
+def cmd_act(lst: L, numbers=()):
+    d = lst.data()
+    lines = all_lines(d)
+    for n in numbers:
+        if not 1 <= n <= len(lines):
+            die(f"line {n} does not exist (1..{len(lines)})")
+    for x in lines:
+        if x.get("emotion") and x["emotion"] not in EMOTIONS:
+            die(f"emotion is one of {sorted(EMOTIONS)}")
+    if "TODO" in json.dumps(lines):
+        die("listing.json still has TODO lines")
+    lst.voice.mkdir(parents=True, exist_ok=True)
+    target = [lst.voice / voice_name(i, ln, d["voice"]) for i, ln in enumerate(lines)]
+    todo = [n - 1 for n in numbers] or [i for i, f in enumerate(target) if not f.exists()]
+    if todo:
+        tmp = lst.build / "takes"
+        tmp.mkdir(parents=True, exist_ok=True)
+        jobs = [(i, tmp / f"l{i + 1:02d}_{k}.wav") for i in todo for k in range(3 if lines[i].get("emotion") else 2)]
+        n = min(3, len(jobs), max(1, (os.cpu_count() or 4) // 4))
+        print(f"recording {len(jobs)} takes of {len(todo)} line(s), {n} at a time...", flush=True)
+        cmds = []
+        for a in range(n):
+            f = tmp / f"jobs{a}.json"
+            f.write_text(json.dumps([{"text": lines[i].get("tts") or lines[i]["text"], "voice": lines[i].get("voice") or d["voice"],
+                                      "out": str(w), **({"temperature": 1.0} if lines[i].get("emotion") else {})}
+                                     for i, w in jobs[a::n]], ensure_ascii=False), encoding="utf-8")
+            cmds.append([voice_python(), ROOT / "scripts" / "tts_worker.py", f])
+        workers(cmds)
+        for i, w in jobs:
+            voice_fx(w, lines[i])
+        wavs = [w for _, w in jobs]
+        print("listening to the takes...", flush=True)
+        m = min(2, len(wavs))
+        outs = workers([[WHISPER_PY, ROOT / "scripts" / "whisper_worker.py", *wavs[a::m]] for a in range(m)]
+                       + [[voice_python(), ROOT / "scripts" / "expressive.py", "--spread", *wavs]])
+        heard = {Path(x["file"]).name: x["text"] for o in outs[:-1] for x in map(json.loads, filter(lambda t: t.startswith("{"), o.splitlines()))}
+        spread = json.loads(outs[-1].splitlines()[-1])
+        for i in todo:
+            ln = lines[i]
+            spoken = re.sub(r"\[[^\]]*\]", "", ln.get("tts") or ln["text"])
+            mine = [w for k, w in jobs if k == i]
+            takes = [{"score": max(score(spoken, heard[w.name])[0], score(ln["text"], heard[w.name])[0]), "spread": spread[w.name]} for w in mine]
+            b = pick_take(takes)
+            shutil.copy(mine[b], target[i])
+            flag = "  <- LISTEN" if takes[b]["score"] < 0.9 else ""
+            print(f"line {i + 1:2d} {ln.get('emotion', '-'):7s} take {b}  clear {takes[b]['score']:.2f}  melody {takes[b]['spread']:4.1f} st  {heard[mine[b].name]}{flag}")
+        (lst.build / "check.json").unlink(missing_ok=True)
+    cmd_tts(lst)  # all present now: drops stale wavs and prints the total
 
 
 # ---------------------------------------------------------------- build
@@ -601,10 +734,12 @@ def cmd_build(lst: L):
     if d.get("style") not in (None, "duo"):
         errors.append(f"style '{d['style']}' unknown (leave it out, or \"duo\")")
     icons = icon_names()
-    left = lst.json.read_text(encoding="utf-8").count('"TODO"')
+    left = lst.json.read_text(encoding="utf-8").count('"TODO')
     if left:
         die(f"listing.json still has {left} TODO value(s): fill them first")
-    needs_map = any(s.get("kind") in ("area", "location", "end", *CLIP_KINDS) for s in d["sections"])
+    # the duo look shows a map only in 3D clips and in a hook without photos and without a door
+    needs_map = any(s.get("kind") in ("area", "location", *CLIP_KINDS) or (s.get("kind") == "end" and not duo)
+                    or (duo and s.get("kind") == "hook" and s.get("photos") == [] and not s.get("door")) for s in d["sections"])
     if needs_map and not isinstance(d.get("place", {}).get("pin"), list):
         die("place.pin missing")
     # ---- timeline
@@ -629,19 +764,19 @@ def cmd_build(lst: L):
     if duo:
         cast = d.get("cast") or {}
         for who, c in cast.items():
-            if c.get("char") not in CHARS or c.get("side") not in ("left", "right"):
-                errors.append(f"cast '{who}': needs char {sorted(CHARS)} and side left/right")
+            if c.get("char") not in CHARS or c.get("side") not in ("left", "right", "center"):
+                errors.append(f"cast '{who}': needs char {sorted(CHARS)} and side left/right/center")
         flat = [ln for s in d["sections"] for ln in s.get("lines", [])]
         for n, (x, ln) in enumerate(zip(lines, flat), 1):
             if ln.get("who") not in cast:
                 errors.append(f"line {n}: who '{ln.get('who')}' is not in cast")
-            for part in (ln, ln.get("other") or {}):
+            for part in (ln, ln.get("other") or {}, *(ln.get("others") or {}).values()):
                 if part.get("mood", "smile") not in MOODS or part.get("pose", "idle") not in POSES:
                     errors.append(f"line {n}: mood is one of {sorted(MOODS)}, pose one of {sorted(POSES)}")
-            for part in (ln, ln.get("other") or {}):
+            for part in (ln, ln.get("other") or {}, *(ln.get("others") or {}).values()):
                 if part.get("emote") and part["emote"] not in EMOTES:
                     errors.append(f"line {n}: emote is one of {sorted(EMOTES)}")
-            x.update({k: ln[k] for k in ("mood", "pose", "other", "bubble", "emote") if k in ln})
+            x.update({k: ln[k] for k in ("mood", "pose", "other", "others", "bubble", "emote", "pause", "count", "overlap") if k in ln})
             f = lst.voice / Path(x["audio"]).name
             if f.exists():
                 x["mouth"] = mouth_track(f, math.ceil(x["seconds"] * FPS))
@@ -649,7 +784,8 @@ def cmd_build(lst: L):
     for x in lines:
         x["dur"] = math.ceil(x["seconds"] * FPS)
         x["from"] = cur
-        cur += x["dur"] + GAP
+        # overlap: the next speaker cuts in this many frames before the line ends
+        cur += x["dur"] + (-x["overlap"] if x.get("overlap") else GAP) + round(30 * x.get("pause", 0))
     total = cur - GAP + TAIL
     secs = d["sections"]
     for i, s in enumerate(secs):
@@ -733,7 +869,9 @@ def cmd_build(lst: L):
             for p in o["photos"]:
                 chk_photo(p, where)
             sfx += [["pop", 6 + n * 7, 0.25] for n in range(len(o["photos"]))]
-            if duo and not o["photos"]:
+            if duo and s.get("door"):
+                o["door"] = s["door"]
+            elif duo and not o["photos"]:
                 if m is None:
                     errors.append(f"{where}: \"photos\": [] opens on the map, which needs place.pin and OSM data")
                 else:  # one cross per area ward, same times as MapHook in Duo.tsx
@@ -834,6 +972,12 @@ def cmd_build(lst: L):
         if k == "end":
             o["lastLine"] = lines[s["_lines"][-1]]["from"]
             chk_icon((s.get("cta") or {}).get("icon", "chat"), where)
+        if k == "drama":
+            if not duo or s.get("look", "duel") not in ("duel", "sad"):
+                errors.append(f"{where}: drama belongs to the duo style, look is duel or sad")
+            o["look"] = s.get("look", "duel")
+            if "warm" in s:
+                o["warm"] = resolve(s, s["warm"], "warm")
         if duo and s.get("reveal"):
             rv = s["reveal"] if isinstance(s["reveal"], dict) else {"type": s["reveal"]}
             if rv.get("type") not in REVEALS or k != "photo":
@@ -859,6 +1003,13 @@ def cmd_build(lst: L):
         out_secs.append(o)
     for c in pl.get("pois", []):
         chk_icon(c.get("icon", "pin"), "place.pois")
+
+    for x in lines:
+        if x.get("count"):
+            sfx.append(["fx_buzz", x["from"] + 4, 0.16])
+        if x.get("pause"):
+            end = x["from"] + x["dur"]
+            sfx += [["fx_scratch", end, 0.4], ["fx_heart", end + 18, 0.6]] + ([["fx_heart", end + 38, 0.6]] if x["pause"] > 1.6 else [])
 
     # ---- cameras: auto fit, overridable per key in listing "camera"
     cams = {}
@@ -927,7 +1078,7 @@ def cmd_build(lst: L):
                        "street": pl.get("address", {}).get("street", ""), "nearLabel": (pl.get("near") or {}).get("label", ""),
                        "nearIcon": (pl.get("near") or {}).get("icon", "pin"), "areaName": pl.get("areaName", "")}}
     if duo:
-        props.update(style="duo", cast=cast, fx=sorted(fx, key=lambda e: e["at"]))
+        props.update(style="duo", cast=cast, fx=sorted(fx, key=lambda e: e["at"]), **({"counter": d["counter"]} if d.get("counter") else {}))
     lst.props.write_text(json.dumps(props, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"props: {len(lines)} lines, {len(out_secs)} sections, {total} frames ({total / FPS:.1f}s)")
     if m:
@@ -1048,15 +1199,64 @@ def loudnorm(mp4: Path):
     print(f"loudnorm: {j['input_i']} LUFS -> -14")
 
 
-def cmd_render(lst: L):
+def strip(mp4: Path, out: Path, n=32, cols=8):
+    dur = probe(mp4)["seconds"]
+    subprocess.run([str(FFMPEG_DIR / "ffmpeg"), "-v", "error", "-y", "-i", str(mp4), "-vf",
+                    f"fps={n / dur:.6f},scale=230:-2,tile={cols}x{n // cols}", "-frames:v", "1", "-q:v", "3", str(out)], check=True)
+
+
+def probe(mp4: Path):
+    r = subprocess.run([str(FFMPEG_DIR / "ffprobe"), "-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration",
+                        "-of", "json", str(mp4)], capture_output=True, text=True, check=True)
+    j = json.loads(r.stdout)
+    v = next((x for x in j["streams"] if x["codec_type"] == "video"), {})
+    return {"seconds": float(j["format"]["duration"]), "size": (v.get("width"), v.get("height")),
+            "audio": any(x["codec_type"] == "audio" for x in j["streams"])}
+
+
+def verify(mp4: Path, seconds_expected, size):
+    """Length, size, sound level and black stretches of the finished file."""
+    ff = str(FFMPEG_DIR / "ffmpeg")
+    p, bad = probe(mp4), []
+    if abs(p["seconds"] - seconds_expected) > 0.5:
+        bad.append(f"length {p['seconds']:.1f}s, expected {seconds_expected:.1f}s")
+    if p["size"] != size:
+        bad.append(f"size {p['size']}, expected {size}")
+    if not p["audio"]:
+        bad.append("no sound")
+    a = subprocess.Popen([ff, "-hide_banner", "-i", str(mp4), "-af", "ebur128=peak=true", "-vn", "-f", "null", "-"],
+                         stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    v = subprocess.run([ff, "-hide_banner", "-i", str(mp4), "-vf", "scale=270:-2,blackdetect=d=0.1:pix_th=0.05", "-an", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    log = a.communicate()[1]
+    lufs, peak = (re.findall(k + r":\s+(-?[\d.]+|-inf)", log) for k in ("I", "Peak"))
+    if p["audio"] and (not lufs or abs(float(lufs[-1]) + 14) > 1):
+        bad.append(f"loudness {lufs[-1] if lufs else '?'} LUFS, expected -14")
+    if peak and float(peak[-1]) > -0.9:
+        bad.append(f"peak {peak[-1]} dBFS")
+    bad += [f"black picture at {t}s" for t in re.findall(r"black_start:([\d.]+)", v)]
+    for b in bad:
+        print("PROBLEM:", b)
+    print(f"file check: {'ok' if not bad else str(len(bad)) + ' problem(s)'}  {p['size'][0]}x{p['size'][1]}  {p['seconds']:.1f}s  "
+          f"{lufs[-1] if lufs else '?'} LUFS")
+    return not bad
+
+
+def cmd_render(lst: L, draft=False):
     cmd_build(lst)
     lst.out.mkdir(exist_ok=True)
-    mp4 = lst.out / f"{lst.slug}.mp4"
+    mp4 = lst.out / f"{lst.slug}{'_nhap' if draft else ''}.mp4"
     r = subprocess.run([npx(), "remotion", "render", "src/index.ts", "Listing", str(mp4), f"--props={lst.props}",
-                        f"--public-dir={lst.public}", "--log=error"], cwd=ROOT)
+                        f"--public-dir={lst.public}", "--log=error", *(["--scale=0.75"] if draft else [])], cwd=ROOT)
     if r.returncode:
         die("render failed")
     loudnorm(mp4)
+    if draft:
+        strip(mp4, lst.build / "draft.jpg")
+        print(f"strip: {lst.build / 'draft.jpg'}  (32 frames, 8 per row)")
+    total = json.loads(lst.props.read_text(encoding="utf-8"))["totalFrames"] / FPS
+    if not verify(mp4, total, (810, 1440) if draft else (1080, 1920)):
+        sys.exit(1)
     print(f"done: {mp4}")
 
 
@@ -1093,7 +1293,13 @@ def main():
     cmd, lst = sys.argv[1], L(sys.argv[2])
     rest = sys.argv[3:]
     if cmd == "new":
-        cmd_new(lst)
+        cmd_new(lst, rest[0] if rest else "listing")
+    elif cmd == "photos":
+        cmd_photos(lst, rest)
+    elif cmd == "act":
+        cmd_act(lst, [int(x) for x in rest])
+    elif cmd == "draft":
+        cmd_render(lst, draft=True)
     elif cmd == "locate":
         cmd_locate(lst)
     elif cmd == "osm":

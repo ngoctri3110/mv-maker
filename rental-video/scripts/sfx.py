@@ -52,7 +52,46 @@ def riser():
     return out
 
 
-SOUNDS = {"fx_sparkle": sparkle, "fx_tada": tada, "fx_boom": boom, "fx_riser": riser}
+def scratch():
+    """Record scratch: the music is torn off."""
+    rnd, out, lo = random.Random(3), [], 0.0
+    for i in range(int(0.42 * SR)):
+        t = i / SR
+        sweep = abs(math.sin(2 * math.pi * 3.4 * t))
+        lo += (0.08 + 0.75 * sweep) * (rnd.uniform(-1, 1) - lo)
+        out.append((lo + 0.5 * math.sin(2 * math.pi * (300 + 1500 * sweep) * t)) * sweep * math.exp(-t * 3))
+    return out
+
+
+def heart():
+    out = [0.0] * int(0.62 * SR)
+    for start, amp in ((0, 1), (0.2, 0.75)):
+        for i in range(int(start * SR), len(out)):
+            t = i / SR - start
+            out[i] += amp * math.sin(2 * math.pi * 58 * t) * math.exp(-t * 17)
+    return out
+
+
+def dun():
+    """Low dramatic brass-like hit."""
+    out = []
+    for i in range(int(1.2 * SR)):
+        t = i / SR
+        v = sum(math.sin(2 * math.pi * f * k * t) / k for f in (73.4, 87.3, 110.0) for k in range(1, 7))
+        out.append(v * min(1, t * 90) * math.exp(-t * 3.2))
+    return out
+
+
+def buzz():
+    out = []
+    for i in range(int(0.34 * SR)):
+        t = i / SR
+        v = sum(math.sin(2 * math.pi * 145 * k * t) / k for k in (1, 3, 5, 7))
+        out.append(v * min(1, t * 120) * min(1, (0.34 - t) * 40) * (0 if 0.14 < t < 0.18 else 1))
+    return out
+
+
+SOUNDS = {"fx_scratch": scratch, "fx_heart": heart, "fx_dun": dun, "fx_buzz": buzz, "fx_sparkle": sparkle, "fx_tada": tada, "fx_boom": boom, "fx_riser": riser}
 
 
 def write(name, path):
